@@ -33,6 +33,7 @@ import {
   type GoalRecord,
 } from '../lib/goals'
 import { withD1OverloadFallback } from '../lib/d1Overload'
+import { PAGEVIEW_VISITOR_KEY_SQL } from '../lib/visitorKey'
 
 const publicDash = new Hono<{ Bindings: Env }>()
 type PublicContext<P extends string = string> = Context<{ Bindings: Env }, P>
@@ -142,7 +143,7 @@ publicDash.get('/badge/*', async (c) => {
   if (!Number.isFinite(visitorCount)) {
     const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString()
     const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString()
-    const uvExpr = `strftime('%Y-%m-%d', timestamp) || '|' || COALESCE(path, '') || '|' || COALESCE(country, '') || '|' || COALESCE(browser, '') || '|' || CAST(COALESCE(screen_width, 0) AS TEXT)`
+    const uvExpr = PAGEVIEW_VISITOR_KEY_SQL
     const result = await c.env.DB.prepare(
       `SELECT COUNT(DISTINCT ${uvExpr}) as count FROM pageviews WHERE site_id = ? AND timestamp >= ? AND timestamp < ?`
     ).bind(siteId, monthStart, monthEnd).first<{ count: number }>()
@@ -280,8 +281,8 @@ async function renderPublicDashboardHtml(
   const activeKeys = await c.env.KV.list({ prefix: `active:${siteId}:` })
   const activeVisitors = activeKeys.keys.length
 
-  // Non-PII unique visitor fingerprint
-  const uvExpr = `strftime('%Y-%m-%d', timestamp) || '|' || COALESCE(path, '') || '|' || COALESCE(country, '') || '|' || COALESCE(browser, '') || '|' || CAST(COALESCE(screen_width, 0) AS TEXT)`
+  // Non-PII unique visitor key (see lib/visitorKey.ts)
+  const uvExpr = PAGEVIEW_VISITOR_KEY_SQL
 
   const batchRes = await c.env.DB.batch([
     c.env.DB.prepare(taggedSql(`SELECT COUNT(*) as count FROM pageviews WHERE site_id = ? AND timestamp >= ? AND timestamp < ? ${fClause}`, 'public'))
