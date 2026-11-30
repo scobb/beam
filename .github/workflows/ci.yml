@@ -46,7 +46,16 @@ jobs:
         run: npm ci
 
       - name: Deploy
-        run: npx wrangler deploy --config wrangler-noroutesdeploy.toml
+        run: >-
+          npx wrangler deploy --config wrangler-noroutesdeploy.toml
+          --outdir dist --upload-source-maps --var "SENTRY_RELEASE:${{ github.sha }}"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      # A separate step so a failed upload turns the run red without hiding
+      # that the deploy itself succeeded.
+      - name: Upload source maps to Sentry
+        run: bash scripts/sentry-sourcemaps.sh "${{ github.sha }}" dist
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}

@@ -22,6 +22,7 @@ import {
   cachedJson,
   isCrawlerRequest,
   publicDashCacheKey,
+  cacheOrigin,
   readCachedResponse,
   writeCachedResponse,
 } from '../lib/publicDashboardGuard'
@@ -232,7 +233,7 @@ publicDash.get('/public/:site_id', async (c) => {
 
   // Checked after the visibility lookup, so making a dashboard private takes
   // effect immediately rather than after the cache TTL.
-  const pageCacheKey = publicDashCacheKey(new URL(c.req.url).origin, siteId, range, query)
+  const pageCacheKey = publicDashCacheKey(cacheOrigin(c.req.url), siteId, range, query)
   const cachedPage = await readCachedResponse(pageCacheKey)
   if (cachedPage) {
     return c.html(await cachedPage.text(), 200, { 'X-Robots-Tag': 'noindex, nofollow', 'X-Beam-Cache': 'HIT' })
@@ -285,7 +286,7 @@ publicDash.get('/public/:site_id', async (c) => {
   // page re-ran identical statements (~8.3B rows in 30 days). Cache them per
   // site and range instead. They were the batch's last three entries, so no
   // positional index above shifted when they moved.
-  const eventStats = await cachedJson(`${new URL(c.req.url).origin}/__beam-cache/public-events/${encodeURIComponent(siteId)}/${range}`, async () => {
+  const eventStats = await cachedJson(`${cacheOrigin(c.req.url)}/__beam-cache/public-events/${encodeURIComponent(siteId)}/${range}`, async () => {
     const res = await c.env.DB.batch([
       c.env.DB.prepare(taggedSql('SELECT COUNT(*) as count FROM custom_events WHERE site_id = ? AND timestamp >= ? AND timestamp < ?', 'public'))
         .bind(siteId, startISO, endISO),
