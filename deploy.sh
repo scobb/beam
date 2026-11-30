@@ -17,15 +17,9 @@
 
 set -euo pipefail
 
-# Local secrets (e.g. SENTRY_AUTH_TOKEN) from the gitignored .env next to this
-# script, if present. Values in .env override the same names in the shell.
-ENV_FILE="$(dirname "$0")/.env"
-if [ -f "$ENV_FILE" ]; then
-  set -a
-  # shellcheck disable=SC1090
-  . "$ENV_FILE"
-  set +a
-fi
+# Local secrets (e.g. SENTRY_AUTH_TOKEN) from the gitignored .env, if present.
+# shellcheck source=scripts/load-env.sh
+. "$(dirname "$0")/scripts/load-env.sh"
 
 echo "=== Beam Production Deploy ==="
 echo ""

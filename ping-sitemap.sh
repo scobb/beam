@@ -19,6 +19,10 @@
 
 set -euo pipefail
 
+# INDEXNOW_KEY / PUBLIC_BASE_URL overrides from the gitignored .env, if present.
+# shellcheck source=scripts/load-env.sh
+. "$(dirname "$0")/scripts/load-env.sh"
+
 # Keep this aligned with runtime defaults in src/lib/publicUrl.ts unless overridden.
 PUBLIC_BASE_URL="${PUBLIC_BASE_URL:-https://beam-privacy.com}"
 PUBLIC_BASE_URL="${PUBLIC_BASE_URL%/}"
