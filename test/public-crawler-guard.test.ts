@@ -160,6 +160,20 @@ test('a repeat render is served from the edge cache with no analytics queries', 
   assert.deepEqual(second.filter(touchesAnalytics), [], 'a cache hit must not touch pageviews or custom_events')
 })
 
+test('http and https requests share one cache entry', async (t) => {
+  // 2026-11-25: a burst of 77 concurrent requests split across http:// and
+  // https:// missed the cache on both schemes and overloaded D1 (Sentry BEAM-2).
+  const { ctx, flush } = withEdgeCache(t)
+  await app.request(get(`/public/${SITE_ID}?range=7d`), undefined, recordingEnv([]), ctx)
+  await flush()
+
+  const seen: string[] = []
+  const insecure = new Request(`http://beam-privacy.com/public/${SITE_ID}?range=7d`, { headers: { 'user-agent': CHROME } })
+  const res = await app.request(insecure, undefined, recordingEnv(seen), ctx)
+  assert.equal(res.headers.get('x-beam-cache'), 'HIT')
+  assert.deepEqual(seen.filter(touchesAnalytics), [], 'an http request must reuse the https render')
+})
+
 test('a dashboard made private stops serving from cache immediately', async (t) => {
   const { ctx, flush } = withEdgeCache(t)
   await app.request(get(`/public/${SITE_ID}?range=7d`), undefined, recordingEnv([]), ctx)

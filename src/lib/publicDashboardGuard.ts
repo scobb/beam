@@ -34,6 +34,15 @@ export function isCrawlerRequest(req: Request): boolean {
 }
 
 /**
+ * Origin for edge-cache keys, always https. Keyed on the request's own scheme,
+ * http:// and https:// copies of a page missed each other's entries; a 77-request
+ * burst split across both overloaded D1 on 2026-11-25 (Sentry BEAM-2).
+ */
+export function cacheOrigin(requestUrl: string): string {
+  return `https://${new URL(requestUrl).host}`
+}
+
+/**
  * Cache key for a rendered dashboard: only the parameters the page reads, in a
  * fixed order, so `?country=US&range=7d` and `?range=7d&country=US` share it.
  */
