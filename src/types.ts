@@ -12,6 +12,8 @@ export interface Env {
   PUBLIC_BASE_URL?: string
   INDEXNOW_KEY?: string
   SENTRY_DSN?: string
+  /** Commit SHA, set by deploy via --var; @sentry/cloudflare reads it as the release. */
+  SENTRY_RELEASE?: string
   NEXUS_API_KEY?: string
 }
 

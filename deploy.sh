@@ -9,7 +9,8 @@
 #   1. TypeScript typecheck — fail fast on type errors
 #   2. D1 migrations apply --remote — never skip schema migrations
 #   3. wrangler deploy — publish updated worker
-#   4. (Optional) npm run ping — notify search engines (run separately)
+#   4. Upload source maps to Sentry (needs SENTRY_AUTH_TOKEN; warns on failure)
+#   5. (Optional) npm run ping — notify search engines (run separately)
 #
 # This script ensures migrations are always applied before code deploys.
 # Run `npm run deploy:ping` to also ping search engines after deploying.
@@ -37,9 +38,26 @@ echo ""
 # requires Zone:Edit on keylightdigital.dev. beam-privacy.com is a Worker
 # Custom Domain (configured via dashboard) and persists across deploys
 # regardless of this config.
-echo "Step 3/3: Deploying Worker to Cloudflare..."
-npx wrangler deploy --config wrangler-noroutesdeploy.toml
+#
+# SENTRY_RELEASE tags every error with the commit; the bundle and source map
+# written to dist/ are uploaded under that release in step 4.
+RELEASE="$(git rev-parse HEAD)"
+if [ -n "$(git status --porcelain -- src)" ]; then RELEASE="$RELEASE-dirty"; fi
+echo "Step 3/3: Deploying Worker to Cloudflare (release $RELEASE)..."
+rm -rf dist
+npx wrangler deploy --config wrangler-noroutesdeploy.toml \
+  --outdir dist --upload-source-maps --var "SENTRY_RELEASE:$RELEASE"
 echo "  ✓ Worker deployed"
+echo ""
+
+# ── 4. Sentry source maps ───────────────────────────────────────────────────
+# The Worker is already live, so a failed upload warns rather than aborts.
+echo "Uploading source maps to Sentry..."
+if bash scripts/sentry-sourcemaps.sh "$RELEASE" dist; then
+  echo "  ✓ Source maps uploaded"
+else
+  echo "  ⚠ Source map upload FAILED — Sentry stack traces for $RELEASE will be minified"
+fi
 echo ""
 
 echo "=== Deploy complete ==="

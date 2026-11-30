@@ -21,6 +21,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20241022.0",
     "@playwright/test": "^1.59.1",
+    "@sentry/cli": "^2.58.6",
     "tsx": "^4.20.6",
     "typescript": "^5.5.0",
     "wrangler": "^3.80.0"
