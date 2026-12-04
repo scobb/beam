@@ -108,9 +108,30 @@ const inFlightRenders = new Map<string, Promise<string>>()
  * in which case it shares that one. The entry is removed when the render settles
  * (success or failure), so a failed render is retried by the next request.
  */
-export function coalesceRender(key: string, render: () => Promise<string>): { html: Promise<string>; shared: boolean } {
+/**
+ * How long a coalesced request waits on another request's render before
+ * rendering itself. The shared promise belongs to the first request; if that
+ * request is cancelled (client disconnect), Workers may cancel its I/O and the
+ * promise may never settle, so waiters must not depend on it indefinitely.
+ */
+export const COALESCE_WAIT_MS = 8_000
+
+const COALESCE_TIMEOUT = Symbol('coalesce-timeout')
+
+export function coalesceRender(
+  key: string,
+  render: () => Promise<string>,
+  waitMs: number = COALESCE_WAIT_MS,
+): { html: Promise<string>; shared: boolean } {
   const existing = inFlightRenders.get(key)
-  if (existing) return { html: existing, shared: true }
+  if (existing) {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<typeof COALESCE_TIMEOUT>(resolve => { timer = setTimeout(() => resolve(COALESCE_TIMEOUT), waitMs) })
+    const html = Promise.race([existing, timeout])
+      .then(result => (result === COALESCE_TIMEOUT ? render() : result))
+      .finally(() => { if (timer !== undefined) clearTimeout(timer) })
+    return { html, shared: true }
+  }
   const html = (async () => {
     try {
       return await render()

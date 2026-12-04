@@ -106,6 +106,19 @@ test('a failed render rejects every waiter and is retried by the next call', asy
   assert.equal(calls, 2)
 })
 
+test('a waiter renders itself if the shared render never settles', async () => {
+  const stuck = deferred<string>()
+  let calls = 0
+  const a = coalesceRender('k-stuck', () => { calls++; return stuck.promise })
+  const b = coalesceRender('k-stuck', async () => { calls++; return 'own render' }, 20)
+  assert.equal(b.shared, true)
+  assert.equal(await b.html, 'own render')
+  assert.equal(calls, 2)
+  stuck.resolve('late')
+  assert.equal(await a.html, 'late')
+  assert.equal(inFlightRenderCount(), 0)
+})
+
 // ── Routes ────────────────────────────────────────────────────────────────────
 
 type EnvOpts = { failSiteLookup?: Error; failBatch?: Error; batchGate?: Promise<void>; onPrepare?: (sql: string) => void }
