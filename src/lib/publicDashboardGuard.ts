@@ -128,17 +128,24 @@ export function coalesceRender(
     let timer: ReturnType<typeof setTimeout> | undefined
     const timeout = new Promise<typeof COALESCE_TIMEOUT>(resolve => { timer = setTimeout(() => resolve(COALESCE_TIMEOUT), waitMs) })
     const html = Promise.race([existing, timeout])
-      .then(result => (result === COALESCE_TIMEOUT ? render() : result))
       .finally(() => { if (timer !== undefined) clearTimeout(timer) })
+      .then(result => {
+        if (result !== COALESCE_TIMEOUT) return result
+        // The leader is stuck. Evict it (unless another waiter already did) so
+        // later misses don't wait on it too, then lead or join a fresh render.
+        if (inFlightRenders.get(key) === existing) inFlightRenders.delete(key)
+        return coalesceRender(key, render, waitMs).html
+      })
     return { html, shared: true }
   }
-  const html = (async () => {
-    try {
-      return await render()
-    } finally {
-      inFlightRenders.delete(key)
-    }
-  })()
+  // The async wrapper turns a synchronous throw from render() into a rejection,
+  // and `.finally` always runs after this function returns, so `html` is
+  // assigned and registered before the cleanup can read it.
+  const html: Promise<string> = (async () => render())().finally(() => {
+    // Only remove our own entry: an evicted leader that settles late must not
+    // delete the render that replaced it.
+    if (inFlightRenders.get(key) === html) inFlightRenders.delete(key)
+  })
   inFlightRenders.set(key, html)
   return { html, shared: false }
 }

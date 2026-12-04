@@ -42,13 +42,14 @@ test('isD1OverloadError ignores unrelated errors', () => {
   assert.equal(isD1OverloadError(42), false)
 })
 
-test('overload reports are throttled to one per interval per isolate', () => {
+test('overload reports are throttled to one per route per interval', () => {
   resetD1OverloadReportThrottle()
   const t0 = 1_000_000
-  assert.equal(shouldReportD1Overload(t0), true)
-  assert.equal(shouldReportD1Overload(t0 + 1), false)
-  assert.equal(shouldReportD1Overload(t0 + D1_OVERLOAD_REPORT_INTERVAL_MS - 1), false)
-  assert.equal(shouldReportD1Overload(t0 + D1_OVERLOAD_REPORT_INTERVAL_MS), true)
+  assert.equal(shouldReportD1Overload('/public/:site_id', t0), true)
+  assert.equal(shouldReportD1Overload('/public/:site_id', t0 + 1), false)
+  assert.equal(shouldReportD1Overload('/embed/:siteId', t0 + 1), true, 'other routes have their own window')
+  assert.equal(shouldReportD1Overload('/public/:site_id', t0 + D1_OVERLOAD_REPORT_INTERVAL_MS - 1), false)
+  assert.equal(shouldReportD1Overload('/public/:site_id', t0 + D1_OVERLOAD_REPORT_INTERVAL_MS), true)
   resetD1OverloadReportThrottle()
 })
 
@@ -106,16 +107,40 @@ test('a failed render rejects every waiter and is retried by the next call', asy
   assert.equal(calls, 2)
 })
 
-test('a waiter renders itself if the shared render never settles', async () => {
-  const stuck = deferred<string>()
+test('a stuck leader is evicted: waiters re-coalesce onto one fresh render', async () => {
+  const never = new Promise<string>(() => {})
+  const fresh = deferred<string>()
   let calls = 0
-  const a = coalesceRender('k-stuck', () => { calls++; return stuck.promise })
-  const b = coalesceRender('k-stuck', async () => { calls++; return 'own render' }, 20)
-  assert.equal(b.shared, true)
-  assert.equal(await b.html, 'own render')
-  assert.equal(calls, 2)
-  stuck.resolve('late')
-  assert.equal(await a.html, 'late')
+  coalesceRender('k-stuck', () => { calls++; return never })
+  const w1 = coalesceRender('k-stuck', () => { calls++; return fresh.promise }, 100)
+  const w2 = coalesceRender('k-stuck', () => { calls++; return fresh.promise }, 100)
+  // Both waiters time out on the stuck leader; the first becomes the new leader
+  // and the second joins it instead of rendering again. Check between the first
+  // timeout (100ms) and the second waiter's next one (200ms).
+  await new Promise(r => setTimeout(r, 150))
+  assert.equal(calls, 2, 'the stuck leader plus one replacement render, not one per waiter')
+  assert.equal(inFlightRenderCount(), 1, 'only the replacement is in flight; the stuck entry is gone')
+  fresh.resolve('fresh')
+  assert.equal(await w1.html, 'fresh')
+  assert.equal(await w2.html, 'fresh')
+  assert.equal(inFlightRenderCount(), 0)
+  const next = coalesceRender('k-stuck', async () => { calls++; return 'next' })
+  assert.equal(next.shared, false, 'later misses do not wait on the stuck leader')
+  assert.equal(await next.html, 'next')
+})
+
+test('an evicted leader settling late does not remove its replacement', async () => {
+  const late = deferred<string>()
+  const replacement = deferred<string>()
+  coalesceRender('k-late', () => late.promise)
+  const waiter = coalesceRender('k-late', () => replacement.promise, 100)
+  await new Promise(r => setTimeout(r, 150)) // waiter times out and becomes the leader
+  assert.equal(inFlightRenderCount(), 1)
+  late.resolve('late')
+  await new Promise(r => setTimeout(r, 0))
+  assert.equal(inFlightRenderCount(), 1, 'replacement entry survives the late leader settling')
+  replacement.resolve('replacement')
+  assert.equal(await waiter.html, 'replacement')
   assert.equal(inFlightRenderCount(), 0)
 })
 

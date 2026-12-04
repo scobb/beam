@@ -55,25 +55,26 @@ export function d1OverloadResponse(): Response {
   })
 }
 
-/** At most one Sentry warning per isolate per window; a burst is one incident. */
+/** At most one Sentry warning per route per isolate per window; a burst is one incident. */
 export const D1_OVERLOAD_REPORT_INTERVAL_MS = 60_000
-let lastOverloadReportAt = Number.NEGATIVE_INFINITY
+const lastOverloadReportAt = new Map<string, number>()
 
-export function shouldReportD1Overload(now: number = Date.now()): boolean {
-  if (now - lastOverloadReportAt < D1_OVERLOAD_REPORT_INTERVAL_MS) return false
-  lastOverloadReportAt = now
+export function shouldReportD1Overload(route: string, now: number = Date.now()): boolean {
+  const last = lastOverloadReportAt.get(route)
+  if (last !== undefined && now - last < D1_OVERLOAD_REPORT_INTERVAL_MS) return false
+  lastOverloadReportAt.set(route, now)
   return true
 }
 
-/** Test hook: forget the last report time. */
+/** Test hook: forget the last report times. */
 export function resetD1OverloadReportThrottle(): void {
-  lastOverloadReportAt = Number.NEGATIVE_INFINITY
+  lastOverloadReportAt.clear()
 }
 
 function reportD1Overload(route: string, err: unknown): void {
   const message = err instanceof Error ? err.message : String(err)
   console.warn(`[d1-overload] ${route}: ${message}`)
-  if (!shouldReportD1Overload()) return
+  if (!shouldReportD1Overload(route)) return
   captureMessage(`D1 overloaded on ${route}`, {
     level: 'warning',
     fingerprint: ['d1-overload', route],
