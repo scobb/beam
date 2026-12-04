@@ -94,3 +94,35 @@ export async function cachedJson<T>(key: string, compute: () => Promise<T>, defe
   if (edgeCache()) defer(writeCachedResponse(key, cacheableCopy(JSON.stringify(value), 'application/json')))
   return value
 }
+
+/**
+ * Renders in flight in this isolate, keyed by page cache key. The edge cache
+ * only helps once the first render has written it; until then every concurrent
+ * miss ran the full batch, which is how a ~290 req/min burst overloaded D1 on
+ * 2026-12-04 (Sentry BEAM-7). Concurrent misses now await one render.
+ */
+const inFlightRenders = new Map<string, Promise<string>>()
+
+/**
+ * Runs `render` unless a render for `key` is already in flight in this isolate,
+ * in which case it shares that one. The entry is removed when the render settles
+ * (success or failure), so a failed render is retried by the next request.
+ */
+export function coalesceRender(key: string, render: () => Promise<string>): { html: Promise<string>; shared: boolean } {
+  const existing = inFlightRenders.get(key)
+  if (existing) return { html: existing, shared: true }
+  const html = (async () => {
+    try {
+      return await render()
+    } finally {
+      inFlightRenders.delete(key)
+    }
+  })()
+  inFlightRenders.set(key, html)
+  return { html, shared: false }
+}
+
+/** Test hook: number of renders currently in flight. */
+export function inFlightRenderCount(): number {
+  return inFlightRenders.size
+}
