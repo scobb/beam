@@ -112,12 +112,12 @@ test('a stuck leader is evicted: waiters re-coalesce onto one fresh render', asy
   const fresh = deferred<string>()
   let calls = 0
   coalesceRender('k-stuck', () => { calls++; return never })
-  const w1 = coalesceRender('k-stuck', () => { calls++; return fresh.promise }, 100)
-  const w2 = coalesceRender('k-stuck', () => { calls++; return fresh.promise }, 100)
-  // Both waiters time out on the stuck leader; the first becomes the new leader
-  // and the second joins it instead of rendering again. Check between the first
-  // timeout (100ms) and the second waiter's next one (200ms).
-  await new Promise(r => setTimeout(r, 150))
+  const w1 = coalesceRender('k-stuck', () => { calls++; return fresh.promise }, 50)
+  const w2 = coalesceRender('k-stuck', () => { calls++; return fresh.promise }, 300)
+  // Both waiters time out on the stuck leader. w1 (~50ms) becomes the new
+  // leader; w2 (~300ms) joins it rather than rendering again, then would only
+  // time out again at ~600ms. Checking at ~450ms leaves ~150ms of slack each way.
+  await new Promise(r => setTimeout(r, 450))
   assert.equal(calls, 2, 'the stuck leader plus one replacement render, not one per waiter')
   assert.equal(inFlightRenderCount(), 1, 'only the replacement is in flight; the stuck entry is gone')
   fresh.resolve('fresh')
