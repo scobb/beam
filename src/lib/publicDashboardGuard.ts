@@ -94,3 +94,63 @@ export async function cachedJson<T>(key: string, compute: () => Promise<T>, defe
   if (edgeCache()) defer(writeCachedResponse(key, cacheableCopy(JSON.stringify(value), 'application/json')))
   return value
 }
+
+/**
+ * Renders in flight in this isolate, keyed by page cache key. The edge cache
+ * only helps once the first render has written it; until then every concurrent
+ * miss ran the full batch, which is how a ~290 req/min burst overloaded D1 on
+ * 2026-12-04 (Sentry BEAM-7). Concurrent misses now await one render.
+ */
+const inFlightRenders = new Map<string, Promise<string>>()
+
+/**
+ * Runs `render` unless a render for `key` is already in flight in this isolate,
+ * in which case it shares that one. The entry is removed when the render settles
+ * (success or failure), so a failed render is retried by the next request.
+ */
+/**
+ * How long a coalesced request waits on another request's render before
+ * rendering itself. The shared promise belongs to the first request; if that
+ * request is cancelled (client disconnect), Workers may cancel its I/O and the
+ * promise may never settle, so waiters must not depend on it indefinitely.
+ */
+export const COALESCE_WAIT_MS = 8_000
+
+const COALESCE_TIMEOUT = Symbol('coalesce-timeout')
+
+export function coalesceRender(
+  key: string,
+  render: () => Promise<string>,
+  waitMs: number = COALESCE_WAIT_MS,
+): { html: Promise<string>; shared: boolean } {
+  const existing = inFlightRenders.get(key)
+  if (existing) {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<typeof COALESCE_TIMEOUT>(resolve => { timer = setTimeout(() => resolve(COALESCE_TIMEOUT), waitMs) })
+    const html = Promise.race([existing, timeout])
+      .finally(() => { if (timer !== undefined) clearTimeout(timer) })
+      .then(result => {
+        if (result !== COALESCE_TIMEOUT) return result
+        // The leader is stuck. Evict it (unless another waiter already did) so
+        // later misses don't wait on it too, then lead or join a fresh render.
+        if (inFlightRenders.get(key) === existing) inFlightRenders.delete(key)
+        return coalesceRender(key, render, waitMs).html
+      })
+    return { html, shared: true }
+  }
+  // The async wrapper turns a synchronous throw from render() into a rejection,
+  // and `.finally` always runs after this function returns, so `html` is
+  // assigned and registered before the cleanup can read it.
+  const html: Promise<string> = (async () => render())().finally(() => {
+    // Only remove our own entry: an evicted leader that settles late must not
+    // delete the render that replaced it.
+    if (inFlightRenders.get(key) === html) inFlightRenders.delete(key)
+  })
+  inFlightRenders.set(key, html)
+  return { html, shared: false }
+}
+
+/** Test hook: number of renders currently in flight. */
+export function inFlightRenderCount(): number {
+  return inFlightRenders.size
+}

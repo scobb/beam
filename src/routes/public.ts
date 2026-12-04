@@ -1,4 +1,4 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import type { Env } from '../types'
 import {
   EVENT_PROPERTIES_JS,
@@ -23,6 +23,7 @@ import {
   isCrawlerRequest,
   publicDashCacheKey,
   cacheOrigin,
+  coalesceRender,
   readCachedResponse,
   writeCachedResponse,
 } from '../lib/publicDashboardGuard'
@@ -31,8 +32,11 @@ import {
   displayReferrerSource,
   type GoalRecord,
 } from '../lib/goals'
+import { withD1OverloadFallback } from '../lib/d1Overload'
 
 const publicDash = new Hono<{ Bindings: Env }>()
+type PublicContext<P extends string = string> = Context<{ Bindings: Env }, P>
+type PublicSite = { id: string; name: string; domain: string; public: number }
 const BEAM_SITE_ID_FALLBACK = 'dfa32f6b-0775-43df-a2c4-eb23787e5f03'
 
 /**
@@ -161,7 +165,7 @@ publicDash.get('/badge/*', async (c) => {
 // Kept out of the analytics batch: the json_each cross join scans ~2,170 rows
 // per row returned, and this route is unauthenticated.
 
-publicDash.get('/public/:site_id/event-properties', async (c) => {
+publicDash.get('/public/:site_id/event-properties', withD1OverloadFallback('/public/:site_id/event-properties', async (c: PublicContext<'/public/:site_id/event-properties'>) => {
   const siteId = c.req.param('site_id')
   const window = buildAnalyticsWindow(new Date(), c.req.query('range'))
 
@@ -175,11 +179,11 @@ publicDash.get('/public/:site_id/event-properties', async (c) => {
     .all<EventPropertyRow>()
 
   return c.html(renderEventPropertiesTable(rows.results ?? []))
-})
+}))
 
 // ── Public analytics dashboard (/public/:site_id) ─────────────────────────────
 
-publicDash.get('/public/:site_id', async (c) => {
+publicDash.get('/public/:site_id', withD1OverloadFallback('/public/:site_id', async (c: PublicContext<'/public/:site_id'>) => {
   const siteId = c.req.param('site_id')
   const selfSiteId = c.env.BEAM_SELF_SITE_ID ?? BEAM_SITE_ID_FALLBACK
   const isBeamDogfoodSite = siteId === selfSiteId
@@ -200,6 +204,48 @@ publicDash.get('/public/:site_id', async (c) => {
   const defer = (p: Promise<unknown>) => {
     try { c.executionCtx.waitUntil(p) } catch { void p.catch(() => undefined) }
   }
+
+  const site = await c.env.DB.prepare(
+    'SELECT id, name, domain, public FROM sites WHERE id = ?'
+  ).bind(siteId).first<PublicSite>()
+
+  if (!site || site.public !== 1) {
+    return c.html(notFoundPage(), 404)
+  }
+
+  // Checked after the visibility lookup, so making a dashboard private takes
+  // effect immediately rather than after the cache TTL.
+  const pageCacheKey = publicDashCacheKey(cacheOrigin(c.req.url), siteId, range, query)
+  const cachedPage = await readCachedResponse(pageCacheKey)
+  if (cachedPage) {
+    return c.html(await cachedPage.text(), 200, { 'X-Robots-Tag': 'noindex, nofollow', 'X-Beam-Cache': 'HIT' })
+  }
+
+  // Concurrent misses in this isolate share one render instead of each running
+  // the batch. Only the render's own HTML is shared or cached, never this
+  // response, so middleware headers (Set-Cookie) stay per-request.
+  const { html, shared } = coalesceRender(pageCacheKey, async () => {
+    const rendered = await renderPublicDashboardHtml(c, { siteId, isBeamDogfoodSite, window, range, activeFilters, site, defer })
+    defer(writeCachedResponse(pageCacheKey, cacheableCopy(rendered, 'text/html; charset=UTF-8')))
+    return rendered
+  })
+  return c.html(await html, 200, { 'X-Robots-Tag': 'noindex, nofollow', 'X-Beam-Cache': shared ? 'COALESCED' : 'MISS' })
+}))
+
+/** Runs the public dashboard's queries and returns its HTML. Called on a cache miss. */
+async function renderPublicDashboardHtml(
+  c: PublicContext,
+  ctx: {
+    siteId: string
+    isBeamDogfoodSite: boolean
+    window: ReturnType<typeof buildAnalyticsWindow>
+    range: string
+    activeFilters: string[]
+    site: PublicSite
+    defer: (p: Promise<unknown>) => void
+  },
+): Promise<string> {
+  const { siteId, isBeamDogfoodSite, window, range, activeFilters, site, defer } = ctx
 
   // ── Segment filters ────────────────────────────────────────────────────────
   const fPage     = c.req.query('page')     ?? null
@@ -222,22 +268,6 @@ publicDash.get('/public/:site_id', async (c) => {
   if (fDevice !== null)   { filterParts.push("AND COALESCE(device_type, 'Unknown') = ?");        filterBindings.push(fDevice) }
   if (fChannel !== null)  { filterParts.push(`AND ${channelExpr} = ?`);                           filterBindings.push(fChannel) }
   const fClause = filterParts.join(' ')
-
-  const site = await c.env.DB.prepare(
-    'SELECT id, name, domain, public FROM sites WHERE id = ?'
-  ).bind(siteId).first<{ id: string; name: string; domain: string; public: number }>()
-
-  if (!site || site.public !== 1) {
-    return c.html(notFoundPage(), 404)
-  }
-
-  // Checked after the visibility lookup, so making a dashboard private takes
-  // effect immediately rather than after the cache TTL.
-  const pageCacheKey = publicDashCacheKey(cacheOrigin(c.req.url), siteId, range, query)
-  const cachedPage = await readCachedResponse(pageCacheKey)
-  if (cachedPage) {
-    return c.html(await cachedPage.text(), 200, { 'X-Robots-Tag': 'noindex, nofollow', 'X-Beam-Cache': 'HIT' })
-  }
 
   const goals = await c.env.DB.prepare(
     'SELECT id, name, match_pattern, created_at FROM goals WHERE site_id = ? ORDER BY created_at ASC'
@@ -791,13 +821,12 @@ publicDash.get('/public/:site_id', async (c) => {
 </body>
 </html>`
 
-  defer(writeCachedResponse(pageCacheKey, cacheableCopy(html, 'text/html; charset=UTF-8')))
-  return c.html(html, 200, { 'X-Robots-Tag': 'noindex, nofollow', 'X-Beam-Cache': 'MISS' })
-})
+  return html
+}
 
 // ── Embeddable analytics widget (/embed/:siteId) ──────────────────────────────
 
-publicDash.get('/embed/:siteId', async (c) => {
+publicDash.get('/embed/:siteId', withD1OverloadFallback('/embed/:siteId', async (c: PublicContext<'/embed/:siteId'>) => {
   const siteId = c.req.param('siteId')
 
   const site = await c.env.DB.prepare(
@@ -890,6 +919,6 @@ body{font-family:system-ui,-apple-system,sans-serif;background:#fff;color:#11182
       'Cache-Control': 'no-store',
     },
   })
-})
+}))
 
 export { publicDash }
