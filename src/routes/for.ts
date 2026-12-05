@@ -151,7 +151,7 @@ add_action( 'wp_head', 'beam_analytics_script' );`,
       'If data is missing, verify caching/CDN plugins are not stripping custom head snippets.',
     ],
     whyPoints: [
-      { icon: '🍪', title: 'No cookie banner requirement', body: 'Beam collects no personal data and sets no cookies, so WordPress sites can avoid analytics consent prompts.' },
+      { icon: '🍪', title: 'No cookie banner requirement', body: 'Beam sets no cookies and never stores IP addresses, so WordPress sites can avoid analytics consent prompts.' },
       { icon: '🚀', title: 'No plugin bloat', body: 'One lightweight script replaces heavy analytics plugins and keeps wp-admin cleaner.' },
       { icon: '🔒', title: 'GDPR and CCPA by default', body: 'No IP storage, no fingerprinting, and no cross-site identifiers means low compliance overhead.' },
       { icon: '📈', title: 'Focus on useful metrics', body: 'See what content drives traffic without navigating complex GA-style dashboards.' },

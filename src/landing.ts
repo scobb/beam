@@ -163,7 +163,7 @@ export function landingPage(
         <div class="text-center">
           <div class="w-14 h-14 bg-indigo-100 text-indigo-600 rounded-2xl flex items-center justify-center text-2xl font-extrabold mx-auto mb-5">2</div>
           <h3 class="font-semibold text-lg mb-2">Data flows to your dashboard</h3>
-          <p class="text-gray-500 text-sm">Pageviews, referrers, devices, and countries are captured instantly — with no cookies and no personal data stored.</p>
+          <p class="text-gray-500 text-sm">Pageviews, referrers, devices, and countries are captured instantly — with no cookies and no IP addresses stored.</p>
         </div>
 
         <div class="text-center">
@@ -249,7 +249,7 @@ export function landingPage(
         <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
           <div class="text-3xl mb-4">🇪🇺</div>
           <h3 class="font-semibold text-lg mb-2">GDPR Compliant</h3>
-          <p class="text-gray-500 text-sm">No personal data collected or stored. Fully compliant with GDPR, CCPA, and PECR.</p>
+          <p class="text-gray-500 text-sm">No cookies, and IP addresses are never stored. Compliant with GDPR, CCPA, and PECR.</p>
         </div>
 
         <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">

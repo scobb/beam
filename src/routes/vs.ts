@@ -315,7 +315,7 @@ app.get('/vs/google-analytics', (c) => {
     "@type": "FAQPage",
     "mainEntity": [
       { "@type": "Question", "name": "Is Beam a good replacement for Google Analytics?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Beam tracks pageviews, referrers, top pages, countries, browsers, and devices — without any cookies or data sent to Google. No consent banner required." } },
-      { "@type": "Question", "name": "Does Beam require a cookie consent banner?", "acceptedAnswer": { "@type": "Answer", "text": "No. Beam is cookieless and collects no personal data, so no consent banner is required under GDPR, CCPA, or PECR." } },
+      { "@type": "Question", "name": "Does Beam require a cookie consent banner?", "acceptedAnswer": { "@type": "Answer", "text": "No. Beam is cookieless, stores nothing on the visitor's device, and never stores IP addresses, so no consent banner is required under GDPR, CCPA, or PECR." } },
       { "@type": "Question", "name": "Is Beam free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Beam has a free tier covering 1 site and up to 50,000 pageviews per month. The Pro plan is $5/month for unlimited sites and up to 500,000 pageviews." } }
     ]
   })}</script>
@@ -357,7 +357,7 @@ ${nav()}
     <p>
       Beam takes the opposite approach. The tracking script collects only what you need — page paths,
       referrers, country, device type, and browser — without any cookies or persistent identifiers.
-      There's no PII involved, so no consent banner is required anywhere in the world. Your analytics
+      Beam sets no cookies and stores nothing on the visitor's device, so no cookie consent banner is needed. Your analytics
       data stays on Cloudflare's infrastructure and is never shared with third parties.
     </p>
     <p>
@@ -598,7 +598,7 @@ app.get('/vs/plausible', (c) => {
     "@type": "FAQPage",
     "mainEntity": [
       { "@type": "Question", "name": "How is Beam different from Plausible Analytics?", "acceptedAnswer": { "@type": "Answer", "text": "Both are privacy-first and cookieless. The main difference is pricing: Beam has a free tier and costs $5/mo for Pro, while Plausible starts at $9/mo with no free tier." } },
-      { "@type": "Question", "name": "Is Beam as privacy-friendly as Plausible?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Like Plausible, Beam uses no cookies, collects no personal data, and requires no consent banner anywhere in the world." } },
+      { "@type": "Question", "name": "Is Beam as privacy-friendly as Plausible?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Like Plausible, Beam uses no cookies, never stores IP addresses, and requires no consent banner anywhere in the world." } },
       { "@type": "Question", "name": "Can Beam replace Plausible for my site?", "acceptedAnswer": { "@type": "Answer", "text": "For most use cases, yes. Beam covers pageviews, referrers, countries, browsers, and devices. Plausible has advanced features like custom events and funnels if you need them." } }
     ]
   })}</script>

@@ -97,11 +97,11 @@ ${nav()}
     <ul class="space-y-3 text-gray-700">
       <li class="flex items-start gap-3">
         <span class="text-green-500 font-bold mt-0.5">✓</span>
-        <span><strong>No cookies</strong> — fully cookieless tracking, no consent banner required anywhere in the world</span>
+        <span><strong>No cookies</strong> — fully cookieless tracking, no cookie consent banner required</span>
       </li>
       <li class="flex items-start gap-3">
         <span class="text-green-500 font-bold mt-0.5">✓</span>
-        <span><strong>GDPR, CCPA, and PECR compliant</strong> — no personal data collected or stored</span>
+        <span><strong>GDPR, CCPA, and PECR compliant</strong> — no cookies, and IP addresses are never stored</span>
       </li>
       <li class="flex items-start gap-3">
         <span class="text-green-500 font-bold mt-0.5">✓</span>

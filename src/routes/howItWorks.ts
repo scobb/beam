@@ -160,7 +160,8 @@ ${nav()}
             <li>Referrer, screen width, language, timezone</li>
             <li>Country from Cloudflare header</li>
             <li>Browser family and device type</li>
-          </ul>
+              <li>A daily visitor hash (IP + User-Agent + site + daily salt, one-way; the IP is never stored)</li>
+            </ul>
         </div>
         <div class="rounded-xl border border-rose-200 bg-rose-50 p-4">
           <h3 class="font-semibold text-rose-900">Not collected</h3>

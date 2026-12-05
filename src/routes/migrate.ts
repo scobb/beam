@@ -1194,7 +1194,7 @@ app.get('/migrate/beam-analytics', (c) => {
         name: 'Is Beam a privacy-first alternative like beamanalytics.io was?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Yes. Beam is cookieless, collects no personal data, and does not require consent banners for analytics. The architecture and privacy approach are similar to what beamanalytics.io offered.',
+          text: 'Yes. Beam is cookieless, never stores IP addresses, and does not require consent banners for analytics. The architecture and privacy approach are similar to what beamanalytics.io offered.',
         },
       },
       {
@@ -1301,7 +1301,7 @@ ${nav()}
         <tbody class="divide-y divide-gray-100">
           <tr>
             <td class="px-4 py-3 text-gray-800 font-medium">Privacy model</td>
-            <td class="px-4 py-3 text-gray-600">Cookieless, no personal data, no consent banner required.</td>
+            <td class="px-4 py-3 text-gray-600">Cookieless, no stored IP addresses, no consent banner required.</td>
             <td class="px-4 py-3 text-gray-600">Script endpoint changes to <code class="text-xs bg-gray-100 px-1 rounded">beam-privacy.com/js/beam.js</code>.</td>
           </tr>
           <tr>
@@ -1352,7 +1352,7 @@ ${nav()}
       </div>
       <div class="rounded-xl border border-gray-200 p-5">
         <p class="font-semibold text-gray-900">Is Beam privacy-first like beamanalytics.io was?</p>
-        <p class="mt-2 text-gray-700">Yes — cookieless, no personal data, no consent banner required for analytics. The privacy approach is the same core model.</p>
+        <p class="mt-2 text-gray-700">Yes — cookieless, no stored IP addresses, no consent banner required for analytics. The privacy approach is the same core model.</p>
       </div>
       <div class="rounded-xl border border-gray-200 p-5">
         <p class="font-semibold text-gray-900">What does Beam add that beamanalytics.io did not have?</p>
