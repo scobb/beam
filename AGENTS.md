@@ -43,6 +43,7 @@ npm run typecheck     # must be zero errors
 npm run test:smoke    # must pass
 npm run deploy        # deploys to Cloudflare Workers
 npm run ping          # notifies search engines
+npm run smoke:prod    # read-only checks against production (CI runs this after its own deploys)
 ```
 
 ## Production Smoke Tests (post-deploy)

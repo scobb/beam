@@ -46,11 +46,11 @@ test.describe('Production smoke @prod-safe', () => {
   test('key marketing and trust pages render', async ({ page }) => {
     const pages: Array<[string, RegExp]> = [
       ['/how-it-works', /how beam works/i],
-      ['/about', /about/i],
+      ['/about', /about beam/i],
       ['/vs/plausible', /plausible/i],
-      ['/for', /./],
-      ['/migrate', /./],
-      ['/blog', /./],
+      ['/for', /integration guides/i],
+      ['/migrate', /switch analytics tools/i],
+      ['/blog', /^blog$/i],
     ]
     for (const [path, h1] of pages) {
       await open(page, path)
@@ -75,8 +75,11 @@ test.describe('Production smoke @prod-safe', () => {
 
   test('Beam\'s public dashboard renders live data', async ({ page }) => {
     await open(page, `/public/${SELF_SITE_ID}`)
-    await expect(page.getByText(/pageviews/i).first()).toBeVisible()
-    await expect(page.getByText(/visitors/i).first()).toBeVisible()
+    // Beam's own site always has traffic in the default range; zero here means
+    // collection or the dashboard queries are broken.
+    const total = page.locator('p', { hasText: /^Total Pageviews$/ }).locator('xpath=following-sibling::p[1]')
+    const count = Number((await total.innerText()).replace(/[^0-9]/g, ''))
+    expect(count, 'Total Pageviews on Beam\'s public dashboard').toBeGreaterThan(0)
   })
 
   test('signup and login forms render (not submitted)', async ({ page }) => {
