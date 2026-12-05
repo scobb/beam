@@ -252,21 +252,36 @@ View your full dashboard: ${dashUrl}
 ---
 Unsubscribe: ${unsubUrl}`
 
-  await fetch(RESEND_URL, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${resendKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: FROM_EMAIL,
-      reply_to: 'support@beam-privacy.com',
-      to: user.email,
-      subject: `Your weekly Beam digest — ${siteName}`,
-      html,
-      text,
-    }),
-  })
+  await deliverDigest(env, { to: user.email, subject: `Your weekly Beam digest — ${siteName}`, html, text, unsubUrl })
+}
+
+/**
+ * Weekly digests are new, so they start in preview mode: unless DIGEST_MODE is
+ * 'live', each digest goes to DIGEST_PREVIEW_TO instead of its owner, tagged
+ * with the intended recipient, and with the unsubscribe link removed (clicking
+ * it would unsubscribe the real owner). With no preview address nothing is sent.
+ */
+async function deliverDigest(
+  env: Env,
+  mail: { to: string; subject: string; html: string; text: string; unsubUrl: string },
+): Promise<void> {
+  if (env.DIGEST_MODE === 'live') {
+    await sendAlertEmail(env, mail.to, mail.subject, mail.html, mail.text)
+    return
+  }
+  const previewTo = env.DIGEST_PREVIEW_TO?.trim()
+  if (!previewTo) {
+    console.log(`[digest] preview mode with no DIGEST_PREVIEW_TO; not sending "${mail.subject}"`)
+    return
+  }
+  const disabled = '#unsubscribe-disabled-in-preview'
+  await sendAlertEmail(
+    env,
+    previewTo,
+    `[Preview for ${mail.to}] ${mail.subject}`,
+    mail.html.split(mail.unsubUrl).join(disabled),
+    mail.text.split(mail.unsubUrl).join('(disabled in preview)'),
+  )
 }
 
 async function sendMultiSiteDigestEmail(env: Env, user: DigestUser, sites: SiteWeek[]): Promise<void> {
@@ -343,7 +358,7 @@ View your dashboard: ${dashUrl}
 ---
 Unsubscribe: ${unsubUrl}`
 
-  await sendAlertEmail(env, user.email, `Your weekly Beam digest — ${ranked.length} sites`, html, text)
+  await deliverDigest(env, { to: user.email, subject: `Your weekly Beam digest — ${ranked.length} sites`, html, text, unsubUrl })
 }
 
 function alertEmailHtml(opts: { color: string; siteName: string; lead: string; rows: Array<[string, string]>; ctaHref: string; ctaLabel: string; footnote?: string }): string {

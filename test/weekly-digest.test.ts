@@ -19,7 +19,7 @@ const DAY_MS = 86400_000
 type Db = ReturnType<typeof createSqliteD1>['db']
 type Sent = { to: string; subject: string; text: string; html: string }
 
-function setup(t: TestContext, runAt = MONDAY) {
+function setup(t: TestContext, runAt = MONDAY, digestEnv: Record<string, string> = { DIGEST_MODE: 'live' }) {
   const { db, d1 } = createSqliteD1()
   const sent: Sent[] = []
   const realFetch = globalThis.fetch
@@ -34,8 +34,8 @@ function setup(t: TestContext, runAt = MONDAY) {
   t.mock.timers.enable({ apis: ['Date'], now: runAt })
 
   const kv = { get: async () => null, put: async () => undefined, list: async () => ({ keys: [] }), delete: async () => undefined }
-  const env = { DB: d1, KV: kv, RESEND_API_KEY: 're_test', PUBLIC_BASE_URL: 'https://beam-privacy.com', BEAM_JWT_SECRET: 'test' }
-  const digests = () => sent.filter(m => /^Your weekly Beam digest/.test(m.subject))
+  const env = { DB: d1, KV: kv, RESEND_API_KEY: 're_test', PUBLIC_BASE_URL: 'https://beam-privacy.com', BEAM_JWT_SECRET: 'test', ...digestEnv }
+  const digests = () => sent.filter(m => /Your weekly Beam digest/.test(m.subject))
   return { db, env, digests, runAt }
 }
 
@@ -173,4 +173,38 @@ test('digest visitor counts use the same key as the dashboard', async (t) => {
 
   await handleScheduled(env as never, DAILY)
   assert.match(digests()[0].text, /Unique Visitors: 2\b/)
+})
+
+test('until DIGEST_MODE is live, digests go only to DIGEST_PREVIEW_TO, without a working unsubscribe link', async (t) => {
+  const { db, env, digests, runAt } = setup(t, MONDAY, { DIGEST_PREVIEW_TO: 'owner-preview@gmail.com' })
+  addUser(db, 'u1', 'customer@gmail.com')
+  addSite(db, 's1', 'u1', 'Example')
+  addTraffic(db, 's1', 12, runAt)
+  addUser(db, 'u2', 'multi@gmail.com')
+  addSite(db, 's2', 'u2', 'Alpha')
+  addSite(db, 's3', 'u2', 'Beta')
+  addTraffic(db, 's2', 5, runAt)
+  addTraffic(db, 's3', 7, runAt)
+
+  await handleScheduled(env as never, DAILY)
+  const sent = digests()
+  assert.equal(sent.length, 2)
+  for (const m of sent) {
+    assert.equal(m.to, 'owner-preview@gmail.com')
+    assert.doesNotMatch(m.html + m.text, /unsubscribe\?token=/)
+  }
+  assert.deepEqual(sent.map(m => m.subject).sort(), [
+    '[Preview for customer@gmail.com] Your weekly Beam digest — Example',
+    '[Preview for multi@gmail.com] Your weekly Beam digest — 2 sites',
+  ])
+})
+
+test('with no DIGEST_MODE and no preview address, no digest is sent at all', async (t) => {
+  const { db, env, digests, runAt } = setup(t, MONDAY, {})
+  addUser(db, 'u1', 'customer@gmail.com')
+  addSite(db, 's1', 'u1', 'Example')
+  addTraffic(db, 's1', 12, runAt)
+
+  await handleScheduled(env as never, DAILY)
+  assert.deepEqual(digests(), [])
 })

@@ -15,6 +15,10 @@ export interface Env {
   /** Commit SHA, set by deploy via --var; @sentry/cloudflare reads it as the release. */
   SENTRY_RELEASE?: string
   NEXUS_API_KEY?: string
+  /** 'live' sends weekly digests to their owners. Anything else is preview mode (see deliverDigest). */
+  DIGEST_MODE?: string
+  /** Preview mode: every digest goes here instead, unsubscribe link removed. Unset: digests are not sent. */
+  DIGEST_PREVIEW_TO?: string
 }
 
 export type AuthUser = {
