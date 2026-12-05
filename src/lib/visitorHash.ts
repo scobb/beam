@@ -75,7 +75,10 @@ export async function computeVisitorId(params: {
     const input = new TextEncoder().encode(`${salt}|${siteId}|${ip}|${userAgent}`)
     const digest = await crypto.subtle.digest('SHA-256', input)
     return toHex(digest).slice(0, VISITOR_ID_HEX_CHARS)
-  } catch {
+  } catch (err) {
+    // Collection carries on without a visitor id; log so a broken salt table
+    // shows up instead of silently reverting every row to the legacy key.
+    console.error('[visitorHash] could not compute visitor id', err instanceof Error ? err.message : err)
     return null
   }
 }
