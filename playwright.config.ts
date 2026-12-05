@@ -1,13 +1,16 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// When BASE_URL is set, run against that remote host (skip wrangler dev)
-const BASE_URL = process.env.BASE_URL ?? 'http://localhost:8787'
-const isRemote = BASE_URL !== 'http://localhost:8787'
+// When BASE_URL is set to anything else, Playwright does not start wrangler dev.
+const DEFAULT_LOCAL_URL = 'http://localhost:8787'
+const BASE_URL = process.env.BASE_URL ?? DEFAULT_LOCAL_URL
+const baseOrigin = new URL(BASE_URL).origin
+const startsOwnServer = baseOrigin === DEFAULT_LOCAL_URL
+const isLocalHost = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(BASE_URL).hostname)
 
 // Pages embed Beam's own tracker from PUBLIC_BASE_URL, which defaults to
 // https://beam-privacy.com. Without this override every local run sends its
 // pageviews to production analytics.
-export const LOCAL_SERVER_COMMAND = 'npx wrangler dev --port 8787 --var PUBLIC_BASE_URL:http://localhost:8787'
+const LOCAL_SERVER_COMMAND = `npx wrangler dev --port 8787 --var PUBLIC_BASE_URL:${DEFAULT_LOCAL_URL}`
 
 export default defineConfig({
   testDir: './test/smoke',
@@ -19,7 +22,9 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
 
   // Refuses to run against a reused server that still points at production.
-  globalSetup: isRemote ? undefined : './test/smoke/global-setup.ts',
+  // Any local server (including one Playwright reuses) must not point the
+  // tracker at a real deployment.
+  globalSetup: isLocalHost ? './test/smoke/global-setup.ts' : undefined,
 
   // Run tests sequentially to avoid overwhelming the local wrangler dev server
   workers: 1,
@@ -52,10 +57,10 @@ export default defineConfig({
   ],
 
   // Start wrangler dev automatically when not testing against a remote URL
-  webServer: isRemote ? undefined : {
+  webServer: startsOwnServer ? {
     command: LOCAL_SERVER_COMMAND,
     port: 8787,
     timeout: 60_000,
     reuseExistingServer: !process.env.CI,
-  },
+  } : undefined,
 })
