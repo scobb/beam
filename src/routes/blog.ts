@@ -213,7 +213,7 @@ app.get('/blog/cookie-free-analytics-guide', (c) => {
           The key insight is that you usually don't need to know <em>who</em> visited — you need to know <em>how many</em> visited, <em>which pages</em> they viewed, and <em>where they came from</em>. You can answer all three questions without ever identifying a person.
         </p>
         <p>
-          <strong>How unique visitor counting works without cookies:</strong> Take a set of non-identifying attributes — the date, the page path, the visitor's country, browser family, and screen width — and hash them together. Two requests with the same hash on the same day count as one unique visitor. The hash is never stored with any personal identifier; it's discarded after counting. This is called a <em>daily salt</em> approach, and it's both privacy-preserving and accurate enough for real-world traffic analysis.
+          <strong>How unique visitor counting works without cookies:</strong> Combine a few coarse, non-identifying attributes — in Beam's case the date, the visitor's country, browser family, and screen width — and count each distinct combination as one visitor for that day. Nothing is stored that could identify a person, and because the date is part of the key, it resets every day, so nobody can be followed from one day to the next. The trade-off is precision: someone who switches devices counts twice, and people with identical setups in the same country on the same day count once. That makes the visitor number a trend estimate, while pageview counts stay exact.
         </p>
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">The Approaches Compared</h2>
