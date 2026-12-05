@@ -127,6 +127,10 @@ function goalPathMatcher(pattern: string): { clause: string; binding: string } {
   }
 }
 
+const SOURCE_KEY_SQL = "CASE WHEN referrer = '' OR referrer IS NULL THEN 'Direct' ELSE referrer END"
+// Source insights say "N visitors", so count visitors, not pageviews.
+const SOURCE_VISITORS_SQL = `COUNT(DISTINCT ${UV_EXPR})`
+
 async function fetchBreakdown(
   db: D1Database,
   siteId: string,
@@ -134,10 +138,11 @@ async function fetchBreakdown(
   endISO: string,
   valueSql: string,
   filterClause: string,
-  filterBindings: string[]
+  filterBindings: string[],
+  countSql = 'COUNT(*)'
 ): Promise<Map<string, number>> {
   const rows = await db.prepare(
-    `SELECT ${valueSql} as key, COUNT(*) as count
+    `SELECT ${valueSql} as key, ${countSql} as count
      FROM pageviews
      WHERE site_id = ? AND timestamp >= ? AND timestamp < ? ${filterClause}
      GROUP BY key`
@@ -424,18 +429,20 @@ export async function generateSiteInsights(params: GenerateSiteInsightsParams): 
       siteId,
       window.startISO,
       window.endISO,
-      "CASE WHEN referrer = '' OR referrer IS NULL THEN 'Direct' ELSE referrer END",
+      SOURCE_KEY_SQL,
       filterClause,
-      filterBindings
+      filterBindings,
+      SOURCE_VISITORS_SQL
     ),
     fetchBreakdown(
       db,
       siteId,
       previousStartISO,
       previousEndISO,
-      "CASE WHEN referrer = '' OR referrer IS NULL THEN 'Direct' ELSE referrer END",
+      SOURCE_KEY_SQL,
       filterClause,
-      filterBindings
+      filterBindings,
+      SOURCE_VISITORS_SQL
     ),
     fetchBreakdown(db, siteId, window.startISO, window.endISO, "COALESCE(path, '/')", filterClause, filterBindings),
     fetchBreakdown(db, siteId, previousStartISO, previousEndISO, "COALESCE(path, '/')", filterClause, filterBindings),
