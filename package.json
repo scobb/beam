@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "wrangler dev --var PUBLIC_BASE_URL:http://localhost:8787",
     "build": "tsc",
     "deploy": "bash deploy.sh",
     "deploy:raw": "wrangler deploy",

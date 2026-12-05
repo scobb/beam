@@ -4,6 +4,11 @@ import { defineConfig, devices } from '@playwright/test'
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:8787'
 const isRemote = BASE_URL !== 'http://localhost:8787'
 
+// Pages embed Beam's own tracker from PUBLIC_BASE_URL, which defaults to
+// https://beam-privacy.com. Without this override every local run sends its
+// pageviews to production analytics.
+export const LOCAL_SERVER_COMMAND = 'npx wrangler dev --port 8787 --var PUBLIC_BASE_URL:http://localhost:8787'
+
 export default defineConfig({
   testDir: './test/smoke',
 
@@ -12,6 +17,9 @@ export default defineConfig({
 
   // Retries on CI to handle flakiness from wrangler dev startup
   retries: process.env.CI ? 1 : 0,
+
+  // Refuses to run against a reused server that still points at production.
+  globalSetup: isRemote ? undefined : './test/smoke/global-setup.ts',
 
   // Run tests sequentially to avoid overwhelming the local wrangler dev server
   workers: 1,
@@ -45,7 +53,7 @@ export default defineConfig({
 
   // Start wrangler dev automatically when not testing against a remote URL
   webServer: isRemote ? undefined : {
-    command: 'npx wrangler dev --port 8787',
+    command: LOCAL_SERVER_COMMAND,
     port: 8787,
     timeout: 60_000,
     reuseExistingServer: !process.env.CI,
