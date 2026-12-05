@@ -61,7 +61,7 @@ ${nav()}
 
 <main class="max-w-3xl mx-auto px-6 py-16">
   <h1 class="text-4xl font-extrabold mb-3">Privacy Policy</h1>
-  <p class="text-gray-500 text-sm mb-12">Effective date: April 1, 2026 &middot; Keylight Digital LLC</p>
+  <p class="text-gray-500 text-sm mb-12">Effective date: December 4, 2026 &middot; Keylight Digital LLC</p>
 
   <div class="prose prose-gray max-w-none space-y-10 text-gray-700 leading-relaxed">
 
@@ -70,8 +70,8 @@ ${nav()}
       <p>Beam is a privacy-first analytics service. We built it specifically to avoid the privacy problems that come with tools like Google Analytics. Here's what that means in practice:</p>
       <ul class="mt-4 space-y-2 list-disc list-inside">
         <li>We <strong>do not use cookies</strong> of any kind.</li>
-        <li>We <strong>do not collect IP addresses</strong> or store them.</li>
-        <li>We <strong>do not fingerprint</strong> your visitors.</li>
+        <li>We <strong>never store IP addresses</strong>. We use them only to compute a visitor hash that changes every day.</li>
+        <li>We <strong>cannot follow a visitor</strong> from one day to the next, or from one website to another.</li>
         <li>We <strong>do not sell data</strong> to anyone, ever.</li>
         <li>Your site's analytics data belongs to you.</li>
       </ul>
@@ -89,6 +89,7 @@ ${nav()}
         <li><strong>Screen width</strong> — the raw pixel width from <code>screen.width</code></li>
         <li><strong>Language</strong> — the browser's preferred language (e.g., <code>en-US</code>)</li>
         <li><strong>Timestamp</strong> — when the pageview occurred (UTC)</li>
+        <li><strong>Visitor hash</strong> — a one-way hash used to count unique visitors; see "How unique visitors are counted" below</li>
       </ul>
       <p class="mt-4">We never store raw IP addresses. Country is extracted by Cloudflare's infrastructure before the request reaches our application code.</p>
     </section>
@@ -96,14 +97,20 @@ ${nav()}
     <section>
       <h2 class="text-2xl font-bold text-gray-900 mb-4">What Beam does NOT collect</h2>
       <ul class="mt-4 space-y-2 list-disc list-inside">
-        <li>IP addresses (we do not log or store them)</li>
-        <li>Cookies or any persistent identifiers</li>
-        <li>Personal names, email addresses, or any PII from your visitors</li>
+        <li>IP addresses (used only to compute the daily visitor hash; never logged or stored)</li>
+        <li>Cookies, or any identifier that lasts longer than one day</li>
+        <li>Names, email addresses, or other contact details from your visitors</li>
         <li>Cross-site tracking data</li>
         <li>Mouse movements, clicks, or session recordings</li>
         <li>Form inputs or on-page behavior beyond the pageview</li>
       </ul>
-      <p class="mt-4">Because we use no cookies and store no persistent identifiers, Beam cannot track individual visitors across sessions or across sites. This is a design choice, not a limitation.</p>
+      <p class="mt-4">Because we use no cookies, and the visitor hash changes every day and differs for every site, Beam cannot follow an individual visitor from one day to the next or across sites. This is a design choice, not a limitation.</p>
+    </section>
+
+    <section>
+      <h2 class="text-2xl font-bold text-gray-900 mb-4">How unique visitors are counted</h2>
+      <p>To count unique visitors, Beam combines the visitor's IP address and browser User-Agent with your site's ID and a random value that changes every day, and keeps only a one-way hash of the result. The IP address and User-Agent are used to compute this hash and are never stored.</p>
+      <p class="mt-3">The daily random value is deleted after its day ends. Encrypted database backups may retain it for up to 30 days. Because the value changes daily and your site's ID is part of the input, the same person produces a different hash each day and on each website.</p>
     </section>
 
     <section>
@@ -120,13 +127,13 @@ ${nav()}
 
     <section>
       <h2 class="text-2xl font-bold text-gray-900 mb-4">GDPR, CCPA, and PECR compliance</h2>
-      <p>Because Beam does not use cookies, does not collect personal data, and does not build profiles of individual users, using Beam on your website does not require:</p>
+      <p>Because Beam uses no cookies, reads and stores nothing on the visitor's device, never stores IP addresses, and does not build profiles of individual users, using Beam on your website does not require:</p>
       <ul class="mt-4 space-y-2 list-disc list-inside">
         <li>A cookie consent banner</li>
         <li>A GDPR consent mechanism for analytics</li>
         <li>A PECR opt-out for tracking</li>
       </ul>
-      <p class="mt-4">Beam processes aggregate, anonymous pageview data only. Individual visitors are not identifiable from the data we store. We believe this is genuinely privacy-respecting analytics, not just a legal technicality.</p>
+      <p class="mt-4">Beam stores pageview data and a visitor hash that changes daily. It does not store IP addresses, names, emails, or any identifier that lasts beyond one day. We believe this is genuinely privacy-respecting analytics, not just a legal technicality.</p>
       <p class="mt-3">For EU residents using Beam's dashboard (i.e., site owners who have accounts with us): Keylight Digital LLC is the data controller for your account information (email, password hash). You have the right to access, correct, or delete your account data at any time by contacting us.</p>
     </section>
 
@@ -201,7 +208,7 @@ ${nav()}
 
     <section>
       <h2 class="text-2xl font-bold text-gray-900 mb-4">1. Service description</h2>
-      <p>Beam is a privacy-first web analytics service operated by Keylight Digital LLC ("we", "us", "our"). Beam allows website owners ("you", "the site owner") to collect aggregate, anonymous pageview data from their websites using a lightweight JavaScript snippet.</p>
+      <p>Beam is a privacy-first web analytics service operated by Keylight Digital LLC ("we", "us", "our"). Beam allows website owners ("you", "the site owner") to collect aggregate pageview data from their websites using a lightweight JavaScript snippet.</p>
       <p class="mt-3">By creating an account or using Beam, you agree to these Terms of Service.</p>
     </section>
 

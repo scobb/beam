@@ -71,7 +71,7 @@ ${nav()}
     <p>
       Beam is a privacy-first web analytics service built on Cloudflare's global edge network.
       It gives site owners the traffic data they need — pageviews, referrers, top pages, countries,
-      browsers, and devices — without using cookies, storing personal data, or requiring a consent
+      browsers, and devices — without using cookies, storing IP addresses, or requiring a consent
       banner. The tracking script is under 2KB, loads asynchronously, and never slows down your site.
     </p>
     <p>
@@ -97,11 +97,11 @@ ${nav()}
     <ul class="space-y-3 text-gray-700">
       <li class="flex items-start gap-3">
         <span class="text-green-500 font-bold mt-0.5">✓</span>
-        <span><strong>No cookies</strong> — fully cookieless tracking, no consent banner required anywhere in the world</span>
+        <span><strong>No cookies</strong> — fully cookieless tracking, no cookie consent banner required</span>
       </li>
       <li class="flex items-start gap-3">
         <span class="text-green-500 font-bold mt-0.5">✓</span>
-        <span><strong>GDPR, CCPA, and PECR compliant</strong> — no personal data collected or stored</span>
+        <span><strong>GDPR, CCPA, and PECR compliant</strong> — no cookies, and IP addresses are never stored</span>
       </li>
       <li class="flex items-start gap-3">
         <span class="text-green-500 font-bold mt-0.5">✓</span>
@@ -175,7 +175,7 @@ ${nav()}
         <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">50-Word Blurb</h3>
         <div class="bg-white border border-gray-200 rounded-xl p-5 text-gray-700 leading-relaxed text-sm">
           Beam is a lightweight, cookie-free web analytics service. It collects pageviews, referrers,
-          countries, and device data without cookies or personal data — no consent banner needed.
+          countries, and device data without cookies or stored IP addresses — no consent banner needed.
           GDPR-compliant out of the box, under 2KB script, real-time dashboard. Free tier available.
           Pro plan at $5/month. Built on Cloudflare's edge by Keylight Digital LLC.
         </div>

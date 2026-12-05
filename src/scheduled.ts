@@ -3,6 +3,7 @@ import { ALERT_HISTORY_DAYS, detectSpike, detectTrackingStopped, type TrackingSt
 import { generateSiteInsights, type SiteInsights } from './lib/insights'
 import { getPublicBaseUrl } from './lib/publicUrl'
 import { signUnsubscribe } from './routes/digest'
+import { deleteExpiredSalts } from './lib/visitorHash'
 
 const FROM_EMAIL = 'Beam <beam@keylightdigital.dev>'
 const RESEND_URL = 'https://api.resend.com/emails'
@@ -603,6 +604,14 @@ export async function handleScheduled(env: Env, cronExpression?: string): Promis
   const shouldRunTrafficAlerts = !cron || cron === DAILY_ALERT_CRON
 
   if (shouldRunTrafficAlerts) {
+    // Backstop for visitor-hash salts: collection deletes old salts when a new
+    // day's salt is created, but a quiet day would otherwise leave one behind.
+    // Runs before the alerts, which rethrow on failure and would skip it.
+    try {
+      await deleteExpiredSalts(env.DB, now)
+    } catch (err) {
+      console.error('[scheduled] deleting expired visitor salts failed', err)
+    }
     await nexusTrace(env, 'traffic-alerts', () => runTrafficAlerts(env, now))
   }
 
