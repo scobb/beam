@@ -62,7 +62,9 @@ jobs:
 
   smoke-prod:
     name: Production smoke (read-only)
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, where Playwright 1.59 cannot
+    # install Chromium. Revisit when Playwright supports it.
+    runs-on: ubuntu-24.04
     needs: deploy
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     steps:
