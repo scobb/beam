@@ -175,8 +175,10 @@ function dateBucket(timestamp: string): string {
   return timestamp.slice(0, 10)
 }
 
-function fingerprint(pageview: DemoPageview): string {
-  return `${dateBucket(pageview.timestamp)}|${pageview.path}|${pageview.country}|${pageview.browser}|${pageview.screenWidth}`
+// Mirrors PAGEVIEW_VISITOR_KEY_SQL in src/lib/visitorKey.ts: one visitor per
+// date|country|browser|screen width, with no page path.
+function demoVisitorKey(pageview: DemoPageview): string {
+  return `${dateBucket(pageview.timestamp)}|${pageview.country}|${pageview.browser}|${pageview.screenWidth}`
 }
 
 function domainFromReferrer(referrer: string): string {
@@ -298,7 +300,7 @@ function generateDemoDataset(now: Date): DemoDataset {
 }
 
 function countDistinctPageviewVisitors(records: DemoPageview[]): number {
-  return new Set(records.map((record) => fingerprint(record))).size
+  return new Set(records.map((record) => demoVisitorKey(record))).size
 }
 
 function groupEventProperties(records: DemoEvent[]): { property_key: string; property_value: string; count: number }[] {
@@ -380,7 +382,7 @@ demo.get('/demo', (c) => {
       bucketVisitors = new Set<string>()
       visitorsByBucket.set(bucket, bucketVisitors)
     }
-    bucketVisitors.add(fingerprint(row))
+    bucketVisitors.add(demoVisitorKey(row))
   }
 
   const topPage = Array.from(pageCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
@@ -397,7 +399,7 @@ demo.get('/demo', (c) => {
   const topCampaignsMap = new Map<string, { visitors: Set<string>; pageviews: number; source: string; medium: string }>()
 
   for (const row of filteredPageviews) {
-    const visitorKey = fingerprint(row)
+    const visitorKey = demoVisitorKey(row)
 
     const pageAgg = topPagesMap.get(row.path) ?? { visitors: new Set<string>(), pageviews: 0 }
     pageAgg.visitors.add(visitorKey)
