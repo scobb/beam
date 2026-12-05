@@ -15,6 +15,11 @@ const LOCAL_SERVER_COMMAND = `npx wrangler dev --port 8787 --var PUBLIC_BASE_URL
 export default defineConfig({
   testDir: './test/smoke',
 
+  // prod.spec.ts is the read-only subset for the live site (npm run smoke:prod).
+  // Local runs skip it: it checks production-only data such as Beam's own
+  // public dashboard.
+  testIgnore: isLocalHost ? ['**/prod.spec.ts'] : [],
+
   // Fail the build on CI if you accidentally left test.only in the source code.
   forbidOnly: !!process.env.CI,
 

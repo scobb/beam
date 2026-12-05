@@ -59,3 +59,36 @@ jobs:
         run: bash scripts/sentry-sourcemaps.sh "${{ github.sha }}" dist
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+
+  smoke-prod:
+    name: Production smoke (read-only)
+    runs-on: ubuntu-latest
+    needs: deploy
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # Read-only checks against https://beam-privacy.com; they block Beam's
+      # own tracker, so they add nothing to its analytics. See test/smoke/prod.spec.ts.
+      - name: Run production smoke tests
+        run: npm run smoke:prod -- --reporter=list
+
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prod-smoke-results
+          path: test-results/
+          retention-days: 7
