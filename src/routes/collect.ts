@@ -379,6 +379,7 @@ app.post('/api/collect', async (c) => {
   // Parse User-Agent
   const ua = c.req.header('user-agent') ?? ''
   const { browser, device_type } = parseUserAgent(ua)
+  const screenWidth = typeof screen_width === 'number' ? Math.min(Math.max(0, Math.floor(screen_width)), 9999) : null
 
   if (isEvent) {
     const trimmedEventName = (event_name ?? '').trim().slice(0, 64)
@@ -410,8 +411,8 @@ app.post('/api/collect', async (c) => {
 
     const sanitizedProperties = sanitizeEventProperties(properties)
     await c.env.DB.prepare(
-      `INSERT INTO custom_events (site_id, event_name, properties, path, referrer, country, timestamp)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO custom_events (site_id, event_name, properties, path, referrer, country, browser, screen_width, timestamp)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
         site_id,
@@ -420,6 +421,8 @@ app.post('/api/collect', async (c) => {
         (path ?? '/').slice(0, 2048),
         (referrer ?? '').slice(0, 2048),
         country,
+        browser,
+        screenWidth,
         timestamp
       )
       .run()
@@ -458,7 +461,7 @@ app.post('/api/collect', async (c) => {
         country,
         device_type,
         browser,
-        typeof screen_width === 'number' ? Math.min(Math.max(0, Math.floor(screen_width)), 9999) : null,
+        screenWidth,
         (language ?? '').slice(0, 20),
         timestamp,
         utm_source ? String(utm_source).slice(0, 200) : null,
