@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { Env } from '../types'
 import { maybeSendFirstActivityAlert, type ActivationAlertUserContext } from '../lib/activationAlerts'
+import { computeVisitorId } from '../lib/visitorHash'
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -380,6 +381,15 @@ app.post('/api/collect', async (c) => {
   const ua = c.req.header('user-agent') ?? ''
   const { browser, device_type } = parseUserAgent(ua)
   const screenWidth = typeof screen_width === 'number' ? Math.min(Math.max(0, Math.floor(screen_width)), 9999) : null
+  // Salted daily hash of IP + User-Agent (docs/visitor-hash-plan.md). Neither
+  // the IP nor the User-Agent is stored; null when Cloudflare gives no IP.
+  const visitorIdFor = () => computeVisitorId({
+    db: c.env.DB,
+    siteId: site_id,
+    ip: c.req.header('cf-connecting-ip'),
+    userAgent: ua,
+    now: new Date(timestamp),
+  })
 
   if (isEvent) {
     const trimmedEventName = (event_name ?? '').trim().slice(0, 64)
@@ -410,9 +420,10 @@ app.post('/api/collect', async (c) => {
     }
 
     const sanitizedProperties = sanitizeEventProperties(properties)
+    const visitorId = await visitorIdFor()
     await c.env.DB.prepare(
-      `INSERT INTO custom_events (site_id, event_name, properties, path, referrer, country, browser, screen_width, timestamp)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO custom_events (site_id, event_name, properties, path, referrer, country, browser, screen_width, visitor_id, timestamp)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
         site_id,
@@ -423,6 +434,7 @@ app.post('/api/collect', async (c) => {
         country,
         browser,
         screenWidth,
+        visitorId,
         timestamp
       )
       .run()
@@ -450,9 +462,10 @@ app.post('/api/collect', async (c) => {
       })
     )
   } else {
+    const visitorId = await visitorIdFor()
     await c.env.DB.prepare(
-      `INSERT INTO pageviews (site_id, path, referrer, country, device_type, browser, screen_width, language, timestamp, utm_source, utm_medium, utm_campaign)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO pageviews (site_id, path, referrer, country, device_type, browser, screen_width, language, timestamp, utm_source, utm_medium, utm_campaign, visitor_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
         site_id,
@@ -466,7 +479,8 @@ app.post('/api/collect', async (c) => {
         timestamp,
         utm_source ? String(utm_source).slice(0, 200) : null,
         utm_medium ? String(utm_medium).slice(0, 200) : null,
-        utm_campaign ? String(utm_campaign).slice(0, 200) : null
+        utm_campaign ? String(utm_campaign).slice(0, 200) : null,
+        visitorId
       )
       .run()
 
