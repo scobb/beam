@@ -4,6 +4,7 @@ import { generateSiteInsights, type SiteInsights } from './lib/insights'
 import { getPublicBaseUrl } from './lib/publicUrl'
 import { signUnsubscribe } from './routes/digest'
 import { deleteExpiredSalts } from './lib/visitorHash'
+import { PAGEVIEW_VISITOR_KEY_SQL } from './lib/visitorKey'
 
 const FROM_EMAIL = 'Beam <beam@keylightdigital.dev>'
 const RESEND_URL = 'https://api.resend.com/emails'
@@ -519,21 +520,15 @@ async function runWeeklyDigests(env: Env, now: Date): Promise<void> {
       const lastWeekPv = lastWeekPvRow?.count ?? 0
       if (thisWeekPv + lastWeekPv === 0) continue
 
-      // This week unique visitors (hash-based: date+path+country+browser+screen_width)
+      // Unique visitors, counted exactly as the dashboard counts them
       const thisWeekUvRow = await env.DB.prepare(`
-        SELECT COUNT(DISTINCT (
-          substr(timestamp, 1, 10) || '|' || COALESCE(country,'') || '|' ||
-          COALESCE(browser,'') || '|' || COALESCE(CAST(screen_width AS TEXT),'')
-        )) as count
+        SELECT COUNT(DISTINCT ${PAGEVIEW_VISITOR_KEY_SQL}) as count
         FROM pageviews
         WHERE site_id = ? AND timestamp >= ? AND timestamp < ?
       `).bind(site.id, thisWeekStart, nowISO).first<PageviewCount>()
 
       const lastWeekUvRow = await env.DB.prepare(`
-        SELECT COUNT(DISTINCT (
-          substr(timestamp, 1, 10) || '|' || COALESCE(country,'') || '|' ||
-          COALESCE(browser,'') || '|' || COALESCE(CAST(screen_width AS TEXT),'')
-        )) as count
+        SELECT COUNT(DISTINCT ${PAGEVIEW_VISITOR_KEY_SQL}) as count
         FROM pageviews
         WHERE site_id = ? AND timestamp >= ? AND timestamp < ?
       `).bind(site.id, lastWeekStart, thisWeekStart).first<PageviewCount>()
@@ -730,10 +725,16 @@ export async function handleScheduled(env: Env, cronExpression?: string): Promis
     } catch (err) {
       console.error('[scheduled] deleting expired visitor salts failed', err)
     }
-    await nexusTrace(env, 'traffic-alerts', () => runTrafficAlerts(env, now))
   }
 
-  if (shouldRunWeeklyDigests) {
-    await nexusTrace(env, 'weekly-digest', () => runWeeklyDigests(env, now))
+  // Each job runs even if the other fails; the first failure is rethrown at the
+  // end so the cron invocation still reports it.
+  const failures: unknown[] = []
+  if (shouldRunTrafficAlerts) {
+    await nexusTrace(env, 'traffic-alerts', () => runTrafficAlerts(env, now)).catch(err => { failures.push(err) })
   }
+  if (shouldRunWeeklyDigests) {
+    await nexusTrace(env, 'weekly-digest', () => runWeeklyDigests(env, now)).catch(err => { failures.push(err) })
+  }
+  if (failures.length > 0) throw failures[0]
 }

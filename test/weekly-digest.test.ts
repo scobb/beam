@@ -145,3 +145,32 @@ test('no two cron triggers share a minute, in any wrangler config', () => {
     assert.equal(new Set(minutes).size, minutes.length, `${file}: ${crons.join(', ')}`)
   }
 })
+
+test('a failing traffic-alert run still sends the Monday digest, then reports the failure', async (t) => {
+  const { db, env, digests, runAt } = setup(t)
+  addUser(db, 'u1', 'owner@gmail.com')
+  addSite(db, 's1', 'u1', 'Example')
+  addTraffic(db, 's1', 12, runAt)
+  const realPrepare = env.DB.prepare
+  env.DB.prepare = ((sql: string) => {
+    if (sql.includes('alerts_enabled')) throw new Error('D1_ERROR: overloaded')
+    return realPrepare(sql)
+  }) as typeof env.DB.prepare
+
+  await assert.rejects(handleScheduled(env as never, DAILY), /overloaded/)
+  assert.equal(digests().length, 1)
+})
+
+test('digest visitor counts use the same key as the dashboard', async (t) => {
+  const { db, env, digests, runAt } = setup(t)
+  addUser(db, 'u1', 'owner@gmail.com')
+  addSite(db, 's1', 'u1', 'Example')
+  // One person (same day, country, browser, screen) on three pages, and a second person.
+  const ins = db.prepare("INSERT INTO pageviews (site_id, path, country, browser, screen_width, timestamp) VALUES ('s1', ?, 'US', ?, 1920, ?)")
+  const day = new Date(runAt - DAY_MS).toISOString()
+  for (const path of ['/', '/a', '/b']) ins.run(path, 'Chrome', day)
+  ins.run('/', 'Firefox', day)
+
+  await handleScheduled(env as never, DAILY)
+  assert.match(digests()[0].text, /Unique Visitors: 2\b/)
+})
