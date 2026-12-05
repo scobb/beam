@@ -74,7 +74,7 @@ app.get('/how-it-works', (c) => {
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="${canonicalUrl}" />
   <meta property="og:title" content="How Beam Works - Privacy-First Edge Analytics Architecture" />
-  <meta property="og:description" content="See exactly how Beam collects analytics at the edge without cookies or personal data." />
+  <meta property="og:description" content="See exactly how Beam collects analytics at the edge without cookies or stored IP addresses." />
   <meta property="og:type" content="article" />
   <meta property="og:url" content="${canonicalUrl}" />
   <meta property="og:image" content="${publicUrl(baseUrl, '/og/how-it-works')}" />
@@ -160,7 +160,7 @@ ${nav()}
             <li>Referrer, screen width, language, timezone</li>
             <li>Country from Cloudflare header</li>
             <li>Browser family and device type</li>
-              <li>A daily visitor hash (IP + User-Agent + site + daily salt, one-way; the IP is never stored)</li>
+            <li>A daily visitor hash (IP + User-Agent + site + daily salt, one-way; the IP is never stored)</li>
             </ul>
         </div>
         <div class="rounded-xl border border-rose-200 bg-rose-50 p-4">

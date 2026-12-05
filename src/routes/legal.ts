@@ -99,7 +99,7 @@ ${nav()}
       <ul class="mt-4 space-y-2 list-disc list-inside">
         <li>IP addresses (used only to compute the daily visitor hash; never logged or stored)</li>
         <li>Cookies, or any identifier that lasts longer than one day</li>
-        <li>Personal names, email addresses, or any PII from your visitors</li>
+        <li>Names, email addresses, or other contact details from your visitors</li>
         <li>Cross-site tracking data</li>
         <li>Mouse movements, clicks, or session recordings</li>
         <li>Form inputs or on-page behavior beyond the pageview</li>

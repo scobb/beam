@@ -604,17 +604,15 @@ export async function handleScheduled(env: Env, cronExpression?: string): Promis
   const shouldRunTrafficAlerts = !cron || cron === DAILY_ALERT_CRON
 
   if (shouldRunTrafficAlerts) {
-    await nexusTrace(env, 'traffic-alerts', () => runTrafficAlerts(env, now))
-  }
-
-  if (shouldRunTrafficAlerts) {
     // Backstop for visitor-hash salts: collection deletes old salts when a new
     // day's salt is created, but a quiet day would otherwise leave one behind.
+    // Runs before the alerts, which rethrow on failure and would skip it.
     try {
       await deleteExpiredSalts(env.DB, now)
     } catch (err) {
       console.error('[scheduled] deleting expired visitor salts failed', err)
     }
+    await nexusTrace(env, 'traffic-alerts', () => runTrafficAlerts(env, now))
   }
 
   if (shouldRunWeeklyDigests) {

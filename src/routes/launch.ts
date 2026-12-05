@@ -118,7 +118,7 @@ app.get('/product-hunt', (c) => {
             <h2 class="text-xl font-bold text-white">Why this is different from another counter</h2>
             <div class="mt-4 space-y-3 text-sm text-slate-300">
               <p><span class="font-semibold text-emerald-300">Actionable by default:</span> source channels, goals, event breakdowns, and anomaly alerts are built-in.</p>
-              <p><span class="font-semibold text-emerald-300">Privacy-first:</span> no cookies, no consent banner burden, and no PII collection.</p>
+              <p><span class="font-semibold text-emerald-300">Privacy-first:</span> no cookies, no consent banner burden, and no stored IP addresses.</p>
               <p><span class="font-semibold text-emerald-300">Fast setup:</span> copy one script or use a stack-specific guide and verify installs in minutes.</p>
             </div>
             <div class="mt-5 rounded-xl border border-slate-700 bg-slate-950/80 p-4">

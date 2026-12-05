@@ -407,7 +407,7 @@ ${nav()}
           </tr>
           <tr>
             <td class="px-4 py-3 text-gray-700">Can we keep privacy/compliance overhead low?</td>
-            <td class="px-4 py-3 text-gray-700">Cookieless tracking with no PII and no consent-banner requirement.</td>
+            <td class="px-4 py-3 text-gray-700">Cookieless tracking with no stored IP addresses and no consent-banner requirement.</td>
             <td class="px-4 py-3 text-gray-600">Beam intentionally favors privacy-first defaults over advertising-network integrations.</td>
           </tr>
           <tr>
@@ -554,7 +554,7 @@ ${nav()}
         <tbody class="divide-y divide-gray-100 bg-white">
           <tr>
             <td class="px-4 py-3 text-gray-800 font-medium">Tracking model</td>
-            <td class="px-4 py-3 text-gray-700">Cookieless analytics without personal data collection.</td>
+            <td class="px-4 py-3 text-gray-700">Cookieless analytics that never stores IP addresses.</td>
             <td class="px-4 py-3 text-gray-600">Script endpoint and site identifier change to Beam's snippet format.</td>
           </tr>
           <tr>
@@ -1202,7 +1202,7 @@ app.get('/migrate/beam-analytics', (c) => {
         name: 'What does Beam offer that beamanalytics.io did not?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Beam adds goals and conversion tracking, custom events, traffic channel classification, rule-based insight summaries, weekly digest emails, and anomaly alerts — all without cookies or personal data collection.',
+          text: 'Beam adds goals and conversion tracking, custom events, traffic channel classification, rule-based insight summaries, weekly digest emails, and anomaly alerts — all without cookies or stored IP addresses.',
         },
       },
     ],

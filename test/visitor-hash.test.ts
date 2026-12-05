@@ -98,3 +98,25 @@ test('pageviews and custom_events have a nullable visitor_id column', () => {
     assert.equal(col.nn, 0)
   }
 })
+
+test('a failed cleanup of old salts still returns today\'s salt', async () => {
+  const { d1 } = setup()
+  const flaky = {
+    prepare: (sql: string) => sql.startsWith('DELETE')
+      ? { bind: () => ({ run: async () => { throw new Error('D1_ERROR: overloaded') } }) }
+      : d1.prepare(sql),
+  } as unknown as D1Database
+  assert.match(await id(flaky) ?? '', /^[0-9a-f]{16}$/)
+})
+
+test('a late request for yesterday does not replace today\'s cached salt', async () => {
+  const { d1 } = setup()
+  const today = await getDailySalt(d1, '2026-12-06')
+  // Yesterday's salt is already gone, so this inserts a fresh one; it must not
+  // become the cache for the rest of today.
+  await getDailySalt(d1, '2026-12-05')
+  let queries = 0
+  const counting = { prepare: (sql: string) => { queries++; return d1.prepare(sql) } } as unknown as D1Database
+  assert.equal(await getDailySalt(counting, '2026-12-06'), today)
+  assert.equal(queries, 0)
+})

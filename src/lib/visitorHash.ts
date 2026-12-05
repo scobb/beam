@@ -43,10 +43,19 @@ export async function getDailySalt(db: D1Database, day: string): Promise<string>
     .run()
   const row = await db.prepare('SELECT salt FROM daily_salts WHERE day = ?').bind(day).first<{ salt: string }>()
   if (!row?.salt) throw new Error(`daily salt missing for ${day}`)
-  await db.prepare('DELETE FROM daily_salts WHERE day < ?').bind(day).run()
+  try {
+    await db.prepare('DELETE FROM daily_salts WHERE day < ?').bind(day).run()
+  } catch (err) {
+    // Today's salt is fine; the daily cron retries the cleanup.
+    console.error('[visitorHash] deleting old salts failed', err instanceof Error ? err.message : err)
+  }
 
-  cachedDay = day
-  cachedSalt = row.salt
+  // A request that started just before midnight can finish after one that
+  // started just after it; never let the older day replace the newer cache.
+  if (!cachedDay || day >= cachedDay) {
+    cachedDay = day
+    cachedSalt = row.salt
+  }
   return row.salt
 }
 

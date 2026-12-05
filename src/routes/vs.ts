@@ -429,7 +429,7 @@ ${nav()}
 
   ${comparisonTable([
     { feature: 'Setup model', beam: 'Create Beam site + paste script', competitor: 'Toggle in Cloudflare dashboard', beamWins: false },
-    { feature: 'Privacy posture', beam: 'Cookieless, no PII, no consent banner', competitor: 'Cookieless, privacy-focused', beamWins: false },
+    { feature: 'Privacy posture', beam: 'Cookieless, no stored IPs, no consent banner', competitor: 'Cookieless, privacy-focused', beamWins: false },
     { feature: 'Goals and custom events', beam: 'Yes', competitor: 'No goals/events workflow', beamWins: true },
     { feature: 'Traffic channels', beam: 'Organic, direct, referral, paid, social, email', competitor: 'High-level source views', beamWins: true },
     { feature: 'Change alerts and insights', beam: 'Daily anomaly alerts + weekly digest insights', competitor: 'No built-in alerting workflow', beamWins: true },
@@ -517,7 +517,7 @@ ${nav()}
 
   ${comparisonTable([
     { feature: 'Framework lock-in', beam: 'Works across frameworks and hosts', competitor: 'Tightest fit in Vercel + Next.js workflows', beamWins: true },
-    { feature: 'Privacy posture', beam: 'Cookieless, no PII, consent-banner friendly', competitor: 'Privacy-focused telemetry with Vercel-native defaults', beamWins: false },
+    { feature: 'Privacy posture', beam: 'Cookieless, no stored IPs, consent-banner friendly', competitor: 'Privacy-focused telemetry with Vercel-native defaults', beamWins: false },
     { feature: 'Custom events and goals', beam: 'Built-in custom events + goals workflows', competitor: 'Event tooling optimized for Vercel product stack', beamWins: true },
     { feature: 'Source/channel clarity', beam: 'Referrer + channel views designed for acquisition decisions', competitor: 'Traffic visibility inside Vercel dashboards', beamWins: true },
     { feature: 'Dashboard focus', beam: 'Decision-ready web analytics dashboard', competitor: 'Developer-centric observability + traffic in Vercel UI', beamWins: false },
@@ -598,7 +598,7 @@ app.get('/vs/plausible', (c) => {
     "@type": "FAQPage",
     "mainEntity": [
       { "@type": "Question", "name": "How is Beam different from Plausible Analytics?", "acceptedAnswer": { "@type": "Answer", "text": "Both are privacy-first and cookieless. The main difference is pricing: Beam has a free tier and costs $5/mo for Pro, while Plausible starts at $9/mo with no free tier." } },
-      { "@type": "Question", "name": "Is Beam as privacy-friendly as Plausible?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Like Plausible, Beam uses no cookies, never stores IP addresses, and requires no consent banner anywhere in the world." } },
+      { "@type": "Question", "name": "Is Beam as privacy-friendly as Plausible?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Like Plausible, Beam uses no cookies, never stores IP addresses, and requires no consent banner." } },
       { "@type": "Question", "name": "Can Beam replace Plausible for my site?", "acceptedAnswer": { "@type": "Answer", "text": "For most use cases, yes. Beam covers pageviews, referrers, countries, browsers, and devices. Plausible has advanced features like custom events and funnels if you need them." } }
     ]
   })}</script>
@@ -630,7 +630,7 @@ ${nav()}
     <p>
       Plausible Analytics is genuinely excellent software. It pioneered the "simple, privacy-respecting
       analytics" category and has earned a loyal following among developers who care about privacy.
-      Both Beam and Plausible collect no cookies, store no PII, and require no consent banners. If you're
+      Both Beam and Plausible use no cookies, never store IP addresses, and require no consent banners. If you're
       choosing between the two on privacy grounds alone, either is a solid choice.
     </p>
     <p>
@@ -735,7 +735,7 @@ ${nav()}
   <div class="mt-12 space-y-6 text-gray-700 leading-relaxed">
     <p>
       Fathom Analytics is a well-built product with a clear focus on privacy, simplicity, and
-      reliability. Like Beam, it uses no cookies, stores no PII, and is fully GDPR-compliant without
+      reliability. Like Beam, it uses no cookies, never stores IP addresses, and is fully GDPR-compliant without
       requiring a consent banner. Both tools share the same core philosophy — give site owners the
       traffic data they need without compromising their visitors' privacy.
     </p>
@@ -1009,8 +1009,8 @@ ${nav()}
 
   <div class="mt-12 space-y-6 text-gray-700 leading-relaxed">
     <p>
-      Beam and Simple Analytics are philosophically close. Both reject cookies, both avoid personal data
-      collection, and both focus on dashboards that stay readable. If your main requirement is "give me
+      Beam and Simple Analytics are philosophically close. Both reject cookies, neither stores IP
+      addresses, and both focus on dashboards that stay readable. If your main requirement is "give me
       privacy-friendly website analytics without Google Analytics baggage," either product is aligned with that goal.
     </p>
     <p>
@@ -1070,7 +1070,7 @@ app.get('/vs/rybbit', (c) => {
     "@type": "FAQPage",
     "mainEntity": [
       { "@type": "Question", "name": "Is Rybbit free?", "acceptedAnswer": { "@type": "Answer", "text": "Rybbit is open source (AGPL-3) and free to self-host, but you need to run and maintain your own server. The hosted cloud version starts at $13/month." } },
-      { "@type": "Question", "name": "Does Beam have session replay like Rybbit?", "acceptedAnswer": { "@type": "Answer", "text": "No. Session replay is a Rybbit advantage — it records visitor sessions so you can watch how users navigate your site. Beam focuses on aggregate privacy-first analytics without PII, so session replay is outside its scope." } },
+      { "@type": "Question", "name": "Does Beam have session replay like Rybbit?", "acceptedAnswer": { "@type": "Answer", "text": "No. Session replay is a Rybbit advantage — it records visitor sessions so you can watch how users navigate your site. Beam focuses on aggregate, privacy-first analytics, so session replay is outside its scope." } },
       { "@type": "Question", "name": "Which is better for a small team that doesn't want to manage servers?", "acceptedAnswer": { "@type": "Answer", "text": "Beam. It runs on Cloudflare's edge network and requires zero infrastructure management. You add a script tag and the data flows automatically. Rybbit's self-hosted path requires a server, Docker, and ongoing maintenance." } }
     ]
   })}</script>
