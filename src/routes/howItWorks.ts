@@ -50,7 +50,7 @@ app.get('/how-it-works', (c) => {
     '@type': 'TechArticle',
     headline: 'How Beam Works: Privacy-First Analytics at the Edge',
     description:
-      'A technical architecture walkthrough of Beam: tracking script lifecycle, Cloudflare Worker ingestion, D1 storage, unique visitor hashing, and privacy guarantees.',
+      'A technical architecture walkthrough of Beam: tracking script lifecycle, Cloudflare Worker ingestion, D1 storage, cookieless unique visitor counting, and privacy guarantees.',
     url: canonicalUrl,
     author: {
       '@type': 'Organization',
@@ -178,10 +178,10 @@ ${nav()}
       <h2 class="text-2xl font-bold text-gray-900">Unique visitor estimation</h2>
       <p class="mt-3 text-gray-600">
         Beam approximates daily unique visitors using non-PII tuples:
-        <code class="rounded bg-gray-100 px-2 py-0.5 text-xs">date + path + country + browser + screen_width</code>.
+        <code class="rounded bg-gray-100 px-2 py-0.5 text-xs">date + country + browser + screen_width</code>.
       </p>
       <ul class="mt-4 space-y-2 text-gray-700">
-        <li><span class="font-semibold">Daily reset:</span> fingerprint components include date, so identifiers rotate every UTC day.</li>
+        <li><span class="font-semibold">Daily reset:</span> the visitor key includes the date, so it changes every UTC day and nobody can be followed across days.</li>
         <li><span class="font-semibold">No identity graph:</span> the model is for trend quality, not person-level tracking.</li>
         <li><span class="font-semibold">Tradeoff:</span> counts are intentionally approximate to preserve privacy.</li>
       </ul>
