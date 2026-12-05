@@ -6,6 +6,9 @@ const BASE_URL = process.env.BASE_URL ?? DEFAULT_LOCAL_URL
 const baseOrigin = new URL(BASE_URL).origin
 const startsOwnServer = baseOrigin === DEFAULT_LOCAL_URL
 const isLocalHost = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(BASE_URL).hostname)
+// Against production only the read-only prod.spec.ts may run: the other
+// suites sign up users, create sites and post pageviews.
+const isProduction = new URL(BASE_URL).hostname === 'beam-privacy.com'
 
 // Pages embed Beam's own tracker from PUBLIC_BASE_URL, which defaults to
 // https://beam-privacy.com. Without this override every local run sends its
@@ -14,6 +17,13 @@ const LOCAL_SERVER_COMMAND = `npx wrangler dev --port 8787 --var PUBLIC_BASE_URL
 
 export default defineConfig({
   testDir: './test/smoke',
+
+  // prod.spec.ts is the read-only subset for the live site (npm run smoke:prod)
+  // and the only file that runs against production. Every other target skips
+  // it: it checks production-only data such as Beam's own public dashboard.
+  ...(isProduction
+    ? { testMatch: ['**/prod.spec.ts'] }
+    : { testIgnore: ['**/prod.spec.ts'] }),
 
   // Fail the build on CI if you accidentally left test.only in the source code.
   forbidOnly: !!process.env.CI,

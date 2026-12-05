@@ -43,7 +43,16 @@ npm run typecheck     # must be zero errors
 npm run test:smoke    # must pass
 npm run deploy        # deploys to Cloudflare Workers
 npm run ping          # notifies search engines
+npm run smoke:prod    # read-only checks against production (CI runs this after its own deploys)
 ```
+
+## Production Smoke Tests (post-deploy)
+
+- `test/smoke/prod.spec.ts` runs against https://beam-privacy.com after every deploy (CI job `smoke-prod`), or by hand with `npm run smoke:prod`. Use it instead of clicking through production in a browser.
+- Everything in it must be read-only: no signup, login or form submits, and nothing that writes to D1. Its `beforeEach` blocks `/js/beam.js` and collect POSTs so runs add nothing to Beam's own analytics; keep that in place.
+- Use browser requests (`page.goto`, in-page `fetch`) only: the WAF challenges HTTP/1.x clients, so Playwright's Node-side `request` fixture fails against production.
+- Keep `/public/` loads to one unfiltered view: headless browsers are refused filtered public dashboards, and `/public/` is rate-limited per IP.
+- Local `npm run test:smoke` skips this file (`testIgnore` in `playwright.config.ts`).
 
 ## Key Files
 

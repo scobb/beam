@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "migrations:local": "wrangler d1 migrations apply beam-db --local",
     "test": "tsx --test test/*.test.ts",
-    "test:smoke": "playwright test"
+    "test:smoke": "playwright test",
+    "smoke:prod": "BASE_URL=https://beam-privacy.com playwright test test/smoke/prod.spec.ts --project=desktop"
   },
   "dependencies": {
     "@sentry/cloudflare": "^10.47.0",
