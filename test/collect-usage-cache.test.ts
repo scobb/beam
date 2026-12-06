@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createSqliteD1 } from './helpers/sqliteD1'
-import { collect, MONTHLY_USAGE_CACHE_TTL_SECONDS } from '../src/routes/collect'
+import { collect } from '../src/routes/collect'
 import { resetSaltCacheForTests } from '../src/lib/visitorHash'
 
 // On a cold cache the monthly-limit check COUNTs every pageview the account has
 // this month. With a 60s TTL a site hit every minute or two paid that scan on
 // nearly every hit (~360M D1 rows/month for one crawler, 2026-12).
 
-test('the monthly usage count is cached for 10 minutes and not recounted while cached', async () => {
+test('the monthly usage count is cached in KV for 10 minutes (the TTL is the regression guard)', async () => {
   resetSaltCacheForTests()
   const { db, d1 } = createSqliteD1()
   db.exec(`INSERT INTO users (id, email, password_hash, plan, created_at, updated_at, first_activity_alert_sent_at)
@@ -43,7 +43,6 @@ test('the monthly usage count is cached for 10 minutes and not recounted while c
   assert.equal((await post()).status, 204)
 
   assert.equal(counts.length, 1, 'only the first, cold-cache hit should count the month')
-  assert.equal(MONTHLY_USAGE_CACHE_TTL_SECONDS, 600)
   const key = [...ttls.keys()].find(k => k.startsWith('monthlyUsage:u1:'))
   assert.ok(key, 'monthly usage should be cached in KV')
   assert.equal(ttls.get(key!), 600)

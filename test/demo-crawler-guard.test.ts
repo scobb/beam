@@ -35,16 +35,20 @@ test('filtered demo views are noindex and do not load the tracker', async () => 
     const html = await res.text()
     assert.equal(res.status, 200)
     assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow', path)
+    assert.match(html, /<meta name="robots" content="noindex, nofollow"/, path)
     assert.doesNotMatch(html, /\/js\/beam\.js/, `${path} should not load the tracker`)
     assert.doesNotMatch(html, /demo_view/, `${path} should not send demo_view`)
   }
 })
 
-test('bare /demo stays indexable and keeps the tracker', async () => {
-  const res = await get('/demo')
-  const html = await res.text()
-  assert.equal(res.status, 200)
-  assert.equal(res.headers.get('x-robots-tag'), null)
-  assert.match(html, /\/js\/beam\.js/)
-  assert.match(html, /demo_view/)
+test('bare /demo and campaign links to it stay indexable and keep the tracker', async () => {
+  for (const path of ['/demo', '/demo?ref=producthunt&utm_source=producthunt&utm_campaign=launch&offer=ph']) {
+    const res = await get(path)
+    const html = await res.text()
+    assert.equal(res.status, 200)
+    assert.equal(res.headers.get('x-robots-tag'), null, path)
+    assert.match(html, /<meta name="robots" content="index, follow"/, path)
+    assert.match(html, /\/js\/beam\.js/, path)
+    assert.match(html, /demo_view/, path)
+  }
 })

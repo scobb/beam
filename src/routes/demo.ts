@@ -649,12 +649,15 @@ demo.get('/demo', (c) => {
       <p class="text-2xl font-bold text-gray-900 mt-1 truncate">${escHtml(value)}</p>
     </div>`
 
-  // Filtered variants (any query string) are crawler bait: every filter value
+  // Filtered variants (any dashboard param) are crawler bait: every filter value
   // links to another variant and the data reseeds daily. They are noindex,
   // disallowed in robots.txt, and do not load the tracker, so a crawler that
   // ignores robots.txt still writes nothing and triggers no usage-count reads
   // in /api/collect. Bare /demo stays indexable and tracked.
-  const isVariant = new URL(c.req.url).search !== ''
+  // Only the dashboard's own params make a variant: campaign links such as
+  // /demo?ref=…&utm_… (src/routes/launch.ts) must stay tracked.
+  const VARIANT_PARAMS = ['range', 'page', 'referrer', 'country', 'browser', 'device']
+  const isVariant = VARIANT_PARAMS.some((k) => c.req.query(k) !== undefined)
   const trackerTags = isVariant ? '' : `
     <script defer src="${baseUrl}/js/beam.js" data-site-id="${BEAM_SITE_ID}"></script>
     <script>
@@ -844,7 +847,7 @@ demo.get('/demo', (c) => {
     </div>`
 
   return c.html(
-    layout(`Demo Analytics - ${dataset.siteName}`, '/dashboard/sites', content, `${baseUrl}/demo`, `${baseUrl}/og/demo`),
+    layout(`Demo Analytics - ${dataset.siteName}`, '/dashboard/sites', content, `${baseUrl}/demo`, `${baseUrl}/og/demo`, isVariant ? 'noindex, nofollow' : 'index, follow'),
     200,
     isVariant ? { 'X-Robots-Tag': 'noindex, nofollow' } : {},
   )

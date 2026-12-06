@@ -265,7 +265,7 @@ function buildSetupQuery(intent: SetupIntent | null, offer: string | null, siteI
 
 // ── Layout helper ─────────────────────────────────────────────────────────────
 
-export function layout(title: string, currentPath: string, content: string, seoCanonical?: string, ogImageUrl?: string): string {
+export function layout(title: string, currentPath: string, content: string, seoCanonical?: string, ogImageUrl?: string, robots = 'index, follow'): string {
   const navItem = (href: string, label: string) => {
     const active = currentPath === href || currentPath.startsWith(href + '/')
     return `<a href="${href}" class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition ${
@@ -274,7 +274,7 @@ export function layout(title: string, currentPath: string, content: string, seoC
   }
 
   const seoTags = seoCanonical
-    ? `\n  <meta name="robots" content="index, follow" />\n  <link rel="canonical" href="${seoCanonical}" />`
+    ? `\n  <meta name="robots" content="${robots}" />\n  <link rel="canonical" href="${seoCanonical}" />`
     : ''
   const ogImageTag = ogImageUrl
     ? `\n  <meta property="og:image" content="${ogImageUrl}" />\n  <meta name="twitter:card" content="summary_large_image" />`
