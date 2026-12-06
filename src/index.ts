@@ -64,7 +64,10 @@ app.get('/', async (c) => {
     if (cached !== null) {
       totalPageviews = parseInt(cached, 10)
     } else {
-      const result = await c.env.DB.prepare('SELECT COUNT(*) as count FROM pageviews').first<{ count: number }>()
+      // MAX(id) is one index seek on the AUTOINCREMENT key; COUNT(*) read every
+      // row of the table (126k and growing) each time the cache expired. It
+      // counts pageviews ever tracked, including those of since-deleted sites.
+      const result = await c.env.DB.prepare('SELECT COALESCE(MAX(id), 0) as count FROM pageviews').first<{ count: number }>()
       totalPageviews = result?.count ?? 0
       await c.env.KV.put(cacheKey, String(totalPageviews), { expirationTtl: 3600 })
     }
