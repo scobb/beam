@@ -538,7 +538,7 @@ demo.get('/demo', (c) => {
       ? 'text-indigo-700 font-semibold hover:underline cursor-pointer'
       : 'hover:text-indigo-600 hover:underline cursor-pointer'
     const title = isActive ? 'Remove filter' : `Filter by ${escHtml(displayLabel)}`
-    return `<a href="${href}" class="${cls}" title="${title}">${escHtml(displayLabel)}</a>`
+    return `<a href="${href}" rel="nofollow" class="${cls}" title="${title}">${escHtml(displayLabel)}</a>`
   }
 
   const filterChipItems: { key: string; displayValue: string }[] = []
@@ -562,12 +562,12 @@ demo.get('/demo', (c) => {
           (item) => `
         <span class="inline-flex items-center gap-1 bg-white border border-indigo-200 text-indigo-800 text-xs font-medium px-2.5 py-1 rounded-full">
           ${escHtml(item.displayValue)}
-          <a href="${escHtml(dashUrl({ [item.key]: null }))}" class="ml-0.5 text-indigo-400 hover:text-indigo-700 font-bold leading-none" title="Remove filter">x</a>
+          <a href="${escHtml(dashUrl({ [item.key]: null }))}" rel="nofollow" class="ml-0.5 text-indigo-400 hover:text-indigo-700 font-bold leading-none" title="Remove filter">x</a>
         </span>
       `
         )
         .join('')}
-      <a href="${escHtml(dashUrl({ page: null, referrer: null, country: null, browser: null, device: null }))}" class="text-xs text-indigo-500 hover:text-indigo-700 underline ml-1">Clear all</a>
+      <a href="${escHtml(dashUrl({ page: null, referrer: null, country: null, browser: null, device: null }))}" rel="nofollow" class="text-xs text-indigo-500 hover:text-indigo-700 underline ml-1">Clear all</a>
     </div>`
 
   const emptyBreakdown = '<p class="px-5 py-6 text-sm text-gray-400 text-center">No data for this period</p>'
@@ -649,7 +649,16 @@ demo.get('/demo', (c) => {
       <p class="text-2xl font-bold text-gray-900 mt-1 truncate">${escHtml(value)}</p>
     </div>`
 
-  const content = `
+  // Filtered variants (any dashboard param) are crawler bait: every filter value
+  // links to another variant and the data reseeds daily. They are noindex,
+  // disallowed in robots.txt, and do not load the tracker, so a crawler that
+  // ignores robots.txt still writes nothing and triggers no usage-count reads
+  // in /api/collect. Bare /demo stays indexable and tracked.
+  // Only the dashboard's own params make a variant: campaign links such as
+  // /demo?ref=…&utm_… (src/routes/launch.ts) must stay tracked.
+  const VARIANT_PARAMS = ['range', 'page', 'referrer', 'country', 'browser', 'device']
+  const isVariant = VARIANT_PARAMS.some((k) => c.req.query(k) !== undefined)
+  const trackerTags = isVariant ? '' : `
     <script defer src="${baseUrl}/js/beam.js" data-site-id="${BEAM_SITE_ID}"></script>
     <script>
       (function() {
@@ -666,7 +675,9 @@ demo.get('/demo', (c) => {
         setTimeout(trackDemoView, 350);
         setTimeout(trackDemoView, 700);
       })();
-    </script>
+    </script>`
+
+  const content = `${trackerTags}
     <div class="p-4 sm:p-8">
       <div class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <p class="text-sm text-emerald-900">
@@ -684,9 +695,9 @@ demo.get('/demo', (c) => {
           <p class="text-gray-500 text-sm">${escHtml(dataset.domain)} (Demo)</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <a href="${dashUrl({ range: 'today' })}" class="${rangeBtnClass('today')}">Today</a>
-          <a href="${dashUrl({ range: '7d' })}" class="${rangeBtnClass('7d')}">7 Days</a>
-          <a href="${dashUrl({ range: '30d' })}" class="${rangeBtnClass('30d')}">30 Days</a>
+          <a href="${dashUrl({ range: 'today' })}" rel="nofollow" class="${rangeBtnClass('today')}">Today</a>
+          <a href="${dashUrl({ range: '7d' })}" rel="nofollow" class="${rangeBtnClass('7d')}">7 Days</a>
+          <a href="${dashUrl({ range: '30d' })}" rel="nofollow" class="${rangeBtnClass('30d')}">30 Days</a>
         </div>
       </div>
 
@@ -835,7 +846,11 @@ demo.get('/demo', (c) => {
       }
     </div>`
 
-  return c.html(layout(`Demo Analytics - ${dataset.siteName}`, '/dashboard/sites', content, `${baseUrl}/demo`, `${baseUrl}/og/demo`))
+  return c.html(
+    layout(`Demo Analytics - ${dataset.siteName}`, '/dashboard/sites', content, `${baseUrl}/demo`, `${baseUrl}/og/demo`, isVariant ? 'noindex, nofollow' : 'index, follow'),
+    200,
+    isVariant ? { 'X-Robots-Tag': 'noindex, nofollow' } : {},
+  )
 })
 
 export { demo }
