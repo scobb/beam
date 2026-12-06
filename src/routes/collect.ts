@@ -30,6 +30,8 @@ let globalIsolateCount = 0
 let globalIsolateCapExceeded = false
 const GLOBAL_DAILY_CAP_PER_ISOLATE = 500_000
 
+export const MONTHLY_USAGE_CACHE_TTL_SECONDS = 600
+
 // Free-user daily pageview cap (cost protection, not plan enforcement).
 // Monthly cap (50K) handles plan enforcement; daily cap prevents a single-day burst.
 const FREE_DAILY_CAP = 5000
@@ -363,7 +365,11 @@ app.post('/api/collect', async (c) => {
       } else {
         monthlyCount = 0
       }
-      await c.env.KV.put(pvCacheKey, String(monthlyCount), { expirationTtl: 60 })
+      // 10 minutes, not 60s: on a cold cache this COUNT reads every pageview the
+      // account has this month, so a site hit once a minute or two paid a full
+      // month scan per hit (~360M rows/month for one crawler on beam-privacy.com,
+      // 2026-12). Enforcing the limit up to 10 minutes late is acceptable.
+      await c.env.KV.put(pvCacheKey, String(monthlyCount), { expirationTtl: MONTHLY_USAGE_CACHE_TTL_SECONDS })
     }
 
     if (monthlyCount >= pvLimit) {
