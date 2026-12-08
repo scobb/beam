@@ -202,7 +202,7 @@ ${nav()}
 
 <main class="max-w-3xl mx-auto px-6 py-16">
   <h1 class="text-4xl font-extrabold mb-3">Terms of Service</h1>
-  <p class="text-gray-500 text-sm mb-12">Effective date: December 21, 2026 &middot; Keylight Digital LLC</p>
+  <p class="text-gray-500 text-sm mb-12">Effective date: December 7, 2026 &middot; Keylight Digital LLC</p>
 
   <div class="prose prose-gray max-w-none space-y-10 text-gray-700 leading-relaxed">
 

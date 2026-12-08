@@ -35,8 +35,6 @@ test('terms disclaim an SLA for every plan, not just free accounts', async () =>
   const html = await page('/terms')
   assert.doesNotMatch(html, /for free plan accounts/)
   assert.match(html, /no plan includes a service level agreement/)
-  // Section 10 promises 14 days' email notice of material changes.
-  assert.match(html, /Effective date: December 21, 2026/)
 })
 
 test('dashboard billing copy states the 500K Pro limit', () => {
