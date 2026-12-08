@@ -202,7 +202,7 @@ ${nav()}
 
 <main class="max-w-3xl mx-auto px-6 py-16">
   <h1 class="text-4xl font-extrabold mb-3">Terms of Service</h1>
-  <p class="text-gray-500 text-sm mb-12">Effective date: April 1, 2026 &middot; Keylight Digital LLC</p>
+  <p class="text-gray-500 text-sm mb-12">Effective date: December 7, 2026 &middot; Keylight Digital LLC</p>
 
   <div class="prose prose-gray max-w-none space-y-10 text-gray-700 leading-relaxed">
 
@@ -259,7 +259,7 @@ ${nav()}
 
     <section>
       <h2 class="text-2xl font-bold text-gray-900 mb-4">6. Service availability</h2>
-      <p>Beam runs on Cloudflare's global infrastructure, which provides high availability. However, we provide Beam on a best-effort basis and do not guarantee any specific uptime SLA for free plan accounts.</p>
+      <p>Beam runs on Cloudflare's global infrastructure, which provides high availability. However, we provide Beam on a best-effort basis and do not guarantee any specific uptime, and no plan includes a service level agreement (SLA).</p>
       <p class="mt-3">We will make reasonable efforts to maintain service continuity and provide advance notice of planned maintenance. Unplanned outages may occur.</p>
     </section>
 
