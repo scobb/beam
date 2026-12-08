@@ -11,6 +11,7 @@ import { buildAcquisitionUserScopeClause, buildAcquisitionWindow } from '../lib/
 import { buildTrafficChannelSql, normalizeTrafficChannel, type TrafficChannel } from '../lib/channels'
 import { maybeSendFirstSiteCreatedAlert, type ActivationAlertUserContext } from '../lib/activationAlerts'
 import { generateSiteInsights } from '../lib/insights'
+import { normalizeSiteDomain } from '../lib/siteDomain'
 import { getPublicBaseUrl } from '../lib/publicUrl'
 import { buildMigrationPlan } from '../lib/migrationAssistant'
 import {
@@ -49,7 +50,7 @@ const dashboard = new Hono<{ Bindings: Env; Variables: { user: AuthUser } }>()
 const INSTALLATION_RECENT_WINDOW_MINUTES = 15
 
 type SetupIntent = 'pro'
-type SetupQueryError = 'limit'
+type SetupQueryError = 'limit' | 'domain'
 
 type InstallationSignal = {
   hasActivity: boolean
@@ -263,6 +264,11 @@ function buildSetupQuery(intent: SetupIntent | null, offer: string | null, siteI
   return query ? `?${query}` : ''
 }
 
+const DOMAIN_ERROR_BANNER = `
+          <div class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 mb-4" data-error="domain">
+            <strong>That doesn't look like a website address.</strong> Enter the domain where you'll add Beam, like <code>example.com</code> or <code>blog.example.com</code>, not an email address. Subdomains of a domain are tracked automatically.
+          </div>`
+
 // ── Layout helper ─────────────────────────────────────────────────────────────
 
 export function layout(title: string, currentPath: string, content: string, seoCanonical?: string, ogImageUrl?: string, robots = 'index, follow'): string {
@@ -469,6 +475,7 @@ dashboard.get('/dashboard/setup', async (c) => {
   const setupOffer = normalizeSetupOffer(c.req.query('offer'))
   const selectedSiteId = c.req.query('site')
   const limitError = c.req.query('error') === 'limit'
+  const domainError = c.req.query('error') === 'domain'
 
   const sitesResult = await c.env.DB.prepare(
     'SELECT id, name, domain, created_at FROM sites WHERE user_id = ? ORDER BY created_at ASC'
@@ -509,6 +516,7 @@ dashboard.get('/dashboard/setup', async (c) => {
             <a href="${billingUrl}" class="ml-1 underline font-medium">Open billing</a>
           </div>
         ` : ''}
+        ${domainError ? DOMAIN_ERROR_BANNER : ''}
         <h2 class="text-base font-semibold text-gray-900">Step 1: Add your site</h2>
         <p class="text-sm text-gray-500 mt-1">Create your first site so Beam can generate your tracking snippet.</p>
         <form method="POST" action="/dashboard/sites" class="mt-4 space-y-4">
@@ -1305,7 +1313,7 @@ dashboard.get('/dashboard/sites/new', (c) => {
     <div class="bg-yellow-50 border border-yellow-200 rounded-xl px-4 py-3 mb-4 text-sm text-yellow-800">
       <strong>Free plan limit reached.</strong> You can only add 1 site on the free plan.
       <a href="/dashboard/billing" class="font-medium underline ml-1">Upgrade to Pro</a> for unlimited sites.
-    </div>` : ''
+    </div>` : error === 'domain' ? DOMAIN_ERROR_BANNER : ''
 
   const content = `
     <div class="p-4 sm:p-8 max-w-lg">
@@ -1344,11 +1352,18 @@ dashboard.post('/dashboard/sites', async (c) => {
   const user = c.get('user')
   const body = await c.req.parseBody()
   const name = (body['name'] as string ?? '').trim()
-  const domain = (body['domain'] as string ?? '').trim().toLowerCase().replace(/^https?:\/\//, '')
+  const rawDomain = (body['domain'] as string ?? '').trim()
+  const domain = normalizeSiteDomain(rawDomain)
   const returnTo = (body['return_to'] as string ?? '').trim()
   const setupIntent = normalizeSetupIntent((body['intent'] as string | undefined) ?? undefined)
   const setupOffer = normalizeSetupOffer((body['offer'] as string | undefined) ?? undefined)
   const shouldReturnToSetup = returnTo === 'setup'
+
+  if (name && rawDomain && !domain) {
+    return c.redirect(shouldReturnToSetup
+      ? `/dashboard/setup${buildSetupQuery(setupIntent, setupOffer, undefined, 'domain')}`
+      : '/dashboard/sites/new?error=domain')
+  }
 
   if (!name || !domain) {
     if (shouldReturnToSetup) {
