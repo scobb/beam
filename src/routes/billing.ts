@@ -202,7 +202,7 @@ billing.get('/dashboard/billing', async (c) => {
           ${!isPro && pct >= 90 ? `
             <p class="text-sm text-yellow-700 bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2 mt-3">
               You're at ${pct}% of your monthly limit.
-              <a href="/dashboard/billing" class="font-medium underline">Upgrade to Pro</a> for 100K pageviews/month.
+              <a href="/dashboard/billing" class="font-medium underline">Upgrade to Pro</a> for 500K pageviews/month.
             </p>
           ` : ''}
         </div>
@@ -484,7 +484,7 @@ billing.get('/dashboard/billing/success', async (c) => {
         <h1 class="text-2xl font-bold text-gray-900 mb-2">You're on Pro!</h1>
         <p class="text-gray-500 mb-6">
           ${syncedToPro
-            ? 'Your subscription is active and your plan has been upgraded. Enjoy unlimited sites and 100K pageviews/month.'
+            ? 'Your subscription is active and your plan has been upgraded. Enjoy unlimited sites and 500K pageviews/month.'
             : 'Your payment was received. Your plan should update shortly — refresh the billing page if it hasn\'t changed.'}
         </p>
         <a href="/dashboard" class="bg-indigo-600 text-white px-6 py-2.5 rounded-lg text-sm font-semibold hover:bg-indigo-700 transition">
