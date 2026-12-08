@@ -208,3 +208,49 @@ test('with no DIGEST_MODE and no preview address, no digest is sent at all', asy
   await handleScheduled(env as never, DAILY)
   assert.deepEqual(digests(), [])
 })
+
+test('a quiet single site gets its totals only, with counts instead of percentages', async (t) => {
+  const { db, env, digests, runAt } = setup(t)
+  addUser(db, 'u1', 'owner@gmail.com')
+  addSite(db, 's1', 'u1', 'Lilee')
+  addTraffic(db, 's1', 4, runAt)
+  db.prepare("INSERT INTO pageviews (site_id, path, timestamp) VALUES ('s1', '/', ?)").run(new Date(runAt - 9 * DAY_MS).toISOString())
+
+  await handleScheduled(env as never, DAILY)
+  const [mail] = digests()
+  assert.ok(mail)
+  assert.match(mail.text, /- Pageviews: 4 \(was 1 last week\)/)
+  assert.doesNotMatch(mail.text + mail.html, /Weekly Insights|Top Pages|Top Referrers|Not enough data/)
+  assert.doesNotMatch(mail.text + mail.html, /[+-]\d+%/)
+})
+
+test('a busier single site gets pages, referrers and percentages on a real baseline', async (t) => {
+  const { db, env, digests, runAt } = setup(t)
+  addUser(db, 'u1', 'owner@gmail.com')
+  addSite(db, 's1', 'u1', 'Klasblok')
+  addTraffic(db, 's1', 30, runAt)
+  const ins = db.prepare("INSERT INTO pageviews (site_id, path, timestamp) VALUES ('s1', '/', ?)")
+  for (let i = 0; i < 25; i++) ins.run(new Date(runAt - 9 * DAY_MS).toISOString())
+
+  await handleScheduled(env as never, DAILY)
+  const [mail] = digests()
+  assert.ok(mail)
+  assert.match(mail.text, /- Pageviews: 30 \(\+20% vs last week\)/)
+  assert.match(mail.text, /Top Pages:/)
+  assert.match(mail.text, /Top Referrers:/)
+})
+
+test('the multi-site table shows last week\'s count where a percentage would mislead', async (t) => {
+  const { db, env, digests, runAt } = setup(t)
+  addUser(db, 'u1', 'owner@gmail.com')
+  addSite(db, 's1', 'u1', 'Small')
+  addSite(db, 's2', 'u1', 'Big')
+  addTraffic(db, 's1', 5, runAt)
+  addTraffic(db, 's2', 40, runAt)
+
+  await handleScheduled(env as never, DAILY)
+  const [mail] = digests()
+  assert.ok(mail)
+  assert.match(mail.text, /Small: 5 pageviews \(was 0\)/)
+  assert.doesNotMatch(mail.text + mail.html, /∞/)
+})

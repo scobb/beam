@@ -26,6 +26,29 @@ export interface SiteInsights {
   insights: string[]
 }
 
+/**
+ * Strict mode is for email. The dashboard always shows 3-5 lines, padded with
+ * fallback copy; an email that reads "Unique visitors increased by 0% (3 to 3)"
+ * to a site with 4 pageviews a week looks automated in the bad way. Strict mode
+ * keeps only changes big enough to mean something, caps the list at 3, never
+ * pads it, and gives raw counts instead of percentages on small baselines.
+ */
+export const STRICT_MAX_INSIGHTS = 3
+/** Smallest absolute change (visitors, pageviews, converters) worth an email line. */
+export const STRICT_MIN_DELTA = 5
+/** Smallest volume for share-of-traffic and busiest-day lines. */
+export const STRICT_MIN_COUNT = 20
+/** Below this many in the earlier period, a percentage overstates the change. */
+export const SMALL_BASELINE = 20
+
+export interface InsightOptions {
+  strict?: boolean
+}
+
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n.toLocaleString()} ${n === 1 ? one : many}`
+}
+
 export interface GenerateSiteInsightsParams {
   db: D1Database
   kv?: KVNamespace
@@ -35,6 +58,7 @@ export interface GenerateSiteInsightsParams {
   goals?: GoalRecord[]
   filterClause?: string
   filterBindings?: string[]
+  strict?: boolean
 }
 
 export interface GoalComparison {
@@ -194,7 +218,9 @@ function fallbackTrafficSummary(
   return sentences
 }
 
-export function composeInsightSentences(input: InsightCompositionInput): string[] {
+export function composeInsightSentences(input: InsightCompositionInput, options: InsightOptions = {}): string[] {
+  const strict = options.strict === true
+  const smallBase = (previous: number) => strict && previous < SMALL_BASELINE
   const {
     range,
     isHourly,
@@ -216,12 +242,14 @@ export function composeInsightSentences(input: InsightCompositionInput): string[
   const candidates: InsightCandidate[] = []
 
   const sourceDelta = pickLargestDelta(sourcesCurrent, sourcesPrevious)
-  if (sourceDelta) {
+  if (sourceDelta && !(strict && Math.abs(sourceDelta.delta) < STRICT_MIN_DELTA)) {
     const source = sourceDelta.key === 'Direct' ? 'Direct traffic' : `${displayReferrerSource(sourceDelta.key)} traffic`
     const sourcePct = percentChange(sourceDelta.current, sourceDelta.previous)
     const sentence = sourcePct === null && sourceDelta.previous === 0
-      ? `${source} appeared in ${period} with ${sourceDelta.current.toLocaleString()} visitors after none in the previous period.`
-      : `${source} ${sourceDelta.delta > 0 ? 'increased' : 'decreased'} ${Math.abs(sourcePct ?? 0).toFixed(0)}% (${sourceDelta.previous.toLocaleString()} to ${sourceDelta.current.toLocaleString()} visitors) ${period}.`
+      ? `${source} appeared in ${period} with ${plural(sourceDelta.current, 'visitor')} after none in the previous period.`
+      : smallBase(sourceDelta.previous)
+        ? `${source} went from ${sourceDelta.previous.toLocaleString()} to ${plural(sourceDelta.current, 'visitor')} ${period}.`
+        : `${source} ${sourceDelta.delta > 0 ? 'increased' : 'decreased'} ${Math.abs(sourcePct ?? 0).toFixed(0)}% (${sourceDelta.previous.toLocaleString()} to ${plural(sourceDelta.current, 'visitor')}) ${period}.`
     candidates.push({
       kind: 'source-change',
       score: Math.abs(sourceDelta.delta),
@@ -230,12 +258,14 @@ export function composeInsightSentences(input: InsightCompositionInput): string[
   }
 
   const pageDelta = pickLargestDelta(pagesCurrent, pagesPrevious)
-  if (pageDelta) {
+  if (pageDelta && !(strict && Math.abs(pageDelta.delta) < STRICT_MIN_DELTA)) {
     const pagePct = percentChange(pageDelta.current, pageDelta.previous)
     const pageText = pageDelta.key.length > 70 ? `${pageDelta.key.slice(0, 67)}...` : pageDelta.key
     const sentence = pagePct === null && pageDelta.previous === 0
-      ? `Page ${pageText} became a new traffic driver with ${pageDelta.current.toLocaleString()} pageviews ${period}.`
-      : `Page ${pageText} was your biggest mover, ${pageDelta.delta > 0 ? 'up' : 'down'} ${Math.abs(pagePct ?? 0).toFixed(0)}% (${pageDelta.previous.toLocaleString()} to ${pageDelta.current.toLocaleString()} pageviews) ${period}.`
+      ? `Page ${pageText} became a new traffic driver with ${plural(pageDelta.current, 'pageview')} ${period}.`
+      : smallBase(pageDelta.previous)
+        ? `Page ${pageText} was your biggest mover, from ${pageDelta.previous.toLocaleString()} to ${plural(pageDelta.current, 'pageview')} ${period}.`
+        : `Page ${pageText} was your biggest mover, ${pageDelta.delta > 0 ? 'up' : 'down'} ${Math.abs(pagePct ?? 0).toFixed(0)}% (${pageDelta.previous.toLocaleString()} to ${plural(pageDelta.current, 'pageview')}) ${period}.`
     candidates.push({
       kind: 'page-change',
       score: Math.abs(pageDelta.delta),
@@ -246,10 +276,11 @@ export function composeInsightSentences(input: InsightCompositionInput): string[
   const newReferrers = [...sourcesCurrent.entries()]
     .filter(([source, visitors]) => source !== 'Direct' && visitors > 0 && !sourcesPrevious.has(source))
     .sort((a, b) => b[1] - a[1])
-  if (newReferrers.length > 0) {
+  const newReferrerVisitors = newReferrers.slice(0, 2).reduce((sum, item) => sum + item[1], 0)
+  if (newReferrers.length > 0 && !(strict && newReferrerVisitors < STRICT_MIN_DELTA)) {
     const topNew = newReferrers.slice(0, 2)
     const joined = topNew
-      .map(([source, visitors]) => `${displayReferrerSource(source)} (${visitors.toLocaleString()} visitors)`)
+      .map(([source, visitors]) => `${displayReferrerSource(source)} (${plural(visitors, 'visitor')})`)
       .join(topNew.length === 2 ? ' and ' : '')
     candidates.push({
       kind: 'new-referrers',
@@ -260,7 +291,8 @@ export function composeInsightSentences(input: InsightCompositionInput): string[
 
   const currentDeviceTotal = [...devicesCurrent.values()].reduce((sum, count) => sum + count, 0)
   const previousDeviceTotal = [...devicesPrevious.values()].reduce((sum, count) => sum + count, 0)
-  if (currentDeviceTotal > 0 && previousDeviceTotal > 0) {
+  const deviceFloor = strict ? STRICT_MIN_COUNT : 1
+  if (currentDeviceTotal >= deviceFloor && previousDeviceTotal >= deviceFloor) {
     const deviceKeys = new Set<string>([...devicesCurrent.keys(), ...devicesPrevious.keys()])
     let bestDevice: { name: string; currentShare: number; previousShare: number; delta: number } | null = null
     for (const device of deviceKeys) {
@@ -281,10 +313,10 @@ export function composeInsightSentences(input: InsightCompositionInput): string[
     }
   }
 
-  if (peak && peak.count > 0) {
+  if (peak && peak.count >= (strict ? STRICT_MIN_COUNT : 1)) {
     const sentence = isHourly
-      ? `Peak traffic hit at ${hourLabel(peak.key)} with ${peak.count.toLocaleString()} pageviews today.`
-      : `Your busiest day was ${shortUtcDate(peak.key)} (UTC) with ${peak.count.toLocaleString()} pageviews in ${period}.`
+      ? `Peak traffic hit at ${hourLabel(peak.key)} with ${plural(peak.count, 'pageview')} today.`
+      : `Your busiest day was ${shortUtcDate(peak.key)} (UTC) with ${plural(peak.count, 'pageview')} in ${period}.`
     candidates.push({
       kind: 'peak-period',
       score: peak.count,
@@ -296,11 +328,12 @@ export function composeInsightSentences(input: InsightCompositionInput): string[
     let goalCandidate: InsightCandidate | null = null
     for (const goal of goalComparisons) {
       if (goal.currentConverters === 0 && goal.previousConverters === 0) continue
+      if (strict && goal.currentConverters + goal.previousConverters < STRICT_MIN_DELTA) continue
       const currentRate = currentUniqueVisitors > 0 ? (goal.currentConverters / currentUniqueVisitors) * 100 : 0
       const previousRate = previousUniqueVisitors > 0 ? (goal.previousConverters / previousUniqueVisitors) * 100 : 0
       const deltaPts = currentRate - previousRate
       const sentence = previousUniqueVisitors === 0
-        ? `Goal "${goal.name}" converted ${goal.currentConverters.toLocaleString()} visitors (${currentRate.toFixed(1)}%) ${period}, with no baseline in the previous period.`
+        ? `Goal "${goal.name}" converted ${plural(goal.currentConverters, 'visitor')} (${currentRate.toFixed(1)}%) ${period}, with no baseline in the previous period.`
         : `Goal "${goal.name}" conversion rate ${deltaPts >= 0 ? 'improved' : 'declined'} from ${previousRate.toFixed(1)}% to ${currentRate.toFixed(1)}% (${deltaPts >= 0 ? '+' : ''}${deltaPts.toFixed(1)} pts).`
       const score = Math.abs(deltaPts) * 3 + goal.currentConverters
       if (!goalCandidate || score > goalCandidate.score) {
@@ -318,11 +351,12 @@ export function composeInsightSentences(input: InsightCompositionInput): string[
 
   candidates.sort((a, b) => b.score - a.score)
 
+  const maxInsights = strict ? STRICT_MAX_INSIGHTS : 5
   const insights: string[] = []
   const seenKinds = new Set<string>()
   const seenSentences = new Set<string>()
   for (const candidate of candidates) {
-    if (insights.length >= 5) break
+    if (insights.length >= maxInsights) break
     if (seenKinds.has(candidate.kind)) continue
     if (seenSentences.has(candidate.sentence)) continue
     insights.push(candidate.sentence)
@@ -330,7 +364,7 @@ export function composeInsightSentences(input: InsightCompositionInput): string[
     seenSentences.add(candidate.sentence)
   }
 
-  if (insights.length < 3) {
+  if (!strict && insights.length < 3) {
     for (const sentence of fallbackTrafficSummary(currentPageviews, previousPageviews, currentUniqueVisitors, previousUniqueVisitors, range)) {
       if (insights.length >= 5) break
       if (seenSentences.has(sentence)) continue
@@ -339,7 +373,7 @@ export function composeInsightSentences(input: InsightCompositionInput): string[
     }
   }
 
-  return insights.slice(0, 5)
+  return insights.slice(0, maxInsights)
 }
 
 export async function generateSiteInsights(params: GenerateSiteInsightsParams): Promise<SiteInsights> {
@@ -352,11 +386,12 @@ export async function generateSiteInsights(params: GenerateSiteInsightsParams): 
     goals = [],
     filterClause = '',
     filterBindings = [],
+    strict = false,
   } = params
 
   // KV cache for non-today ranges (data changes slowly; 5-minute TTL saves ~12 D1 reads per call)
   const cacheKey = kv && range !== 'today'
-    ? `siteInsights:${siteId}:${range}:${encodeURIComponent(filterClause)}:${filterBindings.join('|')}`
+    ? `siteInsights:${siteId}:${range}:${encodeURIComponent(filterClause)}:${filterBindings.join('|')}${strict ? ':strict' : ''}`
     : null
 
   if (kv && cacheKey) {
@@ -488,7 +523,7 @@ export async function generateSiteInsights(params: GenerateSiteInsightsParams): 
     devicesPrevious: previousDevices,
     peak: peakRow ? { key: peakRow.key, count: peakRow.count } : null,
     goalComparisons,
-  })
+  }, { strict })
 
   const result: SiteInsights = {
     enoughData: true,
