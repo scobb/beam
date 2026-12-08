@@ -7,7 +7,8 @@ import {
   parseFirstTouchCookie,
   serializeFirstTouchCookie,
 } from '../src/lib/attribution'
-import { isInternalOrTestEmail } from '../src/lib/internalTraffic'
+import { DatabaseSync } from 'node:sqlite'
+import { buildInternalOrTestEmailSql, isInternalOrTestEmail } from '../src/lib/internalTraffic'
 import { firstTouchAttributionMiddleware } from '../src/middleware/attribution'
 
 function readCookieValue(setCookieHeader: string | null, cookieName: string): string | null {
@@ -119,7 +120,8 @@ test('internal/test email classifier handles domain and alias verification patte
   assert.equal(isInternalOrTestEmail('phase12@proton.me'), true)
   assert.equal(isInternalOrTestEmail('owner+test@gmail.com'), true)
   assert.equal(isInternalOrTestEmail('owner+test3@gmail.com'), true)
-  assert.equal(isInternalOrTestEmail('owner+testing@gmail.com'), true)
+  assert.equal(isInternalOrTestEmail('owner+testing@gmail.com'), false)
+  assert.equal(isInternalOrTestEmail('dev+testsite@acme.com'), false)
   assert.equal(isInternalOrTestEmail('owner+news@gmail.com'), false)
   assert.equal(isInternalOrTestEmail('tester@gmail.com'), false)
   assert.equal(isInternalOrTestEmail('founder@beamcustomer.io'), false)
@@ -129,4 +131,17 @@ test('internal/test email classifier handles domain and alias verification patte
 test('buildSignupAttributionColumns marks verification alias emails as excluded by default', () => {
   const columns = buildSignupAttributionColumns(undefined, 'ralph+phase15@fastmail.com')
   assert.equal(columns.firstTouchIsInternal, 1)
+})
+
+test('SQL internal/test filter agrees with the JS classifier', () => {
+  const db = new DatabaseSync(':memory:')
+  const emails = [
+    'owner+test@gmail.com', 'Owner+Test3@Gmail.com', ' owner+test42@gmail.com ',
+    'owner+testing@gmail.com', 'dev+testsite@acme.com', 'owner+news@gmail.com',
+    'tester@gmail.com', 'ralph+phase15@fastmail.com', 'qa@example.com', 'founder@beamcustomer.io',
+  ]
+  for (const email of emails) {
+    const row = db.prepare(`WITH t(email) AS (SELECT ?) SELECT ${buildInternalOrTestEmailSql('email')} AS hit FROM t`).get(email) as { hit: number }
+    assert.equal(Boolean(row.hit), isInternalOrTestEmail(email), email)
+  }
 })

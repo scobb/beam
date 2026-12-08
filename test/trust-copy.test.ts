@@ -23,10 +23,20 @@ test('landing page promises no trial and no uptime figure', async () => {
   assert.doesNotMatch(html, /SLA-backed/i)
 })
 
+test('comparison pages claim no uptime SLA or figure for Beam', async () => {
+  for (const path of ['/vs/fathom', '/switch']) {
+    const html = await page(path)
+    assert.doesNotMatch(html, /Cloudflare (edge \(99\.9%\+\)|99\.99%)/, path)
+    assert.match(html, /None \(best effort, on Cloudflare(&#39;|&#x27;|')s edge\)/, path)
+  }
+})
+
 test('terms disclaim an SLA for every plan, not just free accounts', async () => {
   const html = await page('/terms')
   assert.doesNotMatch(html, /for free plan accounts/)
   assert.match(html, /no plan includes a service level agreement/)
+  // Section 10 promises 14 days' email notice of material changes.
+  assert.match(html, /Effective date: December 21, 2026/)
 })
 
 test('dashboard billing copy states the 500K Pro limit', () => {

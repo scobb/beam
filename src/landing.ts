@@ -303,8 +303,8 @@ export function landingPage(
         </div>
         <div class="bg-white border border-gray-100 rounded-xl p-5 shadow-sm">
           <div class="text-2xl mb-3">✅</div>
-          <h3 class="font-semibold mb-1">Open source</h3>
-          <p class="text-gray-500 text-sm">The tracking script is public on GitHub, so you can check exactly what it collects.</p>
+          <h3 class="font-semibold mb-1">Cookie-free</h3>
+          <p class="text-gray-500 text-sm">The tracking script sets no cookies and stores nothing in your visitors' browsers.</p>
         </div>
       </div>
     </div>

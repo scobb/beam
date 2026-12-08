@@ -727,7 +727,7 @@ ${nav()}
     { feature: 'Consent banner needed', beam: 'No', competitor: 'No', beamWins: false },
     { feature: 'Script size', beam: '< 2 KB', competitor: '< 2 KB', beamWins: false },
     { feature: 'Free tier', beam: 'Yes — 1 site, 50K pv/mo', competitor: 'No (7-day trial only)', beamWins: true },
-    { feature: 'Uptime SLA', beam: 'Cloudflare edge (99.9%+)', competitor: '99.99% uptime guarantee', beamWins: false },
+    { feature: 'Uptime SLA', beam: 'None (best effort, on Cloudflare\'s edge)', competitor: '99.99% uptime guarantee', beamWins: false },
     { feature: 'Custom domains (script)', beam: 'No', competitor: 'Yes (bypass ad blockers)', beamWins: false },
     { feature: 'EU-based infrastructure', beam: 'Cloudflare global edge', competitor: 'EU servers available', beamWins: false },
   ])}
@@ -1468,7 +1468,7 @@ ${footer()}
       { feature: 'Traffic channels', beam: 'Yes', competitor: 'No', beamWins: true },
       { feature: 'Anomaly alerts', beam: 'Yes', competitor: 'No', beamWins: true },
       { feature: 'Embeddable badge', beam: 'Yes', competitor: 'No', beamWins: true },
-      { feature: 'Uptime SLA', beam: 'Cloudflare 99.99%', competitor: 'Yes', beamWins: false },
+      { feature: 'Uptime SLA', beam: 'None (best effort, on Cloudflare\'s edge)', competitor: 'Yes', beamWins: false },
     ],
     'rybbit': [
       { feature: 'Pricing (hosted)', beam: 'Free / $5/mo', competitor: '$13–$26/mo cloud', beamWins: true },
