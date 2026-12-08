@@ -31,3 +31,28 @@ test('source insights count visitors, not pageviews, when they say "visitors"', 
     assert.doesNotMatch(sentence, /\b(25|30|35) visitors\b|\(\d+ to (25|30|35) visitors\)|\((25|30|35) to/, sentence)
   }
 })
+
+test('digest (strict) and dashboard insights never share a KV cache entry', async () => {
+  const { db, d1 } = createSqliteD1()
+  db.exec('PRAGMA foreign_keys = OFF')
+  const pv = db.prepare('INSERT INTO pageviews (site_id, path, timestamp) VALUES (?, ?, ?)')
+  for (let daysAgo = 0; daysAgo < 20; daysAgo++) {
+    const day = new Date(NOW.getTime() - daysAgo * 86_400_000).toISOString().slice(0, 10)
+    pv.run(SITE, '/', `${day}T10:00:00Z`)
+  }
+  const store = new Map<string, string>()
+  const kv = {
+    get: async (key: string) => store.get(key) ?? null,
+    put: async (key: string, value: string) => { store.set(key, value) },
+  } as unknown as KVNamespace
+
+  const dashboard = await generateSiteInsights({ db: d1 as unknown as D1Database, kv, siteId: SITE, range: '7d', now: NOW })
+  await new Promise((resolve) => setImmediate(resolve))
+  const digest = await generateSiteInsights({ db: d1 as unknown as D1Database, kv, siteId: SITE, range: '7d', now: NOW, strict: true })
+  await new Promise((resolve) => setImmediate(resolve))
+
+  assert.equal(store.size, 2, [...store.keys()].join(', '))
+  // One pageview a day: the dashboard pads to 3+ lines; the digest says nothing.
+  assert.ok(dashboard.insights.length >= 3)
+  assert.deepEqual(digest.insights, [])
+})

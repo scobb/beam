@@ -9,13 +9,16 @@
  *
  * Accepts "Example.com", "https://www.example.com/blog?x=1", "shop.example.co.uk",
  * "café.fr" (stored as punycode, the form browsers send in Origin). Rejects
- * anything with "@" or whitespace, IP addresses, and names without a dot.
+ * email addresses, whitespace, IP addresses, wildcards and names without a dot.
  */
 export function normalizeSiteDomain(raw: string): string | null {
   const input = raw.trim()
-  if (!input || input.includes('@') || /\s/.test(input)) return null
+  if (!input || /\s/.test(input)) return null
 
   const withoutScheme = input.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
+  // "@" before the path means an email address or user:pass@host; in a path
+  // (example.com/@user) it is harmless.
+  if (/^[^/?#]*@/.test(withoutScheme)) return null
   let hostname: string
   try {
     hostname = new URL(`http://${withoutScheme}`).hostname.toLowerCase()

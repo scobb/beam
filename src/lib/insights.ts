@@ -186,7 +186,7 @@ function fallbackTrafficSummary(
   if (currentPv > 0 || previousPv > 0) {
     const pvPct = percentChange(currentPv, previousPv)
     if (pvPct === null && previousPv === 0) {
-      sentences.push(`You recorded ${currentPv.toLocaleString()} pageviews ${period}, up from zero in the previous period.`)
+      sentences.push(`You recorded ${plural(currentPv, 'pageview')} ${period}, up from zero in the previous period.`)
     } else if (pvPct !== null) {
       const dir = pvPct >= 0 ? 'up' : 'down'
       sentences.push(`Pageviews were ${dir} ${Math.abs(pvPct).toFixed(0)}% (${previousPv.toLocaleString()} to ${currentPv.toLocaleString()}) ${period}.`)
@@ -195,7 +195,7 @@ function fallbackTrafficSummary(
   if (currentUv > 0 || previousUv > 0) {
     const uvPct = percentChange(currentUv, previousUv)
     if (uvPct === null && previousUv === 0) {
-      sentences.push(`You had ${currentUv.toLocaleString()} unique visitors ${period}, after none in the previous period.`)
+      sentences.push(`You had ${plural(currentUv, 'unique visitor')} ${period}, after none in the previous period.`)
     } else if (uvPct !== null) {
       const dir = uvPct >= 0 ? 'increased' : 'decreased'
       sentences.push(`Unique visitors ${dir} by ${Math.abs(uvPct).toFixed(0)}% (${previousUv.toLocaleString()} to ${currentUv.toLocaleString()}) ${period}.`)

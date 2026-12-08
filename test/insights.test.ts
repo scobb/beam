@@ -142,3 +142,34 @@ test('singular counts read naturally in every mode', () => {
   assert.ok(insights.length > 0)
   for (const line of insights) assert.doesNotMatch(line, /\b1 (visitors|pageviews)\b/, line)
 })
+
+test('strict insights stop at 3 even when every kind clears its threshold', () => {
+  const insights = composeInsightSentences({
+    ...quietWeek,
+    currentPageviews: 900, previousPageviews: 500,
+    currentUniqueVisitors: 400, previousUniqueVisitors: 250,
+    sourcesCurrent: new Map([['Direct', 200], ['https://news.ycombinator.com/', 150]]),
+    sourcesPrevious: new Map([['Direct', 180]]),
+    pagesCurrent: new Map([['/launch', 300], ['/', 200]]),
+    pagesPrevious: new Map([['/launch', 20], ['/', 190]]),
+    devicesCurrent: new Map([['Mobile', 600], ['Desktop', 300]]),
+    devicesPrevious: new Map([['Mobile', 200], ['Desktop', 300]]),
+    peak: { key: '2026-12-03', count: 400 },
+    goalComparisons: [{ name: 'Signup', currentConverters: 40, previousConverters: 10 }],
+  }, { strict: true })
+  assert.equal(insights.length, 3)
+})
+
+test('dashboard fallback lines use singular counts', () => {
+  const insights = composeInsightSentences({
+    ...quietWeek,
+    currentPageviews: 1, previousPageviews: 0,
+    currentUniqueVisitors: 1, previousUniqueVisitors: 0,
+    sourcesCurrent: new Map(), sourcesPrevious: new Map(),
+    pagesCurrent: new Map(), pagesPrevious: new Map(),
+    devicesCurrent: new Map(), devicesPrevious: new Map(),
+    peak: null,
+  })
+  assert.ok(insights.some(line => /recorded 1 pageview /.test(line)), insights.join(' | '))
+  assert.ok(insights.some(line => /had 1 unique visitor /.test(line)), insights.join(' | '))
+})

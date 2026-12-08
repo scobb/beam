@@ -82,14 +82,18 @@ function pctChange(current: number, previous: number): string {
   return pct >= 0 ? `+${pct}%` : `${pct}%`
 }
 
-/** pctChange followed by what it compares against: "+12% vs last week", "was 3 last week". */
-function changePhrase(current: number, previous: number, period: string): string {
+/** pctChange with what it compares against: "+12% vs last week", "was 3 last week". */
+function changePhrase(current: number, previous: number, period: string, smallPeriod = period): string {
   return previous < SMALL_BASELINE
-    ? `${pctChange(current, previous)} ${period}`
+    ? `${pctChange(current, previous)} ${smallPeriod}`
     : `${pctChange(current, previous)} vs ${period}`
 }
 
-/** Sites this quiet get only their totals: a top-pages table of 4 pageviews is noise. */
+/**
+ * Sites this quiet in both weeks get only their totals: a top-pages table of 4
+ * pageviews is noise. A site that fell from 500 to 10 is not quiet; that is
+ * the week its owner most needs the detail.
+ */
 export const QUIET_WEEK_PAGEVIEWS = 20
 
 function pctColor(current: number, previous: number): string {
@@ -159,10 +163,14 @@ async function sendDigestEmail(
 
   // Insights only when there are some worth sending; strict mode returns none
   // for a quiet week rather than padding the list.
-  const showInsights = !quiet && siteInsights.enoughData && siteInsights.insights.length > 0
-  const insightsRows = siteInsights.insights
-    .map((insight, index) => `<li style="margin:0 0 8px 0;color:#374151;font-size:14px;line-height:1.5">${index + 1}. ${escapeEmailHtml(insight)}</li>`)
-    .join('')
+  const notEnoughHistory = !quiet && !siteInsights.enoughData
+  const showInsights = notEnoughHistory || (!quiet && siteInsights.insights.length > 0)
+  const NOT_ENOUGH = 'Not enough data yet. Insights appear after 14 full days of analytics history.'
+  const insightsRows = notEnoughHistory
+    ? `<li style="margin:0;color:#6b7280;font-size:14px;line-height:1.5">${NOT_ENOUGH}</li>`
+    : siteInsights.insights
+      .map((insight, index) => `<li style="margin:0 0 8px 0;color:#374151;font-size:14px;line-height:1.5">${index + 1}. ${escapeEmailHtml(insight)}</li>`)
+      .join('')
 
   const html = `<!DOCTYPE html>
 <html>
@@ -246,9 +254,11 @@ async function sendDigestEmail(
 </body>
 </html>`
 
-  const insightsText = showInsights
-    ? `Weekly Insights:\n${siteInsights.insights.map((insight, index) => `  ${index + 1}. ${insight}`).join('\n')}\n\n`
-    : ''
+  const insightsText = !showInsights
+    ? ''
+    : notEnoughHistory
+      ? `Weekly Insights:\n  ${NOT_ENOUGH}\n\n`
+      : `Weekly Insights:\n${siteInsights.insights.map((insight, index) => `  ${index + 1}. ${insight}`).join('\n')}\n\n`
   const detailText = quiet
     ? ''
     : `Top Pages:
@@ -314,12 +324,14 @@ async function sendMultiSiteDigestEmail(env: Env, user: DigestUser, sites: SiteW
   const totalLast = ranked.reduce((n, s) => n + s.lastWeekPv, 0)
   const topSource = (s: SiteWeek) => displayReferrer(s.topReferrers[0]?.referrer)
   const cell = 'padding:8px 0;font-size:13px;border-bottom:1px solid #f3f4f6'
+  const cellChange = (current: number, previous: number) =>
+    previous < SMALL_BASELINE ? `(${pctChange(current, previous)})` : pctChange(current, previous)
 
   const rows = ranked.map(s => `
             <tr>
               <td style="${cell}"><a href="${baseUrl}/dashboard/sites/${s.id}" style="color:#4f46e5;text-decoration:none">${escapeEmailHtml(s.name)}</a></td>
-              <td style="${cell};text-align:right;color:#111827">${s.thisWeekPv.toLocaleString()} <span style="color:${pctColor(s.thisWeekPv, s.lastWeekPv)}">${pctChange(s.thisWeekPv, s.lastWeekPv)}</span></td>
-              <td style="${cell};text-align:right;color:#111827">${s.thisWeekUv.toLocaleString()} <span style="color:${pctColor(s.thisWeekUv, s.lastWeekUv)}">${pctChange(s.thisWeekUv, s.lastWeekUv)}</span></td>
+              <td style="${cell};text-align:right;color:#111827">${s.thisWeekPv.toLocaleString()} <span style="color:${pctColor(s.thisWeekPv, s.lastWeekPv)}">${cellChange(s.thisWeekPv, s.lastWeekPv)}</span></td>
+              <td style="${cell};text-align:right;color:#111827">${s.thisWeekUv.toLocaleString()} <span style="color:${pctColor(s.thisWeekUv, s.lastWeekUv)}">${cellChange(s.thisWeekUv, s.lastWeekUv)}</span></td>
               <td style="${cell};padding-left:12px;color:#6b7280">${escapeEmailHtml(topSource(s))}</td>
             </tr>`).join('')
   const th = 'padding:0 0 6px;font-size:11px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:0.05em'
@@ -337,7 +349,7 @@ async function sendMultiSiteDigestEmail(env: Env, user: DigestUser, sites: SiteW
         </td></tr>
         <tr><td style="padding:24px 32px 8px">
           <h2 style="margin:0;font-size:18px;font-weight:600;color:#111827">${totalThis.toLocaleString()} pageviews across ${ranked.length} sites</h2>
-          <p style="margin:4px 0 0;font-size:13px;color:#6b7280">Last 7 days: <span style="color:${pctColor(totalThis, totalLast)};font-weight:600">${changePhrase(totalThis, totalLast, 'the previous 7 days')}</span></p>
+          <p style="margin:4px 0 0;font-size:13px;color:#6b7280">Last 7 days (<span style="color:${pctColor(totalThis, totalLast)};font-weight:600">${changePhrase(totalThis, totalLast, 'the previous 7 days', 'in the previous 7 days')}</span>)</p>
         </td></tr>
         <tr><td style="padding:16px 32px 0">
           <table width="100%" cellpadding="0" cellspacing="0">
@@ -366,7 +378,7 @@ async function sendMultiSiteDigestEmail(env: Env, user: DigestUser, sites: SiteW
 
   const text = `Beam Weekly Digest — ${ranked.length} sites
 
-${totalThis.toLocaleString()} pageviews in the last 7 days (${changePhrase(totalThis, totalLast, 'the previous 7 days')})
+${totalThis.toLocaleString()} pageviews in the last 7 days (${changePhrase(totalThis, totalLast, 'the previous 7 days', 'in the previous 7 days')})
 
 ${ranked.map(s => `${s.name}: ${s.thisWeekPv.toLocaleString()} pageviews (${pctChange(s.thisWeekPv, s.lastWeekPv)}), ${s.thisWeekUv.toLocaleString()} visitors (${pctChange(s.thisWeekUv, s.lastWeekUv)}), top source ${topSource(s)}`).join('\n')}
 
@@ -598,7 +610,7 @@ async function runWeeklyDigests(env: Env, now: Date): Promise<void> {
 
     const site = active[0]!
 
-    if (site.thisWeekPv < QUIET_WEEK_PAGEVIEWS) {
+    if (site.thisWeekPv < QUIET_WEEK_PAGEVIEWS && site.lastWeekPv < QUIET_WEEK_PAGEVIEWS) {
       await sendDigestEmail(env, user, site.name, site.id, site.thisWeekPv, site.lastWeekPv,
         site.thisWeekUv, site.lastWeekUv, [], [], { enoughData: false, historyDays: 0, rangeLabel: '', insights: [] }, true)
       continue

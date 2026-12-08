@@ -266,7 +266,7 @@ function buildSetupQuery(intent: SetupIntent | null, offer: string | null, siteI
 
 const DOMAIN_ERROR_BANNER = `
           <div class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 mb-4" data-error="domain">
-            <strong>That doesn't look like a website address.</strong> Enter the domain where you'll add Beam, like <code>example.com</code>, not an email address.
+            <strong>That doesn't look like a website address.</strong> Enter the domain where you'll add Beam, like <code>example.com</code> or <code>blog.example.com</code>, not an email address. Subdomains of a domain are tracked automatically.
           </div>`
 
 // ── Layout helper ─────────────────────────────────────────────────────────────

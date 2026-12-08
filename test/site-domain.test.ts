@@ -21,6 +21,8 @@ test('normalizeSiteDomain keeps the hostname of anything that can be a website',
     ['example.com.', 'example.com'],
     ['café.fr', 'xn--caf-dma.fr'],
     ['my-site.carrd.co', 'my-site.carrd.co'],
+    ['https://example.com/@user', 'example.com'],
+    ['example.com/path?x=a@b', 'example.com'],
   ]
   for (const [input, expected] of ok) assert.equal(normalizeSiteDomain(input), expected, input)
 })
@@ -28,7 +30,7 @@ test('normalizeSiteDomain keeps the hostname of anything that can be a website',
 test('normalizeSiteDomain rejects emails, spaces, bare names and IPs', () => {
   for (const input of [
     '', 'someone@gmail.com', 'mailto:someone@gmail.com', 'my site.com', 'localhost',
-    'mysite', '192.168.1.1', '[::1]', 'example.c', 'exa_mple.com', '-bad.com', 'example.123',
+    'mysite', '192.168.1.1', '*.example.com', 'https://user:pass@example.com', '[::1]', 'example.c', 'exa_mple.com', '-bad.com', 'example.123',
   ]) {
     assert.equal(normalizeSiteDomain(input), null, input)
   }
