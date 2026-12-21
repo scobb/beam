@@ -58,6 +58,14 @@ test.describe('Production smoke @prod-safe', () => {
     }
   })
 
+  test('the /switch savings calculator shows results', async ({ page }) => {
+    await open(page, '/switch')
+    // Placeholders are "—" until the page's script runs.
+    await expect(page.locator('#beam-cost')).not.toHaveText('—')
+    await expect(page.locator('#current-cost')).not.toHaveText('—')
+    await expect(page.locator('#comparison-table table')).toBeVisible()
+  })
+
   test('privacy policy is the current version', async ({ page }) => {
     await open(page, '/privacy')
     await expect(page.getByRole('heading', { level: 1, name: 'Privacy Policy' })).toBeVisible()

@@ -42,3 +42,12 @@ test('dashboard billing copy states the 500K Pro limit', () => {
   assert.doesNotMatch(src, /100K pageviews/)
   assert.match(src, /500K pageviews\/month/)
 })
+
+test('/switch never quotes Beam above the 500K Pro limit', async () => {
+  const html = await page('/switch')
+  const select = html.match(/<select id="pageviews"[\s\S]*?<\/select>/)?.[0] ?? ''
+  const volumes = [...select.matchAll(/value="(\d+)"/g)].map(m => Number(m[1]))
+  assert.ok(volumes.length > 0)
+  assert.equal(Math.max(...volumes), 500_000)
+  assert.doesNotMatch(html, /\$5\/mo after that/)
+})

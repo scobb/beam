@@ -1290,7 +1290,7 @@ app.get('/switch', (c) => {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Switch to Beam — See How Much You'd Save on Analytics</title>
-  <meta name="description" content="Calculate your annual savings by switching from Google Analytics, Plausible, Fathom, Matomo, or Simple Analytics to Beam. Beam is free up to 50K pageviews and $5/mo after that." />
+  <meta name="description" content="Calculate your annual savings by switching from Google Analytics, Plausible, Fathom, Matomo, or Simple Analytics to Beam. Beam is free up to 50K pageviews/month and $5/mo up to 500K." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="${baseUrl}/switch" />
   <meta property="og:title" content="Switch to Beam — See How Much You'd Save" />
@@ -1300,7 +1300,7 @@ app.get('/switch', (c) => {
   <meta property="og:image" content="${baseUrl}/og/landing" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Switch to Beam — See How Much You'd Save" />
-  <meta name="twitter:description" content="Free up to 50K pageviews. $5/mo after that. Calculate your annual savings now." />
+  <meta name="twitter:description" content="Free up to 50K pageviews/month, $5/mo up to 500K. Calculate your annual savings now." />
   <script src="https://cdn.tailwindcss.com"></script>
   <script defer src="${baseUrl}/js/beam.js" data-site-id="${BEAM_SITE_ID}"></script>
 </head>
@@ -1311,7 +1311,7 @@ ${nav()}
 
   <div class="mb-2 text-sm text-indigo-600 font-medium uppercase tracking-wide">Savings Calculator</div>
   <h1 class="text-4xl font-extrabold tracking-tight text-gray-900 mb-4">How much would you save by switching to Beam?</h1>
-  <p class="text-xl text-gray-500 mb-12">Beam is free up to 50,000 pageviews/month and $5/mo after that. Enter your current provider and traffic volume to see your potential savings.</p>
+  <p class="text-xl text-gray-500 mb-12">Beam is free up to 50,000 pageviews/month and $5/mo up to 500,000. Enter your current provider and traffic volume to see your potential savings.</p>
 
   <!-- Calculator card -->
   <div class="rounded-2xl border border-indigo-100 bg-indigo-50 p-6 sm:p-8 mb-10">
@@ -1336,7 +1336,6 @@ ${nav()}
           <option value="100000">~100,000</option>
           <option value="200000">~200,000</option>
           <option value="500000">~500,000</option>
-          <option value="1000000">~1,000,000</option>
         </select>
       </div>
     </div>
@@ -1468,7 +1467,7 @@ ${footer()}
       { feature: 'Traffic channels', beam: 'Yes', competitor: 'No', beamWins: true },
       { feature: 'Anomaly alerts', beam: 'Yes', competitor: 'No', beamWins: true },
       { feature: 'Embeddable badge', beam: 'Yes', competitor: 'No', beamWins: true },
-      { feature: 'Uptime SLA', beam: 'None (best effort, on Cloudflare\'s edge)', competitor: 'Yes', beamWins: false },
+      { feature: 'Uptime SLA', beam: "None (best effort, on Cloudflare's edge)", competitor: 'Yes', beamWins: false },
     ],
     'rybbit': [
       { feature: 'Pricing (hosted)', beam: 'Free / $5/mo', competitor: '$13–$26/mo cloud', beamWins: true },
