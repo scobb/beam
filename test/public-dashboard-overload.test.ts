@@ -25,6 +25,8 @@ test('isD1OverloadError matches the production D1 overload messages', () => {
   assert.equal(isD1OverloadError(new Error('D1_ERROR: D1 DB is overloaded. Requests queued for too long.')), true)
   assert.equal(isD1OverloadError(new Error('Too many resources consumed within a 10 second window')), true)
   assert.equal(isD1OverloadError(new Error('D1_ERROR: Network connection lost.')), true)
+  assert.equal(isD1OverloadError(new Error('D1_ERROR: D1 DB storage operation exceeded timeout which caused object to be reset.')), true, 'BEAM-D')
+  assert.equal(isD1OverloadError(new Error('D1_ERROR: internal error; reference = e_fPYqxG_7a37391a')), true, 'BEAM-9')
   assert.equal(isD1OverloadError({ message: OVERLOAD_MESSAGE }), true, 'non-Error objects with a message')
   assert.equal(isD1OverloadError(OVERLOAD_MESSAGE), true, 'bare strings')
 })
@@ -142,6 +144,26 @@ test('an evicted leader settling late does not remove its replacement', async ()
   replacement.resolve('replacement')
   assert.equal(await waiter.html, 'replacement')
   assert.equal(inFlightRenderCount(), 0)
+})
+
+test('an abandoned leader is evicted: waiters rejected by the runtime share one fresh render', async () => {
+  // Workers rejects a waiter whose promise belongs to a request that has ended
+  // (Sentry BEAM-A), while the leader's own render never settles or cleans up.
+  // A thenable that rejects its awaiters models that: the leader stays pending.
+  const abandoned = new Error('This promise was created by a request that has since ended, so it can never settle.')
+  const fresh = deferred<string>()
+  let calls = 0
+  const leader = coalesceRender('k-abandoned', () => { calls++; return new Promise<string>(() => {}) })
+  leader.html.then = ((_ok: unknown, fail?: (e: unknown) => unknown) => Promise.reject(abandoned).catch(fail)) as typeof leader.html.then
+  const render = () => { calls++; return fresh.promise }
+  const w1 = coalesceRender('k-abandoned', render)
+  const w2 = coalesceRender('k-abandoned', render)
+  await new Promise(r => setTimeout(r, 20))
+  assert.equal(calls, 2, 'the abandoned leader plus one replacement render')
+  assert.equal(inFlightRenderCount(), 1)
+  fresh.resolve('fresh')
+  assert.deepEqual(await Promise.all([w1.html, w2.html]), ['fresh', 'fresh'])
+  assert.equal(inFlightRenderCount(), 0, 'the abandoned entry does not linger')
 })
 
 // ── Routes ────────────────────────────────────────────────────────────────────

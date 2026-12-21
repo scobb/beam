@@ -15,9 +15,11 @@ const D1_OVERLOAD_PATTERNS = [
   /D1 DB is overloaded/i,
   /Too many resources consumed/i,
   /Network connection lost/i,
+  /caused object to be reset/i, // storage timeouts and D1 restarts (BEAM-D)
+  /internal error; reference =/i, // D1 platform errors (BEAM-9)
 ]
 
-/** True when `err` (or anything in its `cause` chain) is a D1 overload/resource error. */
+/** True when `err` (or anything in its `cause` chain) is a transient D1 error: overload, dropped connection, reset or internal error. */
 export function isD1OverloadError(err: unknown): boolean {
   let current: unknown = err
   for (let depth = 0; depth < 5 && current != null; depth++) {
@@ -39,7 +41,7 @@ const OVERLOAD_HTML = `<!DOCTYPE html>
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Temporarily unavailable — Beam</title></head>
 <body style="font-family:system-ui,-apple-system,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;color:#111827">
 <h1 style="font-size:1.25rem">This dashboard is busy</h1>
-<p style="color:#4b5563">Too many requests right now. Please try again in a few seconds.</p>
+<p style="color:#4b5563">We couldn't load the data right now. Please try again in a few seconds.</p>
 </body>
 </html>`
 
@@ -75,7 +77,7 @@ function reportD1Overload(route: string, err: unknown): void {
   const message = err instanceof Error ? err.message : String(err)
   console.warn(`[d1-overload] ${route}: ${message}`)
   if (!shouldReportD1Overload(route)) return
-  captureMessage(`D1 overloaded on ${route}`, {
+  captureMessage(`D1 unavailable on ${route}`, {
     level: 'warning',
     fingerprint: ['d1-overload', route],
     tags: { route },
