@@ -64,6 +64,13 @@ async function dashboardPages(siteName = SITE_NAME, visitorText = "/bob's-page")
               VALUES ('s1', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(v, v, v, v, v, v, v, v, v, now)
   db.prepare("INSERT INTO custom_events (site_id, event_name, properties, path, referrer, timestamp) VALUES ('s1', ?, ?, ?, ?, ?)")
     .run(v, JSON.stringify({ [v]: v }), v, v, now)
+  // Attribution comes from a visitor's first URL; import details from their CSV.
+  db.prepare("UPDATE users SET first_touch_ref = ?, first_touch_utm_source = ?, first_touch_utm_medium = ?, first_touch_utm_campaign = ?, first_touch_referrer_host = ?, first_touch_landing_path = ?, first_touch_offer_code = ?")
+    .run(v, v, v, v, v, v, v)
+  for (const source of ['google_analytics', 'plausible', 'fathom']) {
+    db.prepare("INSERT INTO import_jobs (id, site_id, user_id, source, status, input_filename, error_message, created_at, updated_at) VALUES (?, 's1', 'u1', ?, 'failed', ?, ?, ?, ?)")
+      .run(source, source, v, v, now, now)
+  }
   db.prepare("INSERT INTO goals (id, site_id, name, match_pattern, created_at) VALUES ('g1', 's1', ?, '/thanks', ?)").run(`${siteName} goal`, now)
   const kv = { get: async () => null, put: async () => undefined, list: async () => ({ keys: [] }), delete: async () => undefined }
   const env = { DB: d1, KV: kv, BEAM_JWT_SECRET: 'jwt_test', PUBLIC_BASE_URL: 'https://beam-privacy.com' }
@@ -88,19 +95,31 @@ const SITE_PAGES = [
 test('inline scripts on dashboard pages parse when names contain quotes', async () => {
   const get = await dashboardPages()
   const broken: string[] = []
+  const counts = new Map<string, number>()
   for (const path of SITE_PAGES) {
     const { parsed, errors } = scriptErrors(path, await get(path))
-    if (path.startsWith('/dashboard')) assert.ok(parsed > 0, `${path}: found no scripts to check`)
+    counts.set(path, parsed)
     broken.push(...errors)
   }
   assert.deepEqual(broken, [])
+  // Settings has only the layout's own scripts. Pages with their own must show
+  // more, or this test has stopped finding what it is meant to check.
+  const layoutOnly = counts.get('/dashboard/settings') ?? 0
+  assert.ok(layoutOnly > 0)
+  for (const path of ['/dashboard/setup?site=s1', '/dashboard/sites/s1', '/dashboard/sites/s1/analytics']) {
+    assert.ok((counts.get(path) ?? 0) > layoutOnly, `${path}: its own scripts were not found`)
+  }
 })
 
 test('site names, visitor-supplied text and query strings never reach a page as markup', async () => {
-  // Closes a title, a script and either kind of attribute, then opens a tag.
-  const payload = `</title></script>'"><xss>`
-  const get = await dashboardPages(payload, payload)
-  const q = encodeURIComponent(payload)
+  // Closes a title and a script, then has a quote that would end an attribute
+  // and a tag. Unescaped, one of the `raw` patterns below survives. Each source
+  // has its own label so one can't stand in for another.
+  const hostile = (label: string) => `</title></script>${label}"${label}<xss>`
+  const raw = /(site|visit|query)"\1|<xss>/
+  const shown = (label: string) => new RegExp(`${label}&quot;${label}&lt;xss&gt;`)
+  const get = await dashboardPages(hostile('site'), hostile('visit'))
+  const q = encodeURIComponent(hostile('query'))
   const reflected = [
     ...['page', 'referrer', 'country', 'browser', 'device', 'channel', 'range'].flatMap(key =>
       [`/dashboard/sites/s1/analytics?${key}=${q}`, `/public/s1?${key}=${q}`]),
@@ -112,16 +131,18 @@ test('site names, visitor-supplied text and query strings never reach a page as 
   const injected: string[] = []
   for (const path of [...SITE_PAGES, ...reflected, '/dashboard/sites/s1/event-properties', '/public/s1/event-properties']) {
     const html = await get(path)
-    const at = html.indexOf('<xss>')
-    if (at !== -1) injected.push(`${path}: ${html.slice(Math.max(0, at - 60), at + 5)}`)
+    const at = html.search(raw)
+    if (at !== -1) injected.push(`${path}: ${html.slice(Math.max(0, at - 60), at + 12)}`)
   }
   assert.deepEqual(injected, [])
 
-  // The payload really was on these pages, in escaped form.
+  // Each source really was on the pages, in escaped form.
   assert.match(await get('/dashboard/sites/s1'), /<title>&lt;\/title&gt;/)
-  assert.match(await get('/dashboard/sites/s1/analytics'), /&lt;xss&gt;/)
-  assert.match(await get('/public/s1'), /&lt;xss&gt;/)
-  assert.match(await get(`/dashboard/sites/s1/migrate?import_source=plausible&import_status=error&import_message=${q}`), /Import failed/)
+  for (const path of ['/dashboard/sites/s1/analytics', '/public/s1', '/dashboard/sites/s1/migrate', '/dashboard/acquisition?include_internal=1', '/dashboard/launch?include_internal=1']) {
+    assert.match(await get(path), shown('visit'), path)
+  }
+  assert.match(await get(`/dashboard/sites/s1/analytics?page=${q}`), shown('query'))
+  assert.match(await get(`/dashboard/sites/s1/migrate?import_source=plausible&import_status=error&import_message=${q}`), shown('query'))
 })
 
 test('Delete Site asks for confirmation and names the site, whatever its name contains', async () => {
