@@ -16,7 +16,7 @@ const D1_OVERLOAD_PATTERNS = [
   /Too many resources consumed/i,
   /Network connection lost/i,
   /caused object to be reset/i, // storage timeouts and D1 restarts (BEAM-D)
-  /internal error; reference =/i, // D1 platform errors (BEAM-9)
+  /D1_ERROR: internal error/i, // D1 platform errors (BEAM-9)
 ]
 
 /** True when `err` (or anything in its `cause` chain) is a transient D1 error: overload, dropped connection, reset or internal error. */

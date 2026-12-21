@@ -110,16 +110,6 @@ type InFlightRender = {
 const inFlightRenders = new Map<string, InFlightRender>()
 
 /**
- * Runs `render` unless a render for `key` is already in flight in this isolate,
- * in which case it shares that one. The entry is removed when the render settles
- * (success or failure), so a failed render is retried by the next request.
- *
- * If the leading request ends first, its render never settles. Workers then
- * either leaves waiters hanging or rejects them ("This promise was created by a
- * request that has since ended", Sentry BEAM-A). Both are handled the same way:
- * evict the dead render and lead or join a fresh one.
- */
-/**
  * How long a coalesced request waits on another request's render before
  * rendering itself. The shared promise belongs to the first request; if that
  * request is cancelled (client disconnect), Workers may cancel its I/O and the
@@ -129,6 +119,16 @@ export const COALESCE_WAIT_MS = 8_000
 
 const COALESCE_TIMEOUT = Symbol('coalesce-timeout')
 
+/**
+ * Runs `render` unless a render for `key` is already in flight in this isolate,
+ * in which case it shares that one. The entry is removed when the render settles
+ * (success or failure), so a failed render is retried by the next request.
+ *
+ * If the leading request ends first, its render never settles. Workers then
+ * either leaves waiters hanging or rejects them ("This promise was created by a
+ * request that has since ended", Sentry BEAM-A). Both are handled the same way:
+ * evict the dead render and lead or join a fresh one.
+ */
 export function coalesceRender(
   key: string,
   render: () => Promise<string>,

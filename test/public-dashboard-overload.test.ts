@@ -39,6 +39,7 @@ test('isD1OverloadError follows the cause chain', () => {
 test('isD1OverloadError ignores unrelated errors', () => {
   assert.equal(isD1OverloadError(new Error('D1_ERROR: no such table: pageviews: SQLITE_ERROR')), false)
   assert.equal(isD1OverloadError(new TypeError("Cannot read properties of undefined (reading 'count')")), false)
+  assert.equal(isD1OverloadError(new Error('internal error; reference = abc123')), false, 'not from D1')
   assert.equal(isD1OverloadError(null), false)
   assert.equal(isD1OverloadError(undefined), false)
   assert.equal(isD1OverloadError(42), false)
