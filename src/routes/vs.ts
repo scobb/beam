@@ -1468,7 +1468,7 @@ ${footer()}
       { feature: 'Traffic channels', beam: 'Yes', competitor: 'No', beamWins: true },
       { feature: 'Anomaly alerts', beam: 'Yes', competitor: 'No', beamWins: true },
       { feature: 'Embeddable badge', beam: 'Yes', competitor: 'No', beamWins: true },
-      { feature: 'Uptime SLA', beam: 'None (best effort, on Cloudflare\'s edge)', competitor: 'Yes', beamWins: false },
+      { feature: 'Uptime SLA', beam: "None (best effort, on Cloudflare's edge)", competitor: 'Yes', beamWins: false },
     ],
     'rybbit': [
       { feature: 'Pricing (hosted)', beam: 'Free / $5/mo', competitor: '$13–$26/mo cloud', beamWins: true },
