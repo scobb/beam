@@ -468,6 +468,28 @@ test.describe('Desktop smoke', () => {
     await page.screenshot({ path: 'screenshots/smoke/desktop-goals.png' })
   })
 
+  test('deleting a site asks first, even when its name has an apostrophe', async ({ page }) => {
+    await signupAndGetSession(page, uniqueEmail())
+    await page.goto('/dashboard/sites/new')
+    await page.fill('input[name="name"]', "Bob's Blog")
+    await page.fill('input[name="domain"]', 'bobs-blog.example.com')
+    await page.click('button[type="submit"]')
+    await page.waitForURL(/\/dashboard\/sites\/[0-9a-f-]+$/)
+    const siteUrl = page.url()
+
+    let message = ''
+    page.once('dialog', dialog => { message = dialog.message(); return dialog.dismiss() })
+    await page.getByRole('button', { name: 'Delete Site' }).click()
+    await expect.poll(() => message).toBe("Delete Bob's Blog? This cannot be undone.")
+    await page.goto(siteUrl)
+    await expect(page.getByRole('heading', { name: "Bob's Blog" }).first()).toBeVisible()
+
+    page.once('dialog', dialog => dialog.accept())
+    await page.getByRole('button', { name: 'Delete Site' }).click()
+    await page.waitForURL(/\/dashboard\/sites$/)
+    await expect(page.getByText("Bob's Blog")).toHaveCount(0)
+  })
+
   test('switch calculator page loads and shows results', async ({ page }) => {
     await page.goto('/switch')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
