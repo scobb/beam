@@ -52,14 +52,19 @@ test('inline scripts on sitemap-backed public pages parse', async () => {
 
 const SITE_NAME = `Bob's "Blog" <b>&amp;`
 
-async function dashboardPages() {
+async function dashboardPages(siteName = SITE_NAME, visitorText = "/bob's-page") {
   const { db, d1 } = createSqliteD1()
   const now = new Date().toISOString()
   db.prepare("INSERT INTO users (id, email, password_hash, plan, created_at, updated_at) VALUES ('u1', 'owner@gmail.com', 'x', 'pro', ?, ?)").run(now, now)
   db.prepare("INSERT INTO users (id, email, password_hash, plan, created_at, updated_at) VALUES ('new', 'new@gmail.com', 'x', 'free', ?, ?)").run(now, now)
-  db.prepare("INSERT INTO sites (id, user_id, domain, name, public, created_at) VALUES ('s1', 'u1', 'bob.example', ?, 1, ?)").run(SITE_NAME, now)
-  db.prepare("INSERT INTO pageviews (site_id, path, timestamp) VALUES ('s1', ?, ?)").run("/bob's-page", now)
-  db.prepare("INSERT INTO goals (id, site_id, name, match_pattern, created_at) VALUES ('g1', 's1', ?, '/thanks', ?)").run("Bob's goal", now)
+  db.prepare("INSERT INTO sites (id, user_id, domain, name, public, created_at) VALUES ('s1', 'u1', 'bob.example', ?, 1, ?)").run(siteName, now)
+  // Anyone can send these through /api/collect, so treat every text field as hostile.
+  const v = visitorText
+  db.prepare(`INSERT INTO pageviews (site_id, path, referrer, country, device_type, browser, language, utm_source, utm_medium, utm_campaign, timestamp)
+              VALUES ('s1', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(v, v, v, v, v, v, v, v, v, now)
+  db.prepare("INSERT INTO custom_events (site_id, event_name, properties, path, referrer, timestamp) VALUES ('s1', ?, ?, ?, ?, ?)")
+    .run(v, JSON.stringify({ [v]: v }), v, v, now)
+  db.prepare("INSERT INTO goals (id, site_id, name, match_pattern, created_at) VALUES ('g1', 's1', ?, '/thanks', ?)").run(`${siteName} goal`, now)
   const kv = { get: async () => null, put: async () => undefined, list: async () => ({ keys: [] }), delete: async () => undefined }
   const env = { DB: d1, KV: kv, BEAM_JWT_SECRET: 'jwt_test', PUBLIC_BASE_URL: 'https://beam-privacy.com' }
   const owner = await createJWT({ sub: 'u1', email: 'owner@gmail.com', plan: 'pro' }, 'jwt_test')
@@ -74,17 +79,49 @@ async function dashboardPages() {
   }
 }
 
+const SITE_PAGES = [
+  '/dashboard', '/dashboard/setup', '/dashboard/setup?site=s1', '/dashboard/acquisition', '/dashboard/launch', '/dashboard/sites', '/dashboard/sites/new',
+  '/dashboard/sites/s1', '/dashboard/sites/s1/migrate', '/dashboard/sites/s1/goals', '/dashboard/sites/s1/analytics',
+  '/dashboard/settings', '/dashboard/billing', '/public/s1', '/embed/s1',
+]
+
 test('inline scripts on dashboard pages parse when names contain quotes', async () => {
   const get = await dashboardPages()
   const broken: string[] = []
-  for (const path of [
-    '/dashboard', '/dashboard/setup', '/dashboard/setup?site=s1', '/dashboard/acquisition', '/dashboard/launch', '/dashboard/sites', '/dashboard/sites/new',
-    '/dashboard/sites/s1', '/dashboard/sites/s1/migrate', '/dashboard/sites/s1/goals', '/dashboard/sites/s1/analytics',
-    '/dashboard/settings', '/dashboard/billing', '/public/s1', '/embed/s1',
-  ]) {
-    broken.push(...scriptErrors(path, await get(path)).errors)
+  for (const path of SITE_PAGES) {
+    const { parsed, errors } = scriptErrors(path, await get(path))
+    if (path.startsWith('/dashboard')) assert.ok(parsed > 0, `${path}: found no scripts to check`)
+    broken.push(...errors)
   }
   assert.deepEqual(broken, [])
+})
+
+test('site names, visitor-supplied text and query strings never reach a page as markup', async () => {
+  // Closes a title, a script and either kind of attribute, then opens a tag.
+  const payload = `</title></script>'"><xss>`
+  const get = await dashboardPages(payload, payload)
+  const q = encodeURIComponent(payload)
+  const reflected = [
+    ...['page', 'referrer', 'country', 'browser', 'device', 'channel', 'range'].flatMap(key =>
+      [`/dashboard/sites/s1/analytics?${key}=${q}`, `/public/s1?${key}=${q}`]),
+    ...['google_analytics', 'plausible', 'fathom'].flatMap(source => ['success', 'error'].map(status =>
+      `/dashboard/sites/s1/migrate?import_source=${source}&import_status=${status}&import_message=${q}`)),
+    `/dashboard/setup?site=s1&offer=${q}`, `/dashboard/sites/new?error=${q}`, `/dashboard/sites/s1/goals?error=${q}`,
+    `/dashboard/acquisition?range=${q}`, `/dashboard/launch?range=${q}`,
+  ]
+  const injected: string[] = []
+  for (const path of [...SITE_PAGES, ...reflected, '/dashboard/sites/s1/event-properties', '/public/s1/event-properties']) {
+    const html = await get(path)
+    const at = html.indexOf('<xss>')
+    if (at !== -1) injected.push(`${path}: ${html.slice(Math.max(0, at - 60), at + 5)}`)
+  }
+  assert.deepEqual(injected, [])
+
+  // The payload really was on these pages, in escaped form.
+  assert.match(await get('/dashboard/sites/s1'), /<title>&lt;\/title&gt;/)
+  assert.match(await get('/dashboard/sites/s1/analytics'), /&lt;xss&gt;/)
+  assert.match(await get('/public/s1'), /&lt;xss&gt;/)
+  assert.match(await get(`/dashboard/sites/s1/migrate?import_source=plausible&import_status=error&import_message=${q}`), /Import failed/)
 })
 
 test('Delete Site asks for confirmation and names the site, whatever its name contains', async () => {
