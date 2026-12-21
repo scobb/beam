@@ -95,19 +95,20 @@ export async function cachedJson<T>(key: string, compute: () => Promise<T>, defe
   return value
 }
 
+type InFlightRender = {
+  html: Promise<string>
+  /** Set once the render itself resolves or rejects, before `html` does. */
+  settled: boolean
+}
+
 /**
  * Renders in flight in this isolate, keyed by page cache key. The edge cache
  * only helps once the first render has written it; until then every concurrent
  * miss ran the full batch, which is how a ~290 req/min burst overloaded D1 on
  * 2026-12-04 (Sentry BEAM-7). Concurrent misses now await one render.
  */
-const inFlightRenders = new Map<string, Promise<string>>()
+const inFlightRenders = new Map<string, InFlightRender>()
 
-/**
- * Runs `render` unless a render for `key` is already in flight in this isolate,
- * in which case it shares that one. The entry is removed when the render settles
- * (success or failure), so a failed render is retried by the next request.
- */
 /**
  * How long a coalesced request waits on another request's render before
  * rendering itself. The shared promise belongs to the first request; if that
@@ -118,6 +119,16 @@ export const COALESCE_WAIT_MS = 8_000
 
 const COALESCE_TIMEOUT = Symbol('coalesce-timeout')
 
+/**
+ * Runs `render` unless a render for `key` is already in flight in this isolate,
+ * in which case it shares that one. The entry is removed when the render settles
+ * (success or failure), so a failed render is retried by the next request.
+ *
+ * If the leading request ends first, its render never settles. Workers then
+ * either leaves waiters hanging or rejects them ("This promise was created by a
+ * request that has since ended", Sentry BEAM-A). Both are handled the same way:
+ * evict the dead render and lead or join a fresh one.
+ */
 export function coalesceRender(
   key: string,
   render: () => Promise<string>,
@@ -127,26 +138,36 @@ export function coalesceRender(
   if (existing) {
     let timer: ReturnType<typeof setTimeout> | undefined
     const timeout = new Promise<typeof COALESCE_TIMEOUT>(resolve => { timer = setTimeout(() => resolve(COALESCE_TIMEOUT), waitMs) })
-    const html = Promise.race([existing, timeout])
+    const rerender = () => {
+      // The leader is dead or stuck. Evict it (unless another waiter already
+      // did) so later misses don't wait on it too, then lead or join a fresh one.
+      if (inFlightRenders.get(key) === existing) inFlightRenders.delete(key)
+      return coalesceRender(key, render, waitMs).html
+    }
+    const html = Promise.race([existing.html, timeout])
       .finally(() => { if (timer !== undefined) clearTimeout(timer) })
-      .then(result => {
-        if (result !== COALESCE_TIMEOUT) return result
-        // The leader is stuck. Evict it (unless another waiter already did) so
-        // later misses don't wait on it too, then lead or join a fresh render.
-        if (inFlightRenders.get(key) === existing) inFlightRenders.delete(key)
-        return coalesceRender(key, render, waitMs).html
-      })
+      .then(
+        result => result === COALESCE_TIMEOUT ? rerender() : result,
+        err => {
+          // The render itself failed: share the failure rather than have every
+          // waiter re-run the batch against a struggling database.
+          if (existing.settled) throw err
+          return rerender()
+        },
+      )
     return { html, shared: true }
   }
   // The async wrapper turns a synchronous throw from render() into a rejection,
-  // and `.finally` always runs after this function returns, so `html` is
+  // and `.finally` always runs after this function returns, so `entry` is
   // assigned and registered before the cleanup can read it.
-  const html: Promise<string> = (async () => render())().finally(() => {
+  const html = (async () => render())().finally(() => {
+    entry.settled = true
     // Only remove our own entry: an evicted leader that settles late must not
     // delete the render that replaced it.
-    if (inFlightRenders.get(key) === html) inFlightRenders.delete(key)
+    if (inFlightRenders.get(key) === entry) inFlightRenders.delete(key)
   })
-  inFlightRenders.set(key, html)
+  const entry: InFlightRender = { html, settled: false }
+  inFlightRenders.set(key, entry)
   return { html, shared: false }
 }
 
