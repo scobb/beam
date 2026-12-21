@@ -1642,7 +1642,7 @@ dashboard.get('/dashboard/sites/:id', async (c) => {
       <div class="bg-white rounded-xl border border-red-100 p-6">
         <h2 class="text-base font-semibold text-red-700 mb-1">Danger Zone</h2>
         <p class="text-sm text-gray-500 mb-3">Permanently delete this site and all its pageview data.</p>
-        <form method="POST" action="/dashboard/sites/${site.id}/delete" onsubmit="return confirm('Delete ${escHtml(site.name)}? This cannot be undone.')">
+        <form method="POST" action="/dashboard/sites/${site.id}/delete" data-confirm="Delete ${escHtml(site.name)}? This cannot be undone." onsubmit="return confirm(this.dataset.confirm)">
           <button type="submit" class="bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-700 transition">
             Delete Site
           </button>
