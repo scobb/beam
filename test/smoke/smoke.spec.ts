@@ -76,6 +76,22 @@ async function assertNoHorizontalOverflow(page: Page, label: string): Promise<vo
 
 // ── Desktop smoke ─────────────────────────────────────────────────────────────
 
+test('without JavaScript, account forms keep the password out of the address and explain', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false })
+  const page = await context.newPage()
+  for (const path of ['/signup', '/login']) {
+    await page.goto(path)
+    await page.fill('input[name="email"]', 'no-script@example.com')
+    await page.fill('input[name="password"]', PASSWORD)
+    await page.click('button[type="submit"]')
+    await expect(page.getByText('This form needs JavaScript')).toBeVisible()
+    expect(new URL(page.url()).search).toBe('')
+    await page.getByRole('link', { name: 'Back to the form' }).click()
+    await expect(page.locator('input[name="password"]')).toHaveValue('')
+  }
+  await context.close()
+})
+
 test.describe('Desktop smoke', () => {
   test('landing page loads', async ({ page }) => {
     await page.goto('/')

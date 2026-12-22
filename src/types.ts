@@ -35,6 +35,9 @@ export interface Env {
 export type AuthUser = {
   sub: string
   email: string
+  /** Current plan, read from D1 by authMiddleware on every request. */
   plan: string
+  /** users.session_version at login; missing from tokens issued before it existed. */
+  sv?: number
   exp: number
 }
