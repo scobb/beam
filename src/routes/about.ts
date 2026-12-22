@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import type { Env, AuthUser } from '../types'
 import { PRO_ANNUAL_USD, PRO_MONTHLY_USD } from '../lib/pricing'
 import { getPublicBaseUrl, publicHost } from '../lib/publicUrl'
+import { FREE_DAILY_PAGEVIEWS, FREE_EVENT_NAMES, FREE_GOALS } from '../lib/trackingFacts'
 
 const BEAM_SITE_ID_FALLBACK = 'dfa32f6b-0775-43df-a2c4-eb23787e5f03'
 
@@ -25,7 +26,7 @@ function footer(): string {
   <footer class="border-t border-gray-100 py-10">
     <div class="max-w-5xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-gray-400">
       <span>&copy; ${new Date().getFullYear()} Keylight Digital LLC. All rights reserved.</span>
-      <div class="flex items-center gap-6">
+      <div class="flex flex-wrap items-center justify-center md:justify-end gap-x-6 gap-y-2">
         <a href="/about" class="hover:text-gray-600">About</a>
         <a href="/how-it-works" class="hover:text-gray-600">How it works</a>
         <a href="/privacy" class="hover:text-gray-600">Privacy</a>
@@ -136,7 +137,8 @@ ${nav()}
         <p class="text-3xl font-extrabold mb-4">$0<span class="text-sm font-normal text-gray-400">/mo</span></p>
         <ul class="space-y-2 text-sm text-gray-600">
           <li class="flex items-center gap-2"><span class="text-green-500">✓</span> 1 website</li>
-          <li class="flex items-center gap-2"><span class="text-green-500">✓</span> 50,000 pageviews / month</li>
+          <li class="flex items-center gap-2"><span class="text-green-500">✓</span> 50,000 pageviews / month, up to ${FREE_DAILY_PAGEVIEWS.toLocaleString('en-US')} a day</li>
+          <li class="flex items-center gap-2"><span class="text-green-500">✓</span> ${FREE_EVENT_NAMES} custom event names and ${FREE_GOALS} goals</li>
           <li class="flex items-center gap-2"><span class="text-green-500">✓</span> All core analytics features</li>
           <li class="flex items-center gap-2"><span class="text-green-500">✓</span> No credit card required</li>
         </ul>
@@ -147,6 +149,7 @@ ${nav()}
         <ul class="space-y-2 text-sm text-gray-600">
           <li class="flex items-center gap-2"><span class="text-green-500">✓</span> Unlimited websites</li>
           <li class="flex items-center gap-2"><span class="text-green-500">✓</span> 500,000 pageviews / month</li>
+          <li class="flex items-center gap-2"><span class="text-green-500">✓</span> Unlimited event names and goals</li>
           <li class="flex items-center gap-2"><span class="text-green-500">✓</span> CSV data export</li>
           <li class="flex items-center gap-2"><span class="text-green-500">✓</span> Priority support</li>
         </ul>
@@ -162,7 +165,6 @@ ${nav()}
       <p><strong>Contact:</strong> <a href="mailto:support@beam-privacy.com" class="text-indigo-600 hover:underline">support@beam-privacy.com</a></p>
       <p><strong>Website:</strong> <a href="${baseUrl}" class="text-indigo-600 hover:underline">${baseHost}</a></p>
       <p><strong>GitHub:</strong> <a href="https://github.com/scobb/beam.js" class="text-indigo-600 hover:underline">Open source tracking script</a></p>
-      <p><strong>npm:</strong> <a href="https://www.npmjs.com/package/@keylightdigital/beam" class="text-indigo-600 hover:underline">@keylightdigital/beam</a> — also available on npm for build-tool workflows</p>
     </div>
   </section>
 

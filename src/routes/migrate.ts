@@ -565,7 +565,7 @@ ${nav()}
           <tr>
             <td class="px-4 py-3 text-gray-800 font-medium">Advanced workflows</td>
             <td class="px-4 py-3 text-gray-700">Both support practical conversion/event monitoring for small teams.</td>
-            <td class="px-4 py-3 text-gray-600">Plausible remains stronger for teams that require self-hosting/open-source control patterns.</td>
+            <td class="px-4 py-3 text-gray-600">Plausible remains stronger for teams that require self-hosting.</td>
           </tr>
           <tr>
             <td class="px-4 py-3 text-gray-800 font-medium">Cutover expectations</td>
@@ -914,7 +914,7 @@ ${nav()}
       </li>
       <li class="rounded-xl border border-gray-200 p-4">
         <p class="font-semibold text-gray-900 mb-1">3. Install the Beam script</p>
-        <p class="text-gray-600">Replace old tracking tags with <code>&lt;script defer src="${baseUrl}/js/beam.js" data-site-id="YOUR_SITE_ID"&gt;&lt;/script&gt;</code>.</p>
+        <p class="text-gray-600">Replace old tracking tags with <code class="break-all">&lt;script defer src="${baseUrl}/js/beam.js" data-site-id="YOUR_SITE_ID"&gt;&lt;/script&gt;</code>.</p>
       </li>
       <li class="rounded-xl border border-gray-200 p-4">
         <p class="font-semibold text-gray-900 mb-1">4. Verify your first pageview</p>
@@ -1317,7 +1317,7 @@ ${nav()}
           <tr>
             <td class="px-4 py-3 text-gray-800 font-medium">Custom events</td>
             <td class="px-4 py-3 text-gray-600">Event tracking was available in beamanalytics.io.</td>
-            <td class="px-4 py-3 text-gray-600">Beam supports custom events with property breakdowns via <code class="text-xs bg-gray-100 px-1 rounded">window.beam('event', ...)</code>.</td>
+            <td class="px-4 py-3 text-gray-600">Beam supports custom events with property breakdowns via <code class="text-xs bg-gray-100 px-1 rounded">window.beam.track('event_name')</code>.</td>
           </tr>
           <tr>
             <td class="px-4 py-3 text-gray-800 font-medium">Pricing</td>

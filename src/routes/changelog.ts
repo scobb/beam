@@ -24,7 +24,7 @@ function footer(): string {
   <footer class="border-t border-gray-100 py-10">
     <div class="max-w-3xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-gray-400">
       <span>&copy; ${new Date().getFullYear()} Keylight Digital LLC. All rights reserved.</span>
-      <div class="flex items-center gap-6">
+      <div class="flex flex-wrap items-center justify-center md:justify-end gap-x-6 gap-y-2">
         <a href="/about" class="hover:text-gray-600">About</a>
         <a href="/changelog" class="hover:text-gray-600">Changelog</a>
         <a href="/blog" class="hover:text-gray-600">Blog</a>
@@ -54,17 +54,17 @@ const CHANGELOG: ChangelogGroup[] = [
     entries: [
       {
         title: 'Custom event tracking',
-        description: 'Track specific user actions — button clicks, form submissions, purchases, signups — with a single <code>beam(\'event\', \'name\', props)</code> call. View event counts, trends, and property breakdowns right in your dashboard.',
+        description: 'Track specific user actions — button clicks, form submissions, purchases, signups — with a single <code>beam.track(\'name\', props)</code> call. View event counts, trends, and property breakdowns right in your dashboard.',
         tag: 'New',
       },
       {
         title: 'Open-source tracking script',
-        description: 'The beam.js tracking library is now open-source on GitHub. Audit the code yourself, self-host it, or contribute improvements. Under 2KB minified and gzipped.',
+        description: 'The beam.js tracking library is now open-source on GitHub. Audit the code yourself or contribute improvements. Under 2KB minified and gzipped.',
         tag: 'New',
       },
       {
         title: 'UTM campaign parameter tracking',
-        description: 'Automatically capture UTM source, medium, campaign, term, and content parameters. See which marketing campaigns, newsletters, and social posts are actually driving traffic.',
+        description: 'Automatically capture UTM source, medium, and campaign parameters. See which marketing campaigns, newsletters, and social posts are actually driving traffic.',
         tag: 'New',
       },
       {
@@ -74,7 +74,7 @@ const CHANGELOG: ChangelogGroup[] = [
       },
       {
         title: 'Privacy analytics guide for Next.js',
-        description: 'New in-depth tutorial covering App Router and Pages Router integration, CSP headers, and dynamic route tracking — including support for Vercel and self-hosted deployments.',
+        description: 'New in-depth tutorial covering App Router and Pages Router integration, CSP headers, and dynamic routes — including support for Vercel and self-hosted deployments.',
         tag: 'Blog',
       },
     ],

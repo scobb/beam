@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import type { Env, AuthUser } from '../types'
 import { getPublicBaseUrl } from '../lib/publicUrl'
 import { PRO_MONTHLY_USD } from '../lib/pricing'
+import { PAGE_COUNTING_RULE } from '../lib/trackingFacts'
 
 const BEAM_SITE_ID_FALLBACK = 'dfa32f6b-0775-43df-a2c4-eb23787e5f03'
 
@@ -433,8 +434,8 @@ ${nav()}
     { feature: 'Privacy posture', beam: 'Cookieless, no stored IPs, no consent banner', competitor: 'Cookieless, privacy-focused', beamWins: false },
     { feature: 'Goals and custom events', beam: 'Yes', competitor: 'No goals/events workflow', beamWins: true },
     { feature: 'Traffic channels', beam: 'Organic, direct, referral, paid, social, email', competitor: 'High-level source views', beamWins: true },
-    { feature: 'Change alerts and insights', beam: 'Daily anomaly alerts + weekly digest insights', competitor: 'No built-in alerting workflow', beamWins: true },
-    { feature: 'API access', beam: 'REST API for pageviews, events, and goals', competitor: 'No public analytics API', beamWins: true },
+    { feature: 'Change alerts and insights', beam: 'Daily anomaly alerts + weekly digest insights', competitor: 'Weekly summary email; traffic alerts on Enterprise plans', beamWins: true },
+    { feature: 'API access', beam: 'REST API for pageviews, events, and goals', competitor: 'GraphQL API', beamWins: false },
     { feature: 'Embeddable badges', beam: 'Public share links + embeddable stat badges', competitor: 'No share or embed support', beamWins: true },
     { feature: 'Pricing', beam: 'Free tier + $9/mo Pro (500K pv)', competitor: 'Included with Cloudflare', beamWins: false },
     { feature: 'Best fit', beam: 'Teams needing decision-ready analytics', competitor: 'Teams wanting the lightest free baseline', beamWins: false },
@@ -502,7 +503,7 @@ app.get('/vs/vercel-analytics', (c) => {
     '@type': 'FAQPage',
     mainEntity: [
       { '@type': 'Question', name: 'Is Vercel Analytics the best option for every Next.js app?', acceptedAnswer: { '@type': 'Answer', text: 'It is often the easiest default for teams fully committed to Vercel hosting. If you need analytics portability across multiple stacks or providers, Beam is usually the better fit.' } },
-      { '@type': 'Question', name: 'Does Beam still work well for Next.js?', acceptedAnswer: { '@type': 'Answer', text: 'Yes. Beam has a dedicated Next.js setup guide, supports both App Router and Pages Router, and keeps a cookie-free privacy posture with a lightweight script.' } },
+      { '@type': 'Question', name: 'Does Beam still work well for Next.js?', acceptedAnswer: { '@type': 'Answer', text: 'Yes. Beam has a dedicated Next.js setup guide, supports both App Router and Pages Router, and keeps a cookie-free privacy posture with a lightweight script. ' + PAGE_COUNTING_RULE + ' That includes pages opened with next/link.' } },
       { '@type': 'Question', name: 'What is the core trade-off between Beam and Vercel Analytics?', acceptedAnswer: { '@type': 'Answer', text: 'Vercel Analytics wins on native Vercel integration speed. Beam wins on cross-platform flexibility, privacy-first positioning, and decision-ready traffic interpretation across stacks.' } },
     ]
   })}</script>
@@ -542,6 +543,7 @@ ${nav()}
       For Next.js teams specifically, Beam includes a dedicated setup path at
       <a href="/for/nextjs" class="text-indigo-700 hover:underline">/for/nextjs</a> and a
       <a href="/demo" class="text-indigo-700 hover:underline">live demo</a> so you can validate fit quickly before committing.
+      ${PAGE_COUNTING_RULE} That includes pages opened with <code class="text-sm bg-gray-100 px-1 rounded">next/link</code>.
     </p>
   </div>
 
@@ -600,7 +602,7 @@ app.get('/vs/plausible', (c) => {
     "mainEntity": [
       { "@type": "Question", "name": "How is Beam different from Plausible Analytics?", "acceptedAnswer": { "@type": "Answer", "text": "Both are privacy-first and cookieless. The main difference is pricing: Beam has a free tier and a $9/mo Pro plan covering 500,000 pageviews, while Plausible has no free tier and its $9/mo plan covers 10,000." } },
       { "@type": "Question", "name": "Is Beam as privacy-friendly as Plausible?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Like Plausible, Beam uses no cookies, never stores IP addresses, and requires no consent banner." } },
-      { "@type": "Question", "name": "Can Beam replace Plausible for my site?", "acceptedAnswer": { "@type": "Answer", "text": "For most use cases, yes. Beam covers pageviews, referrers, countries, browsers, and devices. Plausible has advanced features like custom events and funnels if you need them." } }
+      { "@type": "Question", "name": "Can Beam replace Plausible for my site?", "acceptedAnswer": { "@type": "Answer", "text": "For most use cases, yes. Beam covers pageviews, referrers, countries, browsers, and devices. It also has goals and custom events. Plausible adds funnels and revenue tracking on its Business plan." } }
     ]
   })}</script>
 </head>
@@ -620,8 +622,8 @@ ${nav()}
     { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
     { feature: 'Consent banner needed', beam: 'No', competitor: 'No', beamWins: false },
     { feature: 'Script size', beam: '< 2 KB', competitor: '< 1 KB', beamWins: false },
-    { feature: 'Open source', beam: 'No (hosted SaaS)', competitor: 'Yes (AGPL)', beamWins: false },
-    { feature: 'Self-hostable', beam: 'No', competitor: 'Yes (requires server)', beamWins: false },
+    { feature: 'Open source', beam: 'Yes (MIT)', competitor: 'Yes (AGPL)', beamWins: false },
+    { feature: 'Self-hostable', beam: 'Not supported', competitor: 'Yes (requires server)', beamWins: false },
     { feature: 'Built on', beam: 'Cloudflare edge network', competitor: 'Elixir / PostgreSQL', beamWins: false },
     { feature: 'Free tier', beam: 'Yes — 1 site, 50K pv/mo', competitor: 'No free tier (30-day trial)', beamWins: true },
     { feature: 'Dashboard clarity', beam: 'Clean, single-page view', competitor: 'Clean, single-page view', beamWins: false },
@@ -643,7 +645,7 @@ ${nav()}
     </p>
     <p>
       Plausible has some advantages worth acknowledging: it's open source (you can self-host), has a
-      more mature feature set (funnels, goals, custom events), and a larger community. If you need
+      more mature feature set (including funnels and revenue tracking), and a larger community. If you need
       those features, Plausible is worth its price. But if you want clean, private, cookie-free
       analytics without a bill that grows with your traffic, Beam is the more affordable path.
     </p>
@@ -800,7 +802,7 @@ app.get('/vs/umami', (c) => {
     '@type': 'FAQPage',
     mainEntity: [
       { '@type': 'Question', name: 'Is Umami free?', acceptedAnswer: { '@type': 'Answer', text: 'Yes. Umami is open source and can be self-hosted for free, though you still pay for your own server, database, maintenance, and backups. Umami Cloud also has a free hosted plan for 1 website and 100K events per month.' } },
-      { '@type': 'Question', name: 'Why choose Beam over Umami?', acceptedAnswer: { '@type': 'Answer', text: 'Choose Beam if you want a simple hosted tool with no server maintenance, and one paid plan with unlimited sites. Choose Umami if open source control and self-hosting matter more than convenience.' } },
+      { '@type': 'Question', name: 'Why choose Beam over Umami?', acceptedAnswer: { '@type': 'Answer', text: 'Choose Beam if you want a simple hosted tool with no server maintenance, and one paid plan with unlimited sites. Choose Umami if self-hosting matters more than convenience.' } },
       { '@type': 'Question', name: 'Does Umami support more advanced analytics than Beam?', acceptedAnswer: { '@type': 'Answer', text: 'Yes. Umami supports custom events, funnels, retention, and more advanced product analytics features. Beam is intentionally simpler and focused on fast website analytics.' } }
     ]
   })}</script>
@@ -818,14 +820,14 @@ ${nav()}
     { feature: 'Entry price', beam: 'Free (1 site, 50K pv/mo)', competitor: 'Free to self-host; free cloud plan (1 site, 100K events/mo)', beamWins: false },
     { feature: 'Hosting model', beam: 'Fully hosted SaaS', competitor: 'Self-hosted by default; cloud available', beamWins: true },
     { feature: 'Setup complexity', beam: 'Create account + paste script', competitor: 'Self-hosted: deploy app + database; cloud: paste script', beamWins: false },
-    { feature: 'Open source', beam: 'No', competitor: 'Yes', beamWins: false },
-    { feature: 'Self-hostable', beam: 'No', competitor: 'Yes', beamWins: false },
+    { feature: 'Open source', beam: 'Yes (MIT)', competitor: 'Yes', beamWins: false },
+    { feature: 'Self-hostable', beam: 'Not supported', competitor: 'Yes', beamWins: false },
     { feature: 'Cookies used', beam: 'None', competitor: 'None', beamWins: false },
     { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
     { feature: 'Tracking script', beam: '< 2 KB', competitor: '< 2 KB', beamWins: false },
     { feature: 'Advanced product analytics', beam: 'Not the focus', competitor: 'Funnels, retention, events', beamWins: false },
     { feature: 'Ongoing maintenance', beam: 'None for customers', competitor: 'Self-hosted: you handle infra, updates, backups; cloud: none', beamWins: false },
-    { feature: 'Best fit', beam: 'Simple hosted website analytics', competitor: 'Teams wanting open-source control', beamWins: true },
+    { feature: 'Best fit', beam: 'Simple hosted website analytics', competitor: 'Teams wanting to self-host', beamWins: true },
   ])}
 
   <div class="mt-12 space-y-6 text-gray-700 leading-relaxed">
@@ -843,7 +845,7 @@ ${nav()}
     <p>
       Beam is intentionally narrower. It skips the extra layers and gives you hosted, cookie-free analytics
       with a script tag and a clean dashboard. If your priority is "private analytics online in five minutes,"
-      Beam is the simpler path. If your priority is open-source control and extensibility, Umami is stronger.
+      Beam is the simpler path. If your priority is self-hosting and extensibility, Umami is stronger.
     </p>
   </div>
 
@@ -909,8 +911,8 @@ ${nav()}
     { feature: 'Entry price', beam: 'Free / $9/mo Pro', competitor: 'Free self-hosted or paid cloud', beamWins: false },
     { feature: 'Cloud pricing', beam: '$9/mo for 500K pv', competitor: 'Cloud starts around £17/mo', beamWins: true },
     { feature: 'Hosting model', beam: 'Hosted SaaS', competitor: 'On-premise or cloud', beamWins: true },
-    { feature: 'Open source', beam: 'No', competitor: 'Yes', beamWins: false },
-    { feature: 'Self-hostable', beam: 'No', competitor: 'Yes', beamWins: false },
+    { feature: 'Open source', beam: 'Yes (MIT)', competitor: 'Yes', beamWins: false },
+    { feature: 'Self-hostable', beam: 'Not supported', competitor: 'Yes', beamWins: false },
     { feature: 'Setup complexity', beam: 'Minimal', competitor: 'Moderate to high', beamWins: true },
     { feature: 'Product depth', beam: 'Core web analytics', competitor: 'Full analytics suite + plugins', beamWins: false },
     { feature: 'Privacy-first defaults', beam: 'Yes', competitor: 'Yes', beamWins: false },
@@ -1083,12 +1085,12 @@ ${nav()}
 
   <div class="mb-2 text-sm text-indigo-600 font-medium uppercase tracking-wide">Comparison</div>
   <h1 class="text-4xl font-extrabold tracking-tight text-gray-900 mb-4">Beam vs Rybbit</h1>
-  <p class="text-xl text-gray-500 mb-12">Rybbit is a fast-growing open-source analytics platform that launched in 2025 and reached 11,000+ GitHub stars. It offers session replay, funnels, and full AGPL-3 transparency. Beam takes a different path: managed edge hosting, lower price, and zero infrastructure for teams that want clean analytics without running a server.</p>
+  <p class="text-xl text-gray-500 mb-12">Rybbit is a fast-growing open-source analytics platform that launched in 2025 and reached 11,000+ GitHub stars. It offers session replay and funnels. Beam takes a different path: managed edge hosting, lower price, and zero infrastructure for teams that want clean analytics without running a server.</p>
 
   ${comparisonTable([
     { feature: 'Pricing (hosted)', beam: 'Free / $9/mo Pro', competitor: 'From $13/mo Standard, $26/mo Pro (billed yearly)', beamWins: true },
-    { feature: 'Self-hostable', beam: 'No', competitor: 'Yes (requires server + Docker)', beamWins: false },
-    { feature: 'Open source', beam: 'Tracking script only (MIT)', competitor: 'Fully open source (AGPL-3)', beamWins: false },
+    { feature: 'Self-hostable', beam: 'Not supported', competitor: 'Yes (requires server + Docker)', beamWins: false },
+    { feature: 'Open source', beam: 'Yes (MIT)', competitor: 'Yes (AGPL-3)', beamWins: false },
     { feature: 'Infrastructure required', beam: 'None — fully managed', competitor: 'Server, database, and Docker', beamWins: true },
     { feature: 'Cookies used', beam: 'None', competitor: 'None', beamWins: false },
     { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
@@ -1105,7 +1107,7 @@ ${nav()}
   <div class="mt-12 space-y-6 text-gray-700 leading-relaxed">
     <h2 class="text-2xl font-bold text-gray-900">Where Rybbit Has the Edge</h2>
     <p>
-      Rybbit is genuinely impressive for a product that launched in 2025. It's fully open source under the AGPL-3 license — not just the tracking script, but the entire platform. The GitHub community is active, with 11,000+ stars and growing. If you want to self-host and inspect every line of code, Rybbit is the better choice.
+      Rybbit is genuinely impressive for a product that launched in 2025. It's open source under the AGPL-3 license. The GitHub community is active, with 11,000+ stars and growing. If you want to self-host, Rybbit is the better choice.
     </p>
     <p>
       Rybbit also has features Beam doesn't: session replay lets you watch how individual visitors interact with your site, and funnel analysis helps track multi-step conversion flows. These are meaningful advantages for teams that need behavioral analytics beyond traffic metrics.
@@ -1124,7 +1126,7 @@ ${nav()}
 
     <h2 class="text-2xl font-bold text-gray-900">Which Should You Choose?</h2>
     <p>
-      Choose <strong>Rybbit</strong> if: you want a fully open-source stack you can self-host and control entirely, you need session replay to understand how users navigate your site, or you want funnel analysis for multi-step conversions. The operational overhead is real but manageable for technically capable teams.
+      Choose <strong>Rybbit</strong> if: you want a stack you can self-host and control entirely, you need session replay to understand how users navigate your site, or you want funnel analysis for multi-step conversions. The operational overhead is real but manageable for technically capable teams.
     </p>
     <p>
       Choose <strong>Beam</strong> if: you want managed analytics with zero infrastructure, you're watching your budget and $9/month beats $13/month, or you just need reliable traffic metrics without the overhead of running a server. Beam's free tier is a low-friction starting point for any new project.
@@ -1461,7 +1463,7 @@ ${footer()}
       { feature: 'Custom events', beam: 'Yes', competitor: 'Yes', beamWins: false },
       { feature: 'Goals & conversions', beam: 'Yes', competitor: 'Yes', beamWins: false },
       { feature: 'Weekly digest emails', beam: 'Yes', competitor: 'Yes', beamWins: false },
-      { feature: 'Anomaly alerts', beam: 'Yes', competitor: 'No', beamWins: true },
+      { feature: 'Traffic alerts', beam: 'Yes, compared with your usual traffic', competitor: 'Yes, with thresholds you set', beamWins: false },
       { feature: 'API access', beam: 'Yes', competitor: 'Yes', beamWins: false },
     ],
     'fathom': [
@@ -1470,7 +1472,7 @@ ${footer()}
       { feature: 'Cookies', beam: 'None', competitor: 'None', beamWins: false },
       { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
       { feature: 'Custom events', beam: 'Yes', competitor: 'Yes', beamWins: false },
-      { feature: 'Traffic channels', beam: 'Yes', competitor: 'No', beamWins: true },
+      { feature: 'Traffic channels', beam: 'Yes', competitor: 'Yes', beamWins: false },
       { feature: 'Anomaly alerts', beam: 'Yes', competitor: 'No', beamWins: true },
       { feature: 'Embeddable badge', beam: 'Yes', competitor: 'No', beamWins: true },
       { feature: 'Uptime SLA', beam: "None (best effort, on Cloudflare's edge)", competitor: 'Yes', beamWins: false },
@@ -1478,8 +1480,8 @@ ${footer()}
     'rybbit': [
       { feature: 'Pricing (hosted)', beam: 'Free / $9/mo', competitor: 'From $13/mo cloud, billed yearly', beamWins: true },
       { feature: 'Free tier', beam: '1 site, 50K pv/mo', competitor: 'None (cloud)', beamWins: true },
-      { feature: 'Self-hostable', beam: 'No', competitor: 'Yes', beamWins: false },
-      { feature: 'Open source', beam: 'No', competitor: 'Yes', beamWins: false },
+      { feature: 'Self-hostable', beam: 'Not supported', competitor: 'Yes', beamWins: false },
+      { feature: 'Open source', beam: 'Yes (MIT)', competitor: 'Yes', beamWins: false },
       { feature: 'Cookies', beam: 'None', competitor: 'None', beamWins: false },
       { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
       { feature: 'Session replay', beam: 'No', competitor: 'Yes', beamWins: false },
@@ -1492,7 +1494,7 @@ ${footer()}
       { feature: 'Cookies', beam: 'None', competitor: 'None', beamWins: false },
       { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
       { feature: 'Custom events', beam: 'Yes', competitor: 'Yes', beamWins: false },
-      { feature: 'Goals & conversions', beam: 'Yes', competitor: 'No', beamWins: true },
+      { feature: 'Goals & conversions', beam: 'Yes', competitor: 'Yes, with funnels (plan-dependent)', beamWins: false },
       { feature: 'Anomaly alerts', beam: 'Yes', competitor: 'No', beamWins: true },
       { feature: 'API access', beam: 'Yes', competitor: 'Yes', beamWins: false },
       { feature: 'Migration from SA', beam: 'Yes (migration guide)', competitor: '—', beamWins: true },

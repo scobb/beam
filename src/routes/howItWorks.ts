@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { Env, AuthUser } from '../types'
 import { getPublicBaseUrl, publicUrl } from '../lib/publicUrl'
+import { PAGE_COUNTING_RULE } from '../lib/trackingFacts'
 
 const BEAM_SITE_ID_FALLBACK = 'dfa32f6b-0775-43df-a2c4-eb23787e5f03'
 
@@ -100,7 +101,7 @@ ${nav()}
     <h2 class="text-2xl font-bold text-gray-900">Request lifecycle</h2>
     <ol class="mt-4 space-y-3 text-gray-700">
       <li><span class="font-semibold">1.</span> Browser loads the sub-2KB script from <code class="rounded bg-white px-1.5 py-0.5 text-xs">/js/beam.js</code>.</li>
-      <li><span class="font-semibold">2.</span> Script sends page payloads to <code class="rounded bg-white px-1.5 py-0.5 text-xs">/api/collect</code> via <code class="rounded bg-white px-1.5 py-0.5 text-xs">fetch()</code> with <code class="rounded bg-white px-1.5 py-0.5 text-xs">keepalive</code>.</li>
+      <li><span class="font-semibold">2.</span> Script sends page payloads to <code class="rounded bg-white px-1.5 py-0.5 text-xs">/api/collect</code> via <code class="rounded bg-white px-1.5 py-0.5 text-xs">fetch()</code> with <code class="rounded bg-white px-1.5 py-0.5 text-xs">keepalive</code>. ${PAGE_COUNTING_RULE}</li>
       <li><span class="font-semibold">3.</span> Worker validates payload size, site ownership, CORS, and per-IP rate limit (held briefly in memory).</li>
       <li><span class="font-semibold">4.</span> Worker enriches request with Cloudflare headers (country) and lightweight UA parsing (browser/device).</li>
       <li><span class="font-semibold">5.</span> Sanitized row is written to D1 with UTC timestamp and queried by dashboard/public APIs.</li>
