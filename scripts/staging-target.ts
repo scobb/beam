@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { unstable_readConfig } from 'wrangler'
+import { LIVE_PRICE_IDS } from '../src/lib/pricing'
 
 export const STAGING_CONFIG = 'wrangler.staging.toml'
 const STAGING_D1 = '121c2d4a-89ad-4237-94e0-43810eb51f76'
@@ -41,6 +42,10 @@ export function stagingProblems(path: string): string[] {
   if (config.triggers.crons?.length !== 0) problems.push('triggers.crons must be an empty list')
   const extraVars = Object.keys(config.vars).filter(name => !ALLOWED_VARS.includes(name))
   if (extraVars.length > 0) problems.push(`these vars are not allowed on staging: ${extraVars.join(', ')}`)
+  if (Object.values(config.vars).some(value => Object.values(LIVE_PRICE_IDS).includes(String(value)))) problems.push('it uses a live Stripe price id')
+  // Bindings could reach production's Worker; keep_vars would keep dashboard vars this file never shows.
+  if (config.services?.length) problems.push('it has service bindings')
+  if (config.keep_vars) problems.push('keep_vars must stay off')
   if (config.vars.ENVIRONMENT !== 'staging') problems.push('ENVIRONMENT is not "staging"')
   if (config.vars.PUBLIC_BASE_URL !== 'https://beam-staging.invalid') {
     problems.push('PUBLIC_BASE_URL must stay the .invalid placeholder; the real address comes from BEAM_STAGING_URL')
