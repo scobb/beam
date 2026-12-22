@@ -97,3 +97,29 @@ test('a pasted URL is stored as its hostname', async (t) => {
   assert.equal(res.status, 302)
   assert.deepEqual(sites().map(s => s.domain), ['lilee.example.com'])
 })
+
+test('setup needs only the address, uses it as the name, and keeps the campaign params', async (t) => {
+  const { createSite, get, sites } = await setup(t)
+  // A new account's overview is a welcome that leads here, not an empty list.
+  const welcome = await (await get('/dashboard')).text()
+  assert.match(welcome, /Welcome to Beam[\s\S]*Add your site[\s\S]*Paste the snippet[\s\S]*See your traffic[\s\S]*href="\/dashboard\/setup"/)
+  assert.doesNotMatch(welcome, /No sites yet/)
+
+  const form = await (await get('/dashboard/setup?intent=pro&offer=launch-2026')).text()
+  assert.doesNotMatch(form, /name="name"/)
+
+  const bad = await createSite({ domain: 'someone@gmail.com', return_to: 'setup', intent: 'pro', offer: 'launch-2026' })
+  assert.equal(bad.headers.get('location'), '/dashboard/setup?intent=pro&offer=launch-2026&error=domain')
+  assert.deepEqual(sites(), [])
+
+  const res = await createSite({ domain: 'https://Shop.example.com/', return_to: 'setup', intent: 'pro', offer: 'launch-2026' })
+  const location = res.headers.get('location') ?? ''
+  assert.match(location, /^\/dashboard\/setup\?site=[0-9a-f-]+&intent=pro&offer=launch-2026$/)
+  const page = await (await get(location)).text()
+  assert.match(page, /Step 1 complete/)
+  assert.match(page, /href="\/dashboard\/billing\?offer=launch-2026"/)
+
+  // The overview's checklist leads back to this site's snippet.
+  const siteId = new URL(location, 'https://x').searchParams.get('site')
+  assert.ok((await (await get('/dashboard')).text()).includes(`href="/dashboard/setup?site=${siteId}"`))
+})
