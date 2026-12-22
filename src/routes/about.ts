@@ -102,7 +102,7 @@ ${nav()}
       </li>
       <li class="flex items-start gap-3">
         <span class="text-green-500 font-bold mt-0.5">✓</span>
-        <span><strong>GDPR, CCPA, and PECR compliant</strong> — no cookies, and IP addresses are never stored</span>
+        <span><strong>GDPR, CCPA, and PECR compliant</strong> — no cookies, and no IP addresses in your analytics</span>
       </li>
       <li class="flex items-start gap-3">
         <span class="text-green-500 font-bold mt-0.5">✓</span>
@@ -187,7 +187,7 @@ ${nav()}
         <div class="bg-white border border-gray-200 rounded-xl p-5 text-gray-700 leading-relaxed text-sm">
           Beam is a privacy-first web analytics service that gives site owners the traffic data they
           need without compromising visitor privacy. Unlike Google Analytics, Beam uses no cookies and
-          sends no data to third parties — making it GDPR, CCPA, and PECR compliant out of the box,
+          never sells or shares data with advertisers — making it GDPR, CCPA, and PECR compliant out of the box,
           with no consent banner required.<br /><br />
           The tracking script is under 2KB, loads asynchronously, and collects pageviews, referrers,
           top pages, country, device type, and browser — the metrics that actually matter. The

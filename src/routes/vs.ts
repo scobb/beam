@@ -359,7 +359,7 @@ ${nav()}
       Beam takes the opposite approach. The tracking script collects only what you need — page paths,
       referrers, country, device type, and browser — without any cookies or persistent identifiers.
       Beam sets no cookies and stores nothing on the visitor's device, so no cookie consent banner is needed. Your analytics
-      data stays on Cloudflare's infrastructure and is never shared with third parties.
+      data is stored on Cloudflare's infrastructure and is never sold or shared with advertisers.
     </p>
     <p>
       For most site owners, Google Analytics offers far more complexity than they need. Beam's

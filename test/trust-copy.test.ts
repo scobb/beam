@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { app } from '../src/index'
+import { FIRST_TOUCH_COOKIE } from '../src/lib/attribution'
 
 /**
  * Claims buyers can check against reality: there is no free trial (checkout
@@ -80,9 +81,36 @@ test('privacy policy names every cookie the code sets and what the snippet reads
   const html = await page('/privacy')
   assert.doesNotMatch(html, /cookies<\/strong> of any kind/i)
   assert.doesNotMatch(html, /reads and stores nothing/i)
-  assert.match(html, /<code>beam_session<\/code>/)
-  assert.match(html, /<code>beam_first_touch<\/code>/)
+
+  // Read the cookie names from the code, so a new cookie fails until disclosed.
+  const srcDir = new URL('../src/', import.meta.url)
+  const names = new Set<string>()
+  for (const file of readdirSync(srcDir, { recursive: true, encoding: 'utf8' })) {
+    if (!file.endsWith('.ts')) continue
+    const src = readFileSync(new URL(file, srcDir), 'utf8')
+    for (const [, arg] of src.matchAll(/\bsetCookie\(\s*\w+,\s*([^,\s]+)\s*,/g)) {
+      names.add(arg === 'FIRST_TOUCH_COOKIE' ? FIRST_TOUCH_COOKIE : arg.replace(/['"]/g, ''))
+    }
+  }
+  assert.ok(names.size >= 2, `only found ${[...names].join(', ')}`)
+  for (const name of names) assert.ok(html.includes(`<code>${name}</code>`), `${name} is not in the policy`)
+
   assert.match(html, /time zone/i)
   assert.match(html, /<code>utm_source<\/code>/)
   assert.match(html, /Custom events/)
+})
+
+test('IP claims are about analytics, and Sentry is disclosed as the exception', async () => {
+  const html = await page('/privacy')
+  assert.match(html, /<section id="monitoring">[\s\S]*?Sentry[\s\S]*?IP address[\s\S]*?<\/section>/)
+  assert.match(html, /href="#monitoring"/)
+  // Request details, IP included, go to Sentry, so these would be false.
+  assert.doesNotMatch(html, /We (<strong>)?never store (raw )?IP addresses/i)
+  assert.doesNotMatch(html, /never logged/i)
+  assert.doesNotMatch(html, /nor our email provider/i)
+  for (const path of ['/', '/about', '/how-it-works', '/vs/google-analytics']) {
+    const other = await page(path)
+    assert.doesNotMatch(other, /IP addresses are never stored|the IP is never stored/i, path)
+    assert.doesNotMatch(other, /never shared with third parties|sends no data to third parties/i, path)
+  }
 })

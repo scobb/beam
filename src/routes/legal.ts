@@ -62,7 +62,7 @@ ${nav()}
 
 <main class="max-w-3xl mx-auto px-6 py-16">
   <h1 class="text-4xl font-extrabold mb-3">Privacy Policy</h1>
-  <p class="text-gray-500 text-sm mb-12">Effective date: December 21, 2026 &middot; Keylight Digital LLC</p>
+  <p class="text-gray-500 text-sm mb-12">Effective date: December 22, 2026 &middot; Keylight Digital LLC</p>
 
   <div class="prose prose-gray max-w-none space-y-10 text-gray-700 leading-relaxed">
 
@@ -71,8 +71,8 @@ ${nav()}
       <p>Beam is a privacy-first analytics service. We built it specifically to avoid the privacy problems that come with tools like Google Analytics. Here's what that means in practice:</p>
       <ul class="mt-4 space-y-2 list-disc list-inside">
         <li>We <strong>set no cookies on your site</strong>. Our own website uses two, <a href="#cookies" class="text-indigo-600 hover:underline">described below</a>.</li>
-        <li>We <strong>never store IP addresses</strong>. We use them only to compute a visitor hash that changes every day.</li>
-        <li>We <strong>cannot follow a visitor</strong> from one day to the next, or from one website to another.</li>
+        <li>Beam's analytics <strong>never store IP addresses</strong>. They keep a one-way visitor hash that changes every day instead. Separately, our error and performance monitoring keeps technical details of some requests, including IP addresses, <a href="#monitoring" class="text-indigo-600 hover:underline">as described below</a>.</li>
+        <li>Beam's analytics <strong>cannot follow a visitor</strong> from one day to the next, or from one website to another.</li>
         <li>We <strong>do not sell data</strong> to anyone, ever.</li>
         <li>Your site's analytics data belongs to you.</li>
       </ul>
@@ -80,7 +80,7 @@ ${nav()}
 
     <section>
       <h2 class="text-2xl font-bold text-gray-900 mb-4">What Beam collects from your visitors</h2>
-      <p>When a visitor loads a page on your site with the Beam snippet installed, the following data is sent to our servers and stored:</p>
+      <p>When a visitor loads a page on your site with the Beam snippet installed, the following data is sent to our servers and stored in your analytics:</p>
       <ul class="mt-4 space-y-2 list-disc list-inside">
         <li><strong>Page path</strong> — the URL path visited (e.g., <code>/blog/my-post</code>), not the full URL</li>
         <li><strong>Referrer</strong> — the address of the page the visitor came from (e.g., <code>https://www.google.com/</code>), if the browser provides it</li>
@@ -94,51 +94,64 @@ ${nav()}
         <li><strong>Visitor hash</strong> — a one-way hash used to count unique visitors; see "How unique visitors are counted" below</li>
         <li><strong>Custom events</strong> — only if you add them to your site: the event name and any properties you choose to send, along with the page path, referrer, country, browser family, screen width, timestamp, and visitor hash. Please don't send personal information in event properties.</li>
       </ul>
-      <p class="mt-4">The snippet reads the screen width, language, and time zone from the browser. The time zone is sent with each request but is not stored.</p>
-      <p class="mt-4">We never store raw IP addresses. Country is extracted by Cloudflare's infrastructure before the request reaches our application code.</p>
+      <p class="mt-4">The snippet reads the screen width, language, time zone, and Do Not Track setting from the browser, and sends nothing if Do Not Track is on. The time zone is sent with each request but is not stored in your analytics.</p>
+      <p class="mt-4">IP addresses are never stored in your analytics. Country is extracted by Cloudflare's infrastructure before the request reaches our application code.</p>
+    </section>
+
+    <section id="monitoring">
+      <h2 class="text-2xl font-bold text-gray-900 mb-4">Error and performance monitoring</h2>
+      <p>To find and fix problems, we use <a href="https://sentry.io" class="text-indigo-600 hover:underline">Sentry</a>, a monitoring service. When something goes wrong, and for a sample of ordinary requests, Sentry receives technical details of the request. These can include the IP address, the browser's User-Agent, and the address of the page that made the request. This covers requests sent by the Beam snippet on your site as well as visits to our own website.</p>
+      <p class="mt-3">This information is kept in Sentry, separately from your analytics. It never appears in your dashboard, and we use it only to keep Beam working and secure, not to count, profile, or follow visitors.</p>
     </section>
 
     <section>
-      <h2 class="text-2xl font-bold text-gray-900 mb-4">What Beam does NOT collect</h2>
+      <h2 class="text-2xl font-bold text-gray-900 mb-4">What Beam's analytics do NOT store</h2>
       <ul class="mt-4 space-y-2 list-disc list-inside">
-        <li>IP addresses (used only to compute the daily visitor hash; never logged or stored)</li>
-        <li>Cookies on your site, or any identifier that lasts longer than one day</li>
-        <li>Names, email addresses, or other contact details from your visitors</li>
+        <li>IP addresses (used to compute the daily visitor hash and, briefly in memory, to limit abusive traffic; our <a href="#monitoring" class="text-indigo-600 hover:underline">monitoring</a> is separate)</li>
+        <li>Cookies, or any identifier that links a visitor from one day to the next</li>
+        <li>Names, email addresses, or other contact details. We don't ask for or look for these, but page paths, referrers, campaign tags, and event properties are stored as sent, so please keep personal information out of them.</li>
         <li>Cross-site tracking data</li>
-        <li>Mouse movements, clicks, or session recordings</li>
+        <li>Mouse movements, clicks, or session recordings, other than custom events you add yourself</li>
         <li>Form inputs or on-page behavior beyond the pageview, other than custom events you add yourself</li>
       </ul>
-      <p class="mt-4">Because we set no cookies on your site, and the visitor hash changes every day and differs for every site, Beam cannot follow an individual visitor from one day to the next or across sites. This is a design choice, not a limitation.</p>
+      <p class="mt-4">Because we set no cookies on your site, and the visitor hash changes every day and differs for every site, Beam's analytics cannot follow an individual visitor from one day to the next or across sites. This is a design choice, not a limitation.</p>
     </section>
 
     <section>
       <h2 class="text-2xl font-bold text-gray-900 mb-4">How unique visitors are counted</h2>
-      <p>To count unique visitors, Beam combines the visitor's IP address and browser User-Agent with your site's ID and a random value that changes every day, and keeps only a one-way hash of the result. The IP address and User-Agent are used to compute this hash and are never stored.</p>
+      <p>To count unique visitors, Beam combines the visitor's IP address and browser User-Agent with your site's ID and a random value that changes every day, and keeps only a one-way hash of the result. The IP address and User-Agent are used to compute this hash and are not stored with your analytics.</p>
       <p class="mt-3">The daily random value is deleted after its day ends. Encrypted database backups may retain it for up to 30 days. Because the value changes daily and your site's ID is part of the input, the same person produces a different hash each day and on each website.</p>
     </section>
 
     <section>
       <h2 class="text-2xl font-bold text-gray-900 mb-4">How data is stored</h2>
       <p>Pageview data is stored in <a href="https://developers.cloudflare.com/d1/" class="text-indigo-600 hover:underline">Cloudflare D1</a>, a serverless SQLite database that runs on Cloudflare's global network. Cloudflare encrypts data at rest and in transit.</p>
-      <p class="mt-3">All infrastructure is managed by Keylight Digital LLC. We do not use third-party analytics processors for your site data.</p>
+      <p class="mt-3">All infrastructure is managed by Keylight Digital LLC. These service providers help us run Beam:</p>
+      <ul class="mt-4 space-y-2 list-disc list-inside">
+        <li><strong>Cloudflare</strong> — hosting, network, and storage</li>
+        <li><strong>Sentry</strong> — <a href="#monitoring" class="text-indigo-600 hover:underline">error and performance monitoring</a></li>
+        <li><strong>Resend</strong> — email delivery, including traffic alerts and summaries</li>
+        <li><strong>Stripe</strong> — payments for Pro subscriptions</li>
+      </ul>
+      <p class="mt-4">Pages on our own website also load scripts from the Tailwind and jsDelivr content delivery networks, which receive the IP address of anyone viewing those pages. The Beam snippet on your site does not load them.</p>
     </section>
 
     <section>
       <h2 class="text-2xl font-bold text-gray-900 mb-4">Data retention</h2>
-      <p>Pageview data is retained for the lifetime of your Beam account unless you ask us to close the account sooner. If you request account closure, we will delete the associated analytics data within 30 days.</p>
+      <p>We keep your analytics data until you delete the site or close your account. If you request account closure, we will delete the associated analytics data within 30 days. Encrypted database backups may keep copies for up to 30 more days.</p>
       <p class="mt-3">Pro users can export pageview data from the dashboard. If you are on the free plan and need a copy of your data, email us and we will help.</p>
     </section>
 
     <section>
       <h2 class="text-2xl font-bold text-gray-900 mb-4">GDPR, CCPA, and PECR compliance</h2>
-      <p>Because Beam sets no cookies on your website, stores nothing on the visitor's device, never stores IP addresses, and does not build profiles of individual users, we believe using Beam on your website does not require:</p>
+      <p>Because Beam sets no cookies on your website, stores nothing on the visitor's device, keeps IP addresses out of your analytics, and does not build profiles of individual users, we believe using Beam on your website does not require:</p>
       <ul class="mt-4 space-y-2 list-disc list-inside">
         <li>A cookie consent banner</li>
         <li>A GDPR consent mechanism for analytics</li>
         <li>A PECR opt-out for tracking</li>
       </ul>
-      <p class="mt-4">Beam stores pageview data and a visitor hash that changes daily. It does not store IP addresses, names, emails, or any identifier that lasts beyond one day. We believe this is genuinely privacy-respecting analytics, not just a legal technicality.</p>
-      <p class="mt-3">For EU residents using Beam's dashboard (i.e., site owners who have accounts with us): Keylight Digital LLC is the data controller for your account information (email, password hash). You have the right to access, correct, or delete your account data at any time by contacting us.</p>
+      <p class="mt-4">Your analytics contain pageviews, any custom events you add, and a visitor hash that changes daily. They do not contain IP addresses or any identifier that links a visitor across days. The rules that apply to you depend on your site and location, so please check them for your own situation, and take our <a href="#monitoring" class="text-indigo-600 hover:underline">monitoring</a> into account.</p>
+      <p class="mt-3">For EU residents using Beam's dashboard (i.e., site owners who have accounts with us): Keylight Digital LLC is the data controller for your account information (listed below). You have the right to access, correct, or delete your account data at any time by contacting us.</p>
     </section>
 
     <section>
@@ -147,11 +160,13 @@ ${nav()}
       <ul class="mt-4 space-y-2 list-disc list-inside">
         <li>Your email address (used to log in and send service emails)</li>
         <li>A hashed password (we never store plaintext passwords)</li>
-        <li>Your Stripe customer ID (if you subscribe to Pro; Stripe handles payment data)</li>
-        <li>Your subscription status and plan</li>
-        <li>How you first reached our website: the referring site, campaign tags, landing page, and time of that visit</li>
+        <li>Your sites, goals, settings, API key (hashed), and any historical traffic totals you import, with the file name</li>
+        <li>Your Stripe customer and subscription IDs (if you subscribe to Pro; Stripe handles payment data)</li>
+        <li>Your subscription status, plan, and any offer used at checkout</li>
+        <li>How you first reached our website: the referring site, any referral, campaign, and offer codes in the link, the landing page, and the time of that visit</li>
+        <li>Your IP address when you sign up or log in, for up to one hour, to limit repeated attempts</li>
       </ul>
-      <p class="mt-4">We use <a href="https://stripe.com" class="text-indigo-600 hover:underline">Stripe</a> to process payments for Pro subscriptions. Neither Stripe nor our email provider receives your visitors' analytics data.</p>
+      <p class="mt-4">We use <a href="https://stripe.com" class="text-indigo-600 hover:underline">Stripe</a> to process payments for Pro subscriptions. Stripe does not receive your visitors' analytics data. Resend delivers our emails, and traffic alerts and summaries contain totals, top page paths, and top referrers, but not individual visitor records. We may receive copies of these emails to check that they are correct.</p>
     </section>
 
     <section id="cookies">
@@ -159,7 +174,7 @@ ${nav()}
       <p>Our own website sets two first-party cookies. Neither is set on your site or your visitors' devices by the Beam snippet.</p>
       <ul class="mt-4 space-y-2 list-disc list-inside">
         <li><code>beam_session</code> — keeps you logged in to the dashboard. It is strictly necessary for authentication.</li>
-        <li><code>beam_first_touch</code> — remembers how you first reached our website (referring site, campaign tags, landing page, and time) for 30 days. If you create an account, we save it with your account so we know which channels bring people to Beam.</li>
+        <li><code>beam_first_touch</code> — remembers how you first reached our website (referring site, any referral, campaign, and offer codes in the link, landing page, and time) for 30 days. If you create an account, we save it with your account so we know which channels bring people to Beam.</li>
       </ul>
       <p class="mt-4">We set no third-party cookies.</p>
     </section>
@@ -264,7 +279,7 @@ ${nav()}
       <h2 class="text-2xl font-bold text-gray-900 mb-4">5. Data ownership</h2>
       <p>You own your analytics data. Keylight Digital LLC does not claim ownership of the pageview data collected from your websites.</p>
       <p class="mt-3">We will not sell, share, or use your site's analytics data for our own commercial purposes. Aggregate, anonymized, cross-account statistics (e.g., "Beam processes X pageviews per day") may be used for marketing purposes but will never identify your site or your visitors.</p>
-      <p class="mt-3">When you delete your account, your analytics data is permanently deleted within 30 days.</p>
+      <p class="mt-3">When you delete your account, your analytics data is deleted within 30 days. Encrypted database backups may keep copies for up to 30 more days.</p>
     </section>
 
     <section>
