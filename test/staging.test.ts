@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { unstable_readConfig } from 'wrangler'
 import { app } from '../src/index'
 import { STAGING_CONFIG, stagingProblems, stagingUrlFrom } from '../scripts/staging-target'
 import { createSqliteD1 } from './helpers/sqliteD1'
@@ -81,6 +83,7 @@ test('the staging guard rejects production configs and production ids', () => {
   assert.match(check('crons = []', ''), /crons/)
   assert.match(check('beam-staging.invalid', 'beam-privacy.com'), /PUBLIC_BASE_URL/)
   assert.match(check('ENVIRONMENT = "staging"', 'ENVIRONMENT = "production"'), /ENVIRONMENT/)
+  assert.match(check('ENVIRONMENT = "staging"', 'ENVIRONMENT = "staging"\nRESEND_API_KEY = "x"'), /not allowed on staging: RESEND_API_KEY/)
 })
 
 test('the staging address must be the beam-staging workers.dev address', () => {
@@ -91,4 +94,55 @@ test('the staging address must be the beam-staging workers.dev address', () => {
     assert.equal(stagingUrlFrom(bad, ''), null, bad)
   }
   assert.equal(stagingUrlFrom(undefined, ''), null)
+})
+
+test('production configs carry no staging settings', () => {
+  for (const path of ['wrangler.toml', 'wrangler-noroutesdeploy.toml']) {
+    const { name, vars } = unstable_readConfig({ config: path })
+    assert.equal(name, 'beam', path)
+    assert.equal(vars.ENVIRONMENT, 'production', path)
+    assert.equal(vars.SIGNUP_LIMIT_PER_HOUR, undefined, path)
+  }
+})
+
+/** Runs the real deploy-staging.sh with wrangler, npm and curl replaced by recorders. */
+function runDeployScript(secrets: string[], env: Record<string, string> = {}) {
+  const bin = mkdtempSync(join(tmpdir(), 'beam-staging-bin-'))
+  const log = join(bin, 'wrangler.log')
+  const stub = (name: string, body: string) => writeFileSync(join(bin, name), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 })
+  stub('npx', `
+if [ "$1" = tsx ]; then shift; exec node_modules/.bin/tsx "$@"; fi
+[ "$1" = wrangler ] || exit 97
+echo "name=$WRANGLER_CI_OVERRIDE_NAME env=$CLOUDFLARE_ENV $*" >> "${log}"
+if [ "$2 $3" = "secret list" ]; then echo '${JSON.stringify(secrets.map(name => ({ name })))}'; fi`)
+  stub('npm', 'exit 0')
+  stub('curl', 'exit 0')
+  const result = spawnSync('bash', ['deploy-staging.sh'], {
+    encoding: 'utf8',
+    env: { ...process.env, BEAM_STAGING_URL: 'https://beam-staging.acct.workers.dev', ...env, PATH: `${bin}:${process.env.PATH}` },
+  })
+  const calls = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []
+  return { status: result.status, stderr: result.stderr, calls }
+}
+
+test('every wrangler call in the staging deploy targets staging, whatever the shell sets', () => {
+  const { status, stderr, calls } = runDeployScript(['BEAM_JWT_SECRET'], { WRANGLER_CI_OVERRIDE_NAME: 'beam', CLOUDFLARE_ENV: 'production' })
+  assert.equal(status, 0, stderr)
+  assert.equal(calls.length, 4)
+  for (const call of calls) {
+    assert.match(call, /^name=beam-staging env= wrangler /)
+    assert.match(call, /--config wrangler\.staging\.toml/)
+  }
+  assert.match(calls[3], / deploy /)
+})
+
+test('the staging deploy stops before changing anything when a check fails', () => {
+  const email = runDeployScript(['BEAM_JWT_SECRET', 'RESEND_API_KEY'])
+  assert.notEqual(email.status, 0)
+  assert.match(email.stderr, /remove these secrets from staging: RESEND_API_KEY/)
+  assert.equal(email.calls.length, 1)
+
+  const wrongAddress = runDeployScript(['BEAM_JWT_SECRET'], { BEAM_STAGING_URL: 'https://beam-privacy.com' })
+  assert.notEqual(wrongAddress.status, 0)
+  assert.equal(wrongAddress.calls.length, 0)
 })

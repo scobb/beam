@@ -55,7 +55,7 @@ npm run smoke:prod    # read-only checks against production (CI runs this after 
 - Secrets, set with `npx wrangler secret put <NAME> --config wrangler.staging.toml`:
   - `BEAM_JWT_SECRET`: required, random, different from production's.
   - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`: optional, for testing checkout. **TEST mode only** (`sk_test_` / `rk_test_`, and the signing secret of a test-mode webhook). Never put a live key on staging.
-  - Never set `RESEND_API_KEY` (it would email real people) or `SENTRY_DSN` (it would raise production alerts). The deploy refuses any secret not listed here.
+  - Never set `RESEND_API_KEY` (it would email real people) or `SENTRY_DSN` (it would raise production alerts). The deploy refuses any other secret or var except `STRIPE_LAUNCH_PROMOTION_CODE_ID` and the test-mode price ids `STRIPE_PRO_MONTHLY_PRICE_ID` / `STRIPE_PRO_ANNUAL_PRICE_ID`, which go under `[vars]`.
 - Test data only. Signup is open, and the owner pages are visible to the smoke tests' owner account, whose password is in this repo.
 - Every response carries `X-Robots-Tag: noindex, nofollow` when `ENVIRONMENT` is `staging`. Signups are limited to 200 per IP per hour (`SIGNUP_LIMIT_PER_HOUR`) instead of production's 10, because one smoke run creates about 40 accounts.
 - There is one staging environment and it holds whatever was deployed last. If a branch's migration was applied there but never merged, rebuild the database from `main`'s migrations.

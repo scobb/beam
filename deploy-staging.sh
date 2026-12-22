@@ -3,12 +3,16 @@
 #
 # Usage: npm run deploy:staging
 #
-# Does not load .env, which can hold production overrides; staging-target.ts
-# reads only BEAM_STAGING_URL from it.
+# Does not load .env itself, which can hold production overrides;
+# staging-target.ts reads only BEAM_STAGING_URL from it. Wrangler does load it.
 
 set -euo pipefail
 cd "$(dirname "$0")"
 unset CLOUDFLARE_ENV PUBLIC_BASE_URL
+# Wrangler lets this replace the Worker name in the config, which would send
+# staging's code and empty database to production. Pinned, not unset, because
+# wrangler would otherwise still take a value from .env.
+export WRANGLER_CI_OVERRIDE_NAME=beam-staging
 
 CONFIG=wrangler.staging.toml
 DB=beam-db-staging

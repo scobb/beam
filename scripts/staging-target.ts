@@ -15,6 +15,13 @@ const PRODUCTION_IDS = {
   "production's KV namespace": 'eda926e0122f42daaec2772b2d552d04',
 }
 
+// Anything else is refused: RESEND_API_KEY would email real people, SENTRY_DSN
+// would raise production alerts, and vars reach the Worker just as secrets do.
+const ALLOWED_VARS = [
+  'ENVIRONMENT', 'PUBLIC_BASE_URL', 'BEAM_SELF_SITE_ID', 'OWNER_EMAILS', 'SIGNUP_LIMIT_PER_HOUR',
+  'STRIPE_PRO_MONTHLY_PRICE_ID', 'STRIPE_PRO_ANNUAL_PRICE_ID',
+]
+
 /** Everything wrong with using this config file as staging. Empty means safe. */
 export function stagingProblems(path: string): string[] {
   const text = readFileSync(path, 'utf8')
@@ -32,6 +39,8 @@ export function stagingProblems(path: string): string[] {
   if (kv !== STAGING_KV) problems.push(`KV is not the staging namespace: ${kv}`)
   if (config.route || config.routes?.length) problems.push('it has routes; staging uses workers.dev only')
   if (config.triggers.crons?.length !== 0) problems.push('triggers.crons must be an empty list')
+  const extraVars = Object.keys(config.vars).filter(name => !ALLOWED_VARS.includes(name))
+  if (extraVars.length > 0) problems.push(`these vars are not allowed on staging: ${extraVars.join(', ')}`)
   if (config.vars.ENVIRONMENT !== 'staging') problems.push('ENVIRONMENT is not "staging"')
   if (config.vars.PUBLIC_BASE_URL !== 'https://beam-staging.invalid') {
     problems.push('PUBLIC_BASE_URL must stay the .invalid placeholder; the real address comes from BEAM_STAGING_URL')
