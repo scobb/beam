@@ -46,7 +46,7 @@ const POSTS = [
     slug: 'plausible-alternative',
     title: 'Why We Built a Plausible Alternative',
     date: '2026-04-06',
-    excerpt: 'Plausible is excellent — but it starts at $9/month and is priced for established businesses. Here\'s an honest look at what Plausible does well, where it falls short for early projects, and why we built Beam differently.',
+    excerpt: 'Plausible is excellent — but it has no free plan, and its price climbs with your traffic. Here\'s an honest look at what Plausible does well, where it falls short for early projects, and why we built Beam differently.',
     author: 'Keylight Digital',
   },
   {
@@ -231,7 +231,7 @@ app.get('/blog/cookie-free-analytics-guide', (c) => {
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">Why Beam Exists</h2>
         <p>
-          When we looked at the cookie-free analytics market, we found great products — but at prices that don't make sense for small projects. <a href="/vs/plausible" class="text-indigo-600 hover:text-indigo-700">Plausible starts at $9/month</a>. <a href="/vs/fathom" class="text-indigo-600 hover:text-indigo-700">Fathom starts at $15/month</a>. For a hobby project, a small blog, or an early-stage startup watching every dollar, that's a real barrier.
+          When we looked at the cookie-free analytics market, we found great products — but none that let a small project start for free on a hosted plan. <a href="/vs/plausible" class="text-indigo-600 hover:text-indigo-700">Plausible starts at $9/month</a>. <a href="/vs/fathom" class="text-indigo-600 hover:text-indigo-700">Fathom starts at $15/month</a>. For a hobby project, a small blog, or an early-stage startup watching every dollar, paying before you know whether anyone will visit is a real barrier.
         </p>
         <p>
           That same trade-off shows up in other privacy analytics tools too. <a href="/vs/umami" class="text-indigo-600 hover:text-indigo-700">Umami is compelling if you want open-source self-hosting</a>, <a href="/vs/matomo" class="text-indigo-600 hover:text-indigo-700">Matomo is the heavyweight option for teams that want a larger suite</a>, and <a href="/vs/simple-analytics" class="text-indigo-600 hover:text-indigo-700">Simple Analytics is a polished hosted product with higher pricing</a>. Beam exists for the buyer who wants the privacy benefits without the hosting work or premium bill.
@@ -883,7 +883,7 @@ app.get('/blog/google-analytics-alternatives-2026', (c) => {
           <strong>Weaknesses:</strong> Newer product with a smaller ecosystem, no funnel analysis or user journey tracking, fewer third-party integrations.
         </p>
         <p>
-          Best for: indie developers, small SaaS products, blogs, and anyone who wants honest traffic data at the lowest possible cost.
+          Best for: indie developers, small SaaS products, blogs, and anyone who wants honest traffic data at a low, flat cost.
         </p>
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">2. Plausible — Best Overall for Small Teams</h2>
@@ -936,7 +936,7 @@ app.get('/blog/google-analytics-alternatives-2026', (c) => {
           <strong>Strengths:</strong> Free when self-hosted, fully open-source, clean UI, active community, custom events, supports unlimited sites.
         </p>
         <p>
-          <strong>Weaknesses:</strong> Self-hosting requires maintaining a server and database — it's operational work. Cloud version doesn't have a free tier.
+          <strong>Weaknesses:</strong> Self-hosting requires maintaining a server and database — it's operational work. The cloud version's free tier stops at 100K events per month.
         </p>
         <p>
           Best for: developers comfortable managing a Node.js app and database who want zero hosting costs.
@@ -999,13 +999,13 @@ app.get('/blog/google-analytics-alternatives-2026', (c) => {
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">Why We Built Beam</h2>
         <p>
-          The privacy analytics market had a gap: there wasn't a polished hosted option for teams watching every dollar. Plausible at $9/month and Fathom at $15/month are excellent products, but they're priced for teams — not individual developers or early-stage founders with a handful of small projects.
+          The privacy analytics market had a gap: few polished hosted options suited someone with a handful of small projects. Plausible and Fathom are excellent products, but neither has a free plan, and both cost more as your traffic grows.
         </p>
         <p>
           We built Beam on Cloudflare's infrastructure (Workers + D1) because the cost basis is dramatically lower than traditional server/database hosting. That lets us offer a genuinely competitive price — $9/month for unlimited sites and up to 500,000 pageviews — while keeping the product focused on what small teams actually use: pageviews, referrers, top pages, geography, and custom events.
         </p>
         <p>
-          We're honest that Beam isn't the right choice if you need PostHog-style product analytics or Matomo's feature depth. But if you want clean, accurate traffic data at the lowest possible cost with zero privacy compliance headaches, Beam is worth trying.
+          We're honest that Beam isn't the right choice if you need PostHog-style product analytics or Matomo's feature depth. But if you want clean, accurate traffic data at a low, flat cost with zero privacy compliance headaches, Beam is worth trying.
         </p>
 
         <div class="bg-indigo-50 rounded-xl p-6 mt-10">
@@ -1166,7 +1166,7 @@ app.get('/blog/beam-analytics-shutdown-migration-guide', (c) => {
           <strong>Strengths:</strong> Free if self-hosted, clean UI, open-source, active community, no pageview limits on self-hosted.
         </p>
         <p>
-          <strong>Weaknesses:</strong> Self-hosting requires a server and database — ongoing operational work. No free tier on the cloud version.
+          <strong>Weaknesses:</strong> Self-hosting requires a server and database — ongoing operational work. The cloud version's free tier stops at 100K events per month.
         </p>
         <p>
           <strong>Pricing:</strong> Free (self-hosted, or cloud up to 100K events/month) or $20/month (cloud).

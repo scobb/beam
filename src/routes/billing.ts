@@ -27,6 +27,7 @@ function portalErrorMessage(error: string): string {
 // get a fixed sentence and the detail goes to the logs and Sentry.
 function checkoutErrorMessage(error: string): string {
   if (error === 'stripe') return 'We could not start checkout just now. Please try again in a moment, or contact support if the problem continues.'
+  if (error === 'already_pro') return 'This account is already on Pro, so there is nothing to upgrade.'
   if (error === 'interval') return 'Please choose monthly or yearly billing to upgrade.'
   return ''
 }
@@ -136,7 +137,8 @@ billing.get('/dashboard/billing', async (c) => {
   const pct = Math.min(100, Math.round((monthlyPageviews / limit) * 100))
   const barColor = pct >= 95 ? 'bg-red-500' : pct >= 80 ? 'bg-yellow-400' : 'bg-green-500'
   const storedOfferCode = normalizeLaunchOfferCode(dbUser?.first_touch_offer_code)
-  const activeOffer = resolveLaunchOffer(requestedOfferCode ?? storedOfferCode).offer
+  const resolvedOffer = resolveLaunchOffer(requestedOfferCode ?? storedOfferCode)
+  const activeOffer = resolvedOffer.status === 'valid' ? resolvedOffer.offer : null
   const offerHiddenInput = activeOffer
     ? `<input type="hidden" name="offer" value="${escHtml(activeOffer.code)}" />`
     : ''
@@ -330,8 +332,11 @@ billing.post('/dashboard/billing/checkout', async (c) => {
   const baseUrl = getPublicBaseUrl(c.env)
   const nowIso = new Date().toISOString()
   const dbUser = await c.env.DB.prepare(
-    'SELECT first_touch_offer_code FROM users WHERE id = ?'
-  ).bind(user.sub).first<{ first_touch_offer_code: string | null }>()
+    'SELECT plan, first_touch_offer_code FROM users WHERE id = ?'
+  ).bind(user.sub).first<{ plan: string; first_touch_offer_code: string | null }>()
+
+  // A second checkout would start a second subscription and lose track of the first.
+  if (dbUser?.plan === 'pro') return c.redirect('/dashboard/billing?checkout_error=already_pro', 303)
 
   const body = await c.req.parseBody()
   const interval = parseBillingInterval(body.interval)
@@ -341,7 +346,9 @@ billing.post('/dashboard/billing/checkout', async (c) => {
   const fallbackOfferCode = normalizeLaunchOfferCode(dbUser?.first_touch_offer_code)
   const offer = resolveLaunchOffer(requestedOfferCode ?? fallbackOfferCode)
 
-  if (offer.status === 'invalid' || offer.status === 'expired') {
+  // Only an offer sent with this request can stop checkout. One remembered from
+  // signup that has since ended is ignored, or that account could never upgrade.
+  if (requestedOfferCode && (offer.status === 'invalid' || offer.status === 'expired')) {
     await c.env.DB.prepare(
       'UPDATE users SET checkout_offer_code = ?, checkout_offer_status = ?, checkout_offer_applied_at = ?, updated_at = ? WHERE id = ?'
     ).bind(offer.code, offer.status, nowIso, nowIso, user.sub).run()

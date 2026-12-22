@@ -12,10 +12,10 @@ import { createSqliteD1 } from './helpers/sqliteD1'
 
 const JWT_SECRET = 'jwt_test'
 
-async function setup(t: TestContext, customerId: string | null, stripeResponse?: Response) {
+async function setup(t: TestContext, customerId: string | null, stripeResponse?: Response, plan = 'pro') {
   const { db, d1 } = createSqliteD1()
   const now = new Date().toISOString()
-  db.prepare("INSERT INTO users (id, email, password_hash, plan, stripe_customer_id, created_at, updated_at) VALUES ('u1', 'owner@example.com', 'x', 'pro', ?, ?, ?)").run(customerId, now, now)
+  db.prepare("INSERT INTO users (id, email, password_hash, plan, stripe_customer_id, created_at, updated_at) VALUES ('u1', 'owner@example.com', 'x', ?, ?, ?, ?)").run(plan, customerId, now, now)
   const kv = { get: async () => null, put: async () => undefined, list: async () => ({ keys: [] }), delete: async () => undefined }
   const env = { DB: d1, KV: kv, STRIPE_SECRET_KEY: 'sk_test', BEAM_JWT_SECRET: JWT_SECRET, PUBLIC_BASE_URL: 'https://beam-privacy.com' }
   const token = await createJWT({ sub: 'u1', email: 'owner@example.com', plan: 'pro' }, JWT_SECRET)
@@ -32,8 +32,8 @@ async function setup(t: TestContext, customerId: string | null, stripeResponse?:
   console.error = () => undefined
   t.after(() => { globalThis.fetch = realFetch; console.error = realError })
 
-  const request = (path: string, method = 'GET') =>
-    app.request(`https://beam-privacy.com${path}`, { method, headers: { cookie: `beam_session=${token}` } }, env)
+  const request = (path: string, method = 'GET', form?: Record<string, string>) =>
+    app.request(`https://beam-privacy.com${path}`, { method, headers: { cookie: `beam_session=${token}` }, body: form && new URLSearchParams(form) }, env)
   return { request, stripeCalls }
 }
 
@@ -68,8 +68,8 @@ test('portal explains itself when the account has no Stripe customer', async (t)
 
 test('checkout never shows Stripe\'s own error text to the customer', async (t) => {
   const secret = "Permission denied. The provided key 'rk_live_x' does not have the required permissions on account 'acct_123'"
-  const { request } = await setup(t, null, new Response(JSON.stringify({ error: { message: secret } }), { status: 403 }))
-  const res = await request('/dashboard/billing/checkout', 'POST')
+  const { request } = await setup(t, null, new Response(JSON.stringify({ error: { message: secret } }), { status: 403 }), 'free')
+  const res = await request('/dashboard/billing/checkout', 'POST', { interval: 'month' })
   assert.equal(res.status, 303)
   assert.equal(res.headers.get('location'), '/dashboard/billing?checkout_error=stripe')
   assert.doesNotMatch(await res.text(), /acct_123|rk_live/)
@@ -80,8 +80,8 @@ test('checkout never shows Stripe\'s own error text to the customer', async (t) 
 })
 
 test('checkout still redirects to Stripe when a session is created', async (t) => {
-  const { request } = await setup(t, null, new Response(JSON.stringify({ url: 'https://checkout.stripe.com/c/pay/x' }), { status: 200 }))
-  const res = await request('/dashboard/billing/checkout', 'POST')
+  const { request } = await setup(t, null, new Response(JSON.stringify({ url: 'https://checkout.stripe.com/c/pay/x' }), { status: 200 }), 'free')
+  const res = await request('/dashboard/billing/checkout', 'POST', { interval: 'month' })
   assert.equal(res.status, 303)
   assert.equal(res.headers.get('location'), 'https://checkout.stripe.com/c/pay/x')
 })

@@ -17,16 +17,19 @@ const LIVE_PRICE_IDS: Record<BillingInterval, string> = {
   year: 'price_1UpHVCRhEblTFzox0sUg690U',
 }
 
-/** Live Stripe prices, unless the environment (staging, local) names its own test-mode ones. */
+/** Live Stripe prices. Outside production, the environment may name its own test-mode ones. */
 export function proPriceId(env: Env, interval: BillingInterval): string {
+  if (env.ENVIRONMENT === 'production') return LIVE_PRICE_IDS[interval]
   const override = interval === 'year' ? env.STRIPE_PRO_ANNUAL_PRICE_ID : env.STRIPE_PRO_MONTHLY_PRICE_ID
   return override?.trim() || LIVE_PRICE_IDS[interval]
 }
 
-/** No choice means monthly. Anything unrecognized is null, so nobody is sent to a price they didn't pick. */
+/**
+ * Null unless the customer picked one. A missing choice counts as none: billing
+ * pages opened before December 2026 send none and promised $5/month.
+ */
 export function parseBillingInterval(raw: unknown): BillingInterval | null {
-  if (raw === undefined || raw === 'month') return 'month'
-  return raw === 'year' ? 'year' : null
+  return raw === 'month' || raw === 'year' ? raw : null
 }
 
 export interface StripePrice {

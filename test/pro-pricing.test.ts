@@ -36,21 +36,23 @@ async function setup(t: TestContext, user: { plan: string; customer: string | nu
     body: new URLSearchParams(form).toString(),
   }, env)
   const page = async (query = '') => (await app.request(`https://beam-privacy.com/dashboard/billing${query}`, { headers: { cookie: `beam_session=${token}` } }, env)).text()
-  return { checkout, page, checkouts }
+  return { checkout, page, checkouts, db }
 }
 
 test('checkout charges the price for the billing the customer picked', async (t) => {
   const { checkout, checkouts } = await setup(t, { plan: 'free', customer: null })
   await checkout({ interval: 'month' })
   await checkout({ interval: 'year' })
-  await checkout({})
-  assert.deepEqual(checkouts.map(c => c.get('line_items[0][price]')), [MONTHLY, ANNUAL, MONTHLY])
+  assert.deepEqual(checkouts.map(c => c.get('line_items[0][price]')), [MONTHLY, ANNUAL])
 })
 
-test('an unknown billing choice never reaches Stripe and is explained', async (t) => {
+test('a missing or unknown billing choice never reaches Stripe and is explained', async (t) => {
   const { checkout, page, checkouts } = await setup(t, { plan: 'free', customer: null })
-  const res = await checkout({ interval: 'weekly' })
-  assert.equal(res.headers.get('location'), '/dashboard/billing?checkout_error=interval')
+  // The page open before this price change sends no interval and said $5/month.
+  for (const form of [{}, { interval: '' }, { interval: 'weekly' }] as Record<string, string>[]) {
+    const res = await checkout(form)
+    assert.equal(res.headers.get('location'), '/dashboard/billing?checkout_error=interval')
+  }
   assert.equal(checkouts.length, 0)
   assert.match(await page('?checkout_error=interval'), /choose monthly or yearly billing/)
 })
@@ -62,6 +64,37 @@ test('staging can use its own test-mode prices', async (t) => {
   await checkout({ interval: 'month' })
   await checkout({ interval: 'year' })
   assert.deepEqual(checkouts.map(c => c.get('line_items[0][price]')), ['price_test_m', 'price_test_y'])
+})
+
+test('production ignores price overrides', async (t) => {
+  const { checkout, checkouts } = await setup(t, { plan: 'free', customer: null }, {
+    env: { ENVIRONMENT: 'production', STRIPE_PRO_MONTHLY_PRICE_ID: 'price_old', STRIPE_PRO_ANNUAL_PRICE_ID: 'price_old' },
+  })
+  await checkout({ interval: 'month' })
+  await checkout({ interval: 'year' })
+  assert.deepEqual(checkouts.map(c => c.get('line_items[0][price]')), [MONTHLY, ANNUAL])
+})
+
+test('an account that signed up through an ended launch offer can still upgrade', async (t) => {
+  const { checkout, page, checkouts, db } = await setup(t, { plan: 'free', customer: null })
+  db.prepare("UPDATE users SET first_touch_offer_code = 'launch-2026'").run()
+  assert.doesNotMatch(await page(), /25% off|name="offer"/)
+  const res = await checkout({ interval: 'year' })
+  assert.equal(res.headers.get('location'), 'https://checkout.stripe.com/c/pay/x')
+  assert.equal(checkouts[0].get('metadata[launch_offer_code]'), null)
+
+  // Someone who still sees the offer on an old page is told it has ended first.
+  const stale = await checkout({ interval: 'year', offer: 'launch-2026' })
+  assert.equal(stale.headers.get('location'), '/dashboard/billing?offer_error=expired')
+  assert.equal(checkouts.length, 1)
+})
+
+test('a Pro account cannot start a second subscription', async (t) => {
+  const { checkout, page, checkouts } = await setup(t, { plan: 'pro', customer: 'cus_1' }, { price: { unit_amount: 500, currency: 'usd', recurring: { interval: 'month' } } })
+  const res = await checkout({ interval: 'month' })
+  assert.equal(res.headers.get('location'), '/dashboard/billing?checkout_error=already_pro')
+  assert.equal(checkouts.length, 0)
+  assert.match(await page('?checkout_error=already_pro'), /already on Pro/)
 })
 
 test('free accounts are offered both prices', async (t) => {
