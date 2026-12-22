@@ -100,8 +100,8 @@ ${nav()}
     <h2 class="text-2xl font-bold text-gray-900">Request lifecycle</h2>
     <ol class="mt-4 space-y-3 text-gray-700">
       <li><span class="font-semibold">1.</span> Browser loads the sub-2KB script from <code class="rounded bg-white px-1.5 py-0.5 text-xs">/js/beam.js</code>.</li>
-      <li><span class="font-semibold">2.</span> Script sends page payloads to <code class="rounded bg-white px-1.5 py-0.5 text-xs">/api/collect</code> via <code class="rounded bg-white px-1.5 py-0.5 text-xs">sendBeacon()</code> with fetch fallback.</li>
-      <li><span class="font-semibold">3.</span> Worker validates payload size, site ownership, CORS, and per-IP rate limit (KV TTL window).</li>
+      <li><span class="font-semibold">2.</span> Script sends page payloads to <code class="rounded bg-white px-1.5 py-0.5 text-xs">/api/collect</code> via <code class="rounded bg-white px-1.5 py-0.5 text-xs">fetch()</code> with <code class="rounded bg-white px-1.5 py-0.5 text-xs">keepalive</code>.</li>
+      <li><span class="font-semibold">3.</span> Worker validates payload size, site ownership, CORS, and per-IP rate limit (held briefly in memory).</li>
       <li><span class="font-semibold">4.</span> Worker enriches request with Cloudflare headers (country) and lightweight UA parsing (browser/device).</li>
       <li><span class="font-semibold">5.</span> Sanitized row is written to D1 with UTC timestamp and queried by dashboard/public APIs.</li>
       <li><span class="font-semibold">6.</span> Dashboard computes aggregates, channels, goals, and insights from the same UTC range helpers.</li>
@@ -157,17 +157,18 @@ ${nav()}
           <h3 class="font-semibold text-emerald-900">Collected</h3>
           <ul class="mt-2 space-y-1.5 text-sm text-emerald-800">
             <li>Pathname only (no full URL query/body)</li>
-            <li>Referrer, screen width, language, timezone</li>
+            <li>Referrer, screen width, language (time zone is sent but not stored)</li>
+            <li>UTM campaign tags, and custom events you add</li>
             <li>Country from Cloudflare header</li>
             <li>Browser family and device type</li>
-            <li>A daily visitor hash (IP + User-Agent + site + daily salt, one-way; the IP is never stored)</li>
+            <li>A daily visitor hash (IP + User-Agent + site + daily salt, one-way; the IP is not stored with your analytics)</li>
             </ul>
         </div>
         <div class="rounded-xl border border-rose-200 bg-rose-50 p-4">
           <h3 class="font-semibold text-rose-900">Not collected</h3>
           <ul class="mt-2 space-y-1.5 text-sm text-rose-800">
             <li>No cookies or localStorage identifiers</li>
-            <li>No raw IP addresses stored</li>
+            <li>No IP addresses in your analytics (our <a href="/privacy#monitoring" class="underline">error monitoring</a> is separate)</li>
             <li>No user IDs, emails, or personal profiles</li>
             <li>No cross-site persistent tracking</li>
           </ul>

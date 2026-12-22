@@ -12,7 +12,7 @@ Beam is a lightweight, cookie-free, GDPR-compliant web analytics service built o
 ## Features
 
 - **Cookie-free tracking** — no consent banners required
-- **GDPR / CCPA compliant** — no cookies, and IP addresses are never stored
+- **GDPR / CCPA compliant** — no cookies, and no IP addresses in your analytics
 - **Edge-native** — runs on Cloudflare Workers, fast everywhere
 - **Tiny script** — < 2KB gzipped, no dependencies
 - **Real-time dashboard** — pageviews, referrers, countries, devices

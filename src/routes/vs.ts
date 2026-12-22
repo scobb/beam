@@ -340,7 +340,7 @@ ${nav()}
     { feature: 'GDPR compliant', beam: 'Yes — out of the box', competitor: 'Requires consent banner + DPA', beamWins: true },
     { feature: 'CCPA compliant', beam: 'Yes', competitor: 'Requires configuration', beamWins: true },
     { feature: 'Consent banner needed', beam: 'No', competitor: 'Yes', beamWins: true },
-    { feature: 'Data ownership', beam: 'Your data, your servers', competitor: 'Google owns and processes data', beamWins: true },
+    { feature: 'Data ownership', beam: 'You own your data', competitor: 'Google owns and processes data', beamWins: true },
     { feature: 'Script size', beam: '< 2 KB', competitor: '~50 KB (GA4)', beamWins: true },
     { feature: 'Setup complexity', beam: 'One script tag', competitor: 'Tag Manager or gtag.js + config', beamWins: true },
     { feature: 'Dashboard simplicity', beam: 'Clean, focused metrics', competitor: 'Highly complex (steep learning curve)', beamWins: true },
@@ -359,7 +359,7 @@ ${nav()}
       Beam takes the opposite approach. The tracking script collects only what you need — page paths,
       referrers, country, device type, and browser — without any cookies or persistent identifiers.
       Beam sets no cookies and stores nothing on the visitor's device, so no cookie consent banner is needed. Your analytics
-      data stays on Cloudflare's infrastructure and is never shared with third parties.
+      data is stored on Cloudflare's infrastructure and is never sold or shared with advertisers.
     </p>
     <p>
       For most site owners, Google Analytics offers far more complexity than they need. Beam's

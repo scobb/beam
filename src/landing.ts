@@ -250,7 +250,7 @@ export function landingPage(
         <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
           <div class="text-3xl mb-4">🇪🇺</div>
           <h3 class="font-semibold text-lg mb-2">GDPR Compliant</h3>
-          <p class="text-gray-500 text-sm">No cookies, and IP addresses are never stored. Compliant with GDPR, CCPA, and PECR.</p>
+          <p class="text-gray-500 text-sm">No cookies, and no IP addresses in your analytics. Compliant with GDPR, CCPA, and PECR.</p>
         </div>
 
         <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
@@ -300,7 +300,7 @@ export function landingPage(
         <div class="bg-white border border-gray-100 rounded-xl p-5 shadow-sm">
           <div class="text-2xl mb-3">🔒</div>
           <h3 class="font-semibold mb-1">Encrypted storage</h3>
-          <p class="text-gray-500 text-sm">All data encrypted at rest and in transit. IP addresses are never stored.</p>
+          <p class="text-gray-500 text-sm">All data encrypted at rest and in transit. Your analytics never contain IP addresses.</p>
         </div>
         <div class="bg-white border border-gray-100 rounded-xl p-5 shadow-sm">
           <div class="text-2xl mb-3">✅</div>
@@ -368,7 +368,7 @@ export function landingPage(
             <span class="text-gray-400 group-open:rotate-180 transition-transform">&#9660;</span>
           </summary>
           <p class="mt-4 text-gray-500 text-sm leading-relaxed">
-            No. Beam is completely cookie-free. It stores nothing on your visitors' devices and never stores IP addresses, so you don't need a cookie banner if Beam is your only analytics tool. We still suggest mentioning Beam in your privacy policy; <a href="/privacy" class="text-indigo-600 hover:underline">ours</a> explains exactly what is stored.
+            No. Beam is completely cookie-free. It stores nothing on your visitors' devices and never stores IP addresses in your analytics, so you don't need a cookie banner if Beam is your only analytics tool. We still suggest mentioning Beam in your privacy policy; <a href="/privacy" class="text-indigo-600 hover:underline">ours</a> explains exactly what is stored.
           </p>
         </details>
 
@@ -378,7 +378,7 @@ export function landingPage(
             <span class="text-gray-400 group-open:rotate-180 transition-transform">&#9660;</span>
           </summary>
           <p class="mt-4 text-gray-500 text-sm leading-relaxed">
-            We estimate unique visitors by counting distinct combinations of date, country, browser family, and screen width. We also store a one-way visitor hash that changes every day and differs for every site, which we plan to use for more accurate counts. Beam sets no cookies on your site and never stores your visitors' IP addresses. Because the hash changes daily, nobody can be followed from one day to the next.
+            We estimate unique visitors by counting distinct combinations of date, country, browser family, and screen width. We also store a one-way visitor hash that changes every day and differs for every site, which we plan to use for more accurate counts. Beam sets no cookies on your site and never stores IP addresses in your analytics. Because the hash changes daily, nobody can be followed from one day to the next.
           </p>
         </details>
 
