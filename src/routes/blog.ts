@@ -231,10 +231,10 @@ app.get('/blog/cookie-free-analytics-guide', (c) => {
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">Why Beam Exists</h2>
         <p>
-          When we looked at the cookie-free analytics market, we found great products, but two of the best-known ones don't let a small project start for free. <a href="/vs/plausible" class="text-indigo-600 hover:text-indigo-700">Plausible starts at $9/month</a>. <a href="/vs/fathom" class="text-indigo-600 hover:text-indigo-700">Fathom starts at $15/month</a>. For a hobby project, a small blog, or an early-stage startup watching every dollar, paying before you know whether anyone will visit is a real barrier.
+          When we looked at the cookie-free analytics market, we found great products, but two of the best-known ones, Plausible and Fathom, have no free hosted plan. <a href="/vs/plausible" class="text-indigo-600 hover:text-indigo-700">Plausible starts at $9/month</a>. <a href="/vs/fathom" class="text-indigo-600 hover:text-indigo-700">Fathom starts at $15/month</a>. For a hobby project, a small blog, or an early-stage startup watching every dollar, paying before you know whether anyone will visit is a real barrier.
         </p>
         <p>
-          That same trade-off shows up in other privacy analytics tools too. <a href="/vs/umami" class="text-indigo-600 hover:text-indigo-700">Umami is compelling if you want open-source self-hosting</a>, <a href="/vs/matomo" class="text-indigo-600 hover:text-indigo-700">Matomo is the heavyweight option for teams that want a larger suite</a>, and <a href="/vs/simple-analytics" class="text-indigo-600 hover:text-indigo-700">Simple Analytics is a polished hosted product with higher pricing</a>. Beam exists for the buyer who wants the privacy benefits without the hosting work or premium bill.
+          Other privacy analytics tools make different trade-offs. <a href="/vs/umami" class="text-indigo-600 hover:text-indigo-700">Umami is compelling if you want open-source self-hosting</a> and has a small free cloud plan, <a href="/vs/matomo" class="text-indigo-600 hover:text-indigo-700">Matomo is the heavyweight option for teams that want a larger suite</a>, and <a href="/vs/simple-analytics" class="text-indigo-600 hover:text-indigo-700">Simple Analytics is a polished hosted product</a> with a free hobby plan and higher paid pricing. Beam exists for the buyer who wants the privacy benefits without the hosting work or premium bill.
         </p>
         <p>
           Beam is built on Cloudflare's edge network — Workers, D1, and KV — which gives us a dramatically lower cost basis. We pass those savings to users: a free tier that covers most small sites (1 site, 50,000 pageviews/month), and a Pro plan at $9/month that covers unlimited sites up to 500,000 pageviews/month.
@@ -1235,7 +1235,7 @@ app.get('/blog/beam-analytics-shutdown-migration-guide', (c) => {
               <tr>
                 <td class="px-4 py-3 font-semibold text-gray-800">Simple Analytics</td>
                 <td class="px-4 py-3">Free (hobby) / $20/mo</td>
-                <td class="px-4 py-3 text-center text-gray-400">—</td>
+                <td class="px-4 py-3 text-center">✓</td>
                 <td class="px-4 py-3 text-center text-gray-400">—</td>
                 <td class="px-4 py-3 text-center text-gray-400">—</td>
                 <td class="px-4 py-3 text-center">✓</td>
