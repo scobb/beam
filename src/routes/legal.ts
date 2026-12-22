@@ -61,7 +61,7 @@ ${nav()}
 
 <main class="max-w-3xl mx-auto px-6 py-16">
   <h1 class="text-4xl font-extrabold mb-3">Privacy Policy</h1>
-  <p class="text-gray-500 text-sm mb-12">Effective date: December 4, 2026 &middot; Keylight Digital LLC</p>
+  <p class="text-gray-500 text-sm mb-12">Effective date: December 21, 2026 &middot; Keylight Digital LLC</p>
 
   <div class="prose prose-gray max-w-none space-y-10 text-gray-700 leading-relaxed">
 
@@ -69,7 +69,7 @@ ${nav()}
       <h2 class="text-2xl font-bold text-gray-900 mb-4">The short version</h2>
       <p>Beam is a privacy-first analytics service. We built it specifically to avoid the privacy problems that come with tools like Google Analytics. Here's what that means in practice:</p>
       <ul class="mt-4 space-y-2 list-disc list-inside">
-        <li>We <strong>do not use cookies</strong> of any kind.</li>
+        <li>We <strong>set no cookies on your site</strong>. Our own website uses two, <a href="#cookies" class="text-indigo-600 hover:underline">described below</a>.</li>
         <li>We <strong>never store IP addresses</strong>. We use them only to compute a visitor hash that changes every day.</li>
         <li>We <strong>cannot follow a visitor</strong> from one day to the next, or from one website to another.</li>
         <li>We <strong>do not sell data</strong> to anyone, ever.</li>
@@ -82,15 +82,18 @@ ${nav()}
       <p>When a visitor loads a page on your site with the Beam snippet installed, the following data is sent to our servers and stored:</p>
       <ul class="mt-4 space-y-2 list-disc list-inside">
         <li><strong>Page path</strong> — the URL path visited (e.g., <code>/blog/my-post</code>), not the full URL</li>
-        <li><strong>Referrer</strong> — where the visitor came from (e.g., <code>google.com</code>), if the browser provides it</li>
+        <li><strong>Referrer</strong> — the address of the page the visitor came from (e.g., <code>https://www.google.com/</code>), if the browser provides it</li>
+        <li><strong>Campaign tags</strong> — the <code>utm_source</code>, <code>utm_medium</code>, and <code>utm_campaign</code> values in the page URL, if present</li>
         <li><strong>Country</strong> — derived from Cloudflare's edge network header; never from IP geolocation we perform ourselves</li>
-        <li><strong>Device type</strong> — screen width bucket (mobile, tablet, desktop)</li>
+        <li><strong>Device type</strong> — mobile, tablet, or desktop, derived from the User-Agent header</li>
         <li><strong>Browser family</strong> — derived from the User-Agent header (e.g., Chrome, Firefox)</li>
         <li><strong>Screen width</strong> — the raw pixel width from <code>screen.width</code></li>
         <li><strong>Language</strong> — the browser's preferred language (e.g., <code>en-US</code>)</li>
         <li><strong>Timestamp</strong> — when the pageview occurred (UTC)</li>
         <li><strong>Visitor hash</strong> — a one-way hash used to count unique visitors; see "How unique visitors are counted" below</li>
+        <li><strong>Custom events</strong> — only if you add them to your site: the event name and any properties you choose to send, along with the page path, referrer, country, browser family, screen width, timestamp, and visitor hash. Please don't send personal information in event properties.</li>
       </ul>
+      <p class="mt-4">The snippet reads the screen width, language, and time zone from the browser. The time zone is sent with each request but is not stored.</p>
       <p class="mt-4">We never store raw IP addresses. Country is extracted by Cloudflare's infrastructure before the request reaches our application code.</p>
     </section>
 
@@ -98,13 +101,13 @@ ${nav()}
       <h2 class="text-2xl font-bold text-gray-900 mb-4">What Beam does NOT collect</h2>
       <ul class="mt-4 space-y-2 list-disc list-inside">
         <li>IP addresses (used only to compute the daily visitor hash; never logged or stored)</li>
-        <li>Cookies, or any identifier that lasts longer than one day</li>
+        <li>Cookies on your site, or any identifier that lasts longer than one day</li>
         <li>Names, email addresses, or other contact details from your visitors</li>
         <li>Cross-site tracking data</li>
         <li>Mouse movements, clicks, or session recordings</li>
-        <li>Form inputs or on-page behavior beyond the pageview</li>
+        <li>Form inputs or on-page behavior beyond the pageview, other than custom events you add yourself</li>
       </ul>
-      <p class="mt-4">Because we use no cookies, and the visitor hash changes every day and differs for every site, Beam cannot follow an individual visitor from one day to the next or across sites. This is a design choice, not a limitation.</p>
+      <p class="mt-4">Because we set no cookies on your site, and the visitor hash changes every day and differs for every site, Beam cannot follow an individual visitor from one day to the next or across sites. This is a design choice, not a limitation.</p>
     </section>
 
     <section>
@@ -127,7 +130,7 @@ ${nav()}
 
     <section>
       <h2 class="text-2xl font-bold text-gray-900 mb-4">GDPR, CCPA, and PECR compliance</h2>
-      <p>Because Beam uses no cookies, reads and stores nothing on the visitor's device, never stores IP addresses, and does not build profiles of individual users, using Beam on your website does not require:</p>
+      <p>Because Beam sets no cookies on your website, stores nothing on the visitor's device, never stores IP addresses, and does not build profiles of individual users, we believe using Beam on your website does not require:</p>
       <ul class="mt-4 space-y-2 list-disc list-inside">
         <li>A cookie consent banner</li>
         <li>A GDPR consent mechanism for analytics</li>
@@ -145,13 +148,19 @@ ${nav()}
         <li>A hashed password (we never store plaintext passwords)</li>
         <li>Your Stripe customer ID (if you subscribe to Pro; Stripe handles payment data)</li>
         <li>Your subscription status and plan</li>
+        <li>How you first reached our website: the referring site, campaign tags, landing page, and time of that visit</li>
       </ul>
       <p class="mt-4">We use <a href="https://stripe.com" class="text-indigo-600 hover:underline">Stripe</a> to process payments for Pro subscriptions. Neither Stripe nor our email provider receives your visitors' analytics data.</p>
     </section>
 
-    <section>
+    <section id="cookies">
       <h2 class="text-2xl font-bold text-gray-900 mb-4">Cookies on ${baseHost}</h2>
-      <p>The Beam dashboard itself uses a single HttpOnly session cookie named <code>beam_session</code> to keep you logged in. This cookie is strictly necessary for authentication — no consent banner is required. No third-party cookies are set on our own domain.</p>
+      <p>Our own website sets two first-party cookies. Neither is set on your site or your visitors' devices by the Beam snippet.</p>
+      <ul class="mt-4 space-y-2 list-disc list-inside">
+        <li><code>beam_session</code> — keeps you logged in to the dashboard. It is strictly necessary for authentication.</li>
+        <li><code>beam_first_touch</code> — remembers how you first reached our website (referring site, campaign tags, landing page, and time) for 30 days. If you create an account, we save it with your account so we know which channels bring people to Beam.</li>
+      </ul>
+      <p class="mt-4">We set no third-party cookies.</p>
     </section>
 
     <section>

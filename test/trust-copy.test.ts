@@ -75,3 +75,14 @@ test('no sitemap page overclaims privacy now that a daily visitor hash is stored
     for (const claim of overclaims) assert.doesNotMatch(html, claim, path)
   }
 })
+
+test('privacy policy names every cookie the code sets and what the snippet reads', async () => {
+  const html = await page('/privacy')
+  assert.doesNotMatch(html, /cookies<\/strong> of any kind/i)
+  assert.doesNotMatch(html, /reads and stores nothing/i)
+  assert.match(html, /<code>beam_session<\/code>/)
+  assert.match(html, /<code>beam_first_touch<\/code>/)
+  assert.match(html, /time zone/i)
+  assert.match(html, /<code>utm_source<\/code>/)
+  assert.match(html, /Custom events/)
+})
