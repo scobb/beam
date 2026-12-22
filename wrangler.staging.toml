@@ -18,6 +18,11 @@ migrations_dir = "migrations"
 binding = "KV"
 id = "fc6960cc89ae497fb6040bdb55704f46"
 
+# Hits flagged by src/lib/collectBotFilter.ts, apart from production's.
+[[analytics_engine_datasets]]
+binding = "COLLECT_BOTS"
+dataset = "beam_collect_bots_staging"
+
 # Explicitly empty: this removes schedules already on the Worker. Leaving the
 # key out would keep them.
 [triggers]
