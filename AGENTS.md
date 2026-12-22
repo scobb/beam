@@ -12,7 +12,7 @@ npm run test          # unit tests
 npm run test:smoke    # Playwright against a local server, desktop and mobile
 ```
 
-- PR checks run only the first two. **Run the smoke suite yourself**; nothing else runs it before production.
+- PR checks run all three, with desktop and mobile smoke as separate jobs. A failed smoke job attaches its screenshots, traces and report to the run. Run the suite locally before you push anyway; it is quicker to debug there.
 - Match the testing to the code you touch, not to the size of the change. A one-line "diagnostic" edit to a hot path needs the same checks as a feature.
 - See a new test fail before you trust it. Page-load guards here once passed on their first run and proved nothing until the code was broken on purpose.
 - A page that returns 200 with the right button on it can still do nothing when clicked. Exercise the behavior.
@@ -20,14 +20,21 @@ npm run test:smoke    # Playwright against a local server, desktop and mobile
 
 ## Deploying
 
-**Merging to `main` deploys production.** CI (`.github/workflows/ci.yml`) runs typecheck and unit tests, deploys to Cloudflare Workers, uploads source maps to Sentry, then runs the read-only production smoke tests. `main` has no branch protection, so GitHub will not stop a merge with failing checks: look before you merge.
+**Merging to `main` deploys production.** CI (`.github/workflows/ci.yml`) runs typecheck and unit tests, checks that production has every migration, deploys to Cloudflare Workers, uploads source maps to Sentry, then runs the read-only production smoke tests. `main` has no branch protection, so GitHub will not stop a merge with failing checks: look before you merge.
 
 - **Do not merge a PR or change production without the owner's go-ahead.** That covers `npm run deploy`, `deploy:raw`, `deploy:ping` and any wrangler command that writes to production: deploys, secrets, and remote D1 or KV writes.
-- **CI does not apply D1 migrations.** Merging a PR that adds one puts code live against the old schema. Make the migration work with the code already in production, try it on staging, and with the owner's go-ahead apply it before merging: `npx wrangler d1 migrations apply beam-db --remote`.
+- **CI does not apply D1 migrations, and will not deploy without them.** `scripts/check-migrations.ts` stops the deploy if production has not recorded a file in `migrations/`, or if it cannot find out (it needs Account > D1 > Read on `CLOUDFLARE_API_TOKEN`). It compares whole filenames, because numbers are not unique; never rename a migration. A PR that adds one gets a warning. Make the migration work with the code already in production, try it on staging, and with the owner's go-ahead apply it before merging: `npx wrangler d1 migrations apply beam-db --remote`.
 - Never rename `0017_add_activation_email_sent_at.sql` or `0018_add_hide_beam_badge.sql`, despite the duplicate numbers: production recorded them under those names in April 2026, and wrangler tracks migrations by filename. No code uses their columns.
-- **A green PR does not mean it shipped.** The deploy job can fail after the PR checks pass; four merges once went undeployed this way. After merging, confirm that both `Deploy to Cloudflare Workers` and `Production smoke (read-only)` passed on `main`. If the deploy job is red, check which step failed. If only `Upload source maps to Sentry` failed, the new code is live but the smoke job was skipped, so run `npm run smoke:prod`. If `Deploy` failed, a passing `smoke:prod` proves nothing: it may be testing the old version.
+- **A green PR does not mean it shipped.** The deploy job can fail after the PR checks pass; four merges once went undeployed this way. A failed run on `main` now opens or updates one issue, "CI is failing on main", which closes itself after the next run that passes. After merging, confirm that both `Deploy to Cloudflare Workers` and `Production smoke (read-only)` passed on `main`. If the deploy job is red, check which step failed. If only `Upload source maps to Sentry` failed, the new code is live but the smoke job was skipped, so run `npm run smoke:prod`. If `Deploy` failed, a passing `smoke:prod` proves nothing: it may be testing the old version.
 - CI does not notify search engines. Run `npm run ping` after a production deploy (see Sitemap Ping).
 - `npm run deploy` is the manual route, for when CI cannot deploy. It only typechecks, applies **all** pending migrations to production and deploys your current checkout. Use a clean, up-to-date `main`, run the checks under Before You Call It Done first, and `npm run smoke:prod` and `npm run ping` after.
+
+**If the migration check blocks a deploy** (every step here needs the owner's go-ahead):
+
+- **It cannot check** (expired token, missing permission, D1 outage): fix the token or wait, then re-run the failed job. If it cannot wait, confirm that production has every file in `migrations/` with `npx wrangler d1 migrations list beam-db --remote`, using your own Cloudflare login, or in the dashboard's D1 console. If D1 itself is down, find the last commit on `main` whose check passed in CI: if `git diff --stat <commit> HEAD -- migrations` prints nothing, production already has everything. Then deploy from a clean, up-to-date `main`, which skips the check and applies nothing: `npx wrangler deploy --config wrangler-noroutesdeploy.toml --outdir dist --upload-source-maps --var "SENTRY_RELEASE:$(git rev-parse HEAD)"`. If you cannot confirm the schema, do not deploy. Run `npm run smoke:prod` after. Do not use `npm run deploy` here: it applies every pending migration.
+- **The pending migration is unwanted:** revert it on `main`, together with the code that needs it. If production already has it, reverting the file does not undo the schema change; write a new migration for that.
+
+**If a bad release is live:** `npx wrangler rollback --config wrangler-noroutesdeploy.toml` puts back the previous version without waiting for CI. It does not undo migrations, so check that the older code works with the current schema. Then revert the change on `main`, or the next merge deploys it again.
 
 ## Staging
 
