@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/scobb/beam/actions/workflows/ci.yml/badge.svg)](https://github.com/scobb/beam/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/version-0.1.0-informational)](CHANGELOG.md)
-[![Live](https://img.shields.io/badge/live-beam.keylightdigital.com-blue)](https://beam.keylightdigital.com)
+[![Live](https://img.shields.io/badge/live-beam--privacy.com-blue)](https://beam-privacy.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Beam is a lightweight, cookie-free, GDPR-compliant web analytics service built on Cloudflare's edge network. Add a tiny JS snippet to collect pageviews — no cookies, no stored IP addresses, no consent banner.
@@ -23,13 +23,13 @@ Beam is a lightweight, cookie-free, GDPR-compliant web analytics service built o
 
 ## Live Site
 
-[https://beam.keylightdigital.com](https://beam.keylightdigital.com)
+[https://beam-privacy.com](https://beam-privacy.com)
 
 ## Quickstart
 
 ### 1. Sign up
 
-Create an account at [beam.keylightdigital.com/register](https://beam.keylightdigital.com/register).
+Create an account at [beam-privacy.com/signup](https://beam-privacy.com/signup).
 
 ### 2. Add your site
 
@@ -41,8 +41,8 @@ Add this snippet before `</body>` on every page you want to track:
 
 ```html
 <script
-  async
-  src="https://beam.keylightdigital.com/beam.js"
+  defer
+  src="https://beam-privacy.com/js/beam.js"
   data-site-id="YOUR_SITE_ID"
 ></script>
 ```
@@ -51,7 +51,7 @@ Replace `YOUR_SITE_ID` with the ID shown in your dashboard.
 
 ### 4. View your analytics
 
-Visit your dashboard at [beam.keylightdigital.com/dashboard](https://beam.keylightdigital.com/dashboard).
+Visit your dashboard at [beam-privacy.com/dashboard](https://beam-privacy.com/dashboard).
 
 ## Tech Stack
 
@@ -66,29 +66,31 @@ Visit your dashboard at [beam.keylightdigital.com/dashboard](https://beam.keylig
 
 ## Self-Hosting
 
-Beam is built on Cloudflare's free-tier-friendly stack. You can self-host it on your own Cloudflare account:
+The defaults in this repo point at Beam's own production service, and self-hosting is not a tested setup.
+
+For local development:
 
 ```bash
-# Clone the repo
 git clone https://github.com/scobb/beam.git
 cd beam
-
-# Install dependencies
 npm install
-
-# Configure your environment
-cp .dev.vars.example .dev.vars
-# Edit .dev.vars with your credentials
-
-# Run migrations
+cp .dev.vars.example .dev.vars   # then set BEAM_JWT_SECRET
 npm run migrations:local
-
-# Start dev server
 npm run dev
-
-# Deploy to Cloudflare Workers
-npm run deploy
 ```
+
+Before deploying a copy to your own Cloudflare account:
+
+1. Create your own D1 database, named `beam-db`, and a KV namespace. Put their ids in both `wrangler.toml` and `wrangler-noroutesdeploy.toml`.
+2. In both files, remove `BEAM_SELF_SITE_ID`, and add `PUBLIC_BASE_URL` with your own address under `[vars]`. Without it, your pages load Beam's production tracker.
+3. In `wrangler.toml`, remove the `routes` block.
+4. Set `BEAM_JWT_SECRET` (see below) **before the first deploy**.
+5. Run `npm run deploy`.
+
+Not supported by configuration yet:
+
+- **Billing:** with `ENVIRONMENT = "production"`, checkout always uses Beam's Stripe price ids. Change them in `src/lib/pricing.ts`.
+- **Email:** sender and admin addresses are hardcoded (search `src/` for `keylightdigital.dev`). Site copy and legal pages also describe Beam's own service.
 
 ### Staging
 
@@ -113,7 +115,7 @@ Pageviews are recorded by the tracking script, which posts to `/api/collect`. Pr
 
 ```bash
 curl "https://beam-privacy.com/api/v1/sites/YOUR_SITE_ID/stats?range=7d" \
-  -H "Authorization: Bearer beam_your_api_key_here"
+  -H "Authorization: Bearer YOUR_API_KEY"
 ```
 
 `GET /api/v1/sites` lists your sites, and `GET /api/v1/sites/:id/events` returns custom events. `range` is `today`, `7d` or `30d`. Full reference: [beam-privacy.com/docs/api](https://beam-privacy.com/docs/api).

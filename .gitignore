@@ -6,8 +6,8 @@ dist/
 .dev.vars
 
 # Test and browser-tool output
-screenshots/
-test-results/
+/screenshots/
+/test-results/
 .playwright-mcp/
 
 # Claude Code worktrees
