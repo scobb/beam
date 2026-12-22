@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { Env, AuthUser } from '../types'
 import { getPublicBaseUrl } from '../lib/publicUrl'
+import { PRO_MONTHLY_USD } from '../lib/pricing'
 
 const BEAM_SITE_ID_FALLBACK = 'dfa32f6b-0775-43df-a2c4-eb23787e5f03'
 
@@ -316,7 +317,7 @@ app.get('/vs/google-analytics', (c) => {
     "mainEntity": [
       { "@type": "Question", "name": "Is Beam a good replacement for Google Analytics?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Beam tracks pageviews, referrers, top pages, countries, browsers, and devices — without any cookies or data sent to Google. No consent banner required." } },
       { "@type": "Question", "name": "Does Beam require a cookie consent banner?", "acceptedAnswer": { "@type": "Answer", "text": "No. Beam is cookieless, stores nothing on the visitor's device, and never stores IP addresses, so no consent banner is required under GDPR, CCPA, or PECR." } },
-      { "@type": "Question", "name": "Is Beam free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Beam has a free tier covering 1 site and up to 50,000 pageviews per month. The Pro plan is $5/month for unlimited sites and up to 500,000 pageviews." } }
+      { "@type": "Question", "name": "Is Beam free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Beam has a free tier covering 1 site and up to 50,000 pageviews per month. The Pro plan is $9/month for unlimited sites and up to 500,000 pageviews." } }
     ]
   })}</script>
 </head>
@@ -334,7 +335,7 @@ ${nav()}
   </div>
 
   ${comparisonTable([
-    { feature: 'Pricing', beam: 'Free / $5/mo', competitor: 'Free (data is the product)', beamWins: true },
+    { feature: 'Pricing', beam: 'Free / $9/mo', competitor: 'Free (data is the product)', beamWins: true },
     { feature: 'Cookies used', beam: 'None', competitor: 'Yes (1st-party by default)', beamWins: true },
     { feature: 'GDPR compliant', beam: 'Yes — out of the box', competitor: 'Requires consent banner + DPA', beamWins: true },
     { feature: 'CCPA compliant', beam: 'Yes', competitor: 'Requires configuration', beamWins: true },
@@ -435,7 +436,7 @@ ${nav()}
     { feature: 'Change alerts and insights', beam: 'Daily anomaly alerts + weekly digest insights', competitor: 'No built-in alerting workflow', beamWins: true },
     { feature: 'API access', beam: 'REST API for pageviews, events, and goals', competitor: 'No public analytics API', beamWins: true },
     { feature: 'Embeddable badges', beam: 'Public share links + embeddable stat badges', competitor: 'No share or embed support', beamWins: true },
-    { feature: 'Pricing', beam: 'Free tier + $5/mo Pro (500K pv)', competitor: 'Included with Cloudflare', beamWins: false },
+    { feature: 'Pricing', beam: 'Free tier + $9/mo Pro (500K pv)', competitor: 'Included with Cloudflare', beamWins: false },
     { feature: 'Best fit', beam: 'Teams needing decision-ready analytics', competitor: 'Teams wanting the lightest free baseline', beamWins: false },
   ])}
 
@@ -521,7 +522,7 @@ ${nav()}
     { feature: 'Custom events and goals', beam: 'Built-in custom events + goals workflows', competitor: 'Event tooling optimized for Vercel product stack', beamWins: true },
     { feature: 'Source/channel clarity', beam: 'Referrer + channel views designed for acquisition decisions', competitor: 'Traffic visibility inside Vercel dashboards', beamWins: true },
     { feature: 'Dashboard focus', beam: 'Decision-ready web analytics dashboard', competitor: 'Developer-centric observability + traffic in Vercel UI', beamWins: false },
-    { feature: 'Pricing / free-tier fit', beam: 'Free tier + $5/mo managed upgrade path', competitor: 'Depends on Vercel plan context and Vercel-hosted usage', beamWins: true },
+    { feature: 'Pricing / free-tier fit', beam: 'Free tier + $9/mo managed upgrade path', competitor: 'Depends on Vercel plan context and Vercel-hosted usage', beamWins: true },
     { feature: 'Best fit', beam: 'Multi-site teams needing portability + privacy-first reporting', competitor: 'Teams fully standardized on Vercel hosting', beamWins: false },
   ])}
 
@@ -580,7 +581,7 @@ app.get('/vs/plausible', (c) => {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Beam vs Plausible Analytics — A More Affordable Privacy-First Option</title>
-  <meta name="description" content="Beam vs Plausible Analytics: same privacy-first philosophy, half the price. Beam starts free and costs $5/mo for Pro vs Plausible's $9–$69/mo pricing." />
+  <meta name="description" content="Beam vs Plausible Analytics: same privacy-first philosophy, different pricing. Beam starts free and Pro is $9/mo for 500K pageviews; Plausible's $9/mo plan covers 10K." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="${baseUrl}/vs/plausible" />
   <meta property="og:title" content="Beam vs Plausible Analytics — More Affordable Privacy Analytics" />
@@ -597,7 +598,7 @@ app.get('/vs/plausible', (c) => {
     "@context": "https://schema.org",
     "@type": "FAQPage",
     "mainEntity": [
-      { "@type": "Question", "name": "How is Beam different from Plausible Analytics?", "acceptedAnswer": { "@type": "Answer", "text": "Both are privacy-first and cookieless. The main difference is pricing: Beam has a free tier and costs $5/mo for Pro, while Plausible starts at $9/mo with no free tier." } },
+      { "@type": "Question", "name": "How is Beam different from Plausible Analytics?", "acceptedAnswer": { "@type": "Answer", "text": "Both are privacy-first and cookieless. The main difference is pricing: Beam has a free tier and a $9/mo Pro plan covering 500,000 pageviews, while Plausible has no free tier and its $9/mo plan covers 10,000." } },
       { "@type": "Question", "name": "Is Beam as privacy-friendly as Plausible?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Like Plausible, Beam uses no cookies, never stores IP addresses, and requires no consent banner." } },
       { "@type": "Question", "name": "Can Beam replace Plausible for my site?", "acceptedAnswer": { "@type": "Answer", "text": "For most use cases, yes. Beam covers pageviews, referrers, countries, browsers, and devices. Plausible has advanced features like custom events and funnels if you need them." } }
     ]
@@ -610,11 +611,11 @@ ${nav()}
 
   <div class="mb-2 text-sm text-indigo-600 font-medium uppercase tracking-wide">Comparison</div>
   <h1 class="text-4xl font-extrabold tracking-tight text-gray-900 mb-4">Beam vs Plausible Analytics</h1>
-  <p class="text-xl text-gray-500 mb-12">Plausible is one of the most respected privacy-first analytics tools — and for good reason. But at $9–$69/mo, it can be expensive for smaller sites and indie developers. Beam offers the same core philosophy at a fraction of the cost.</p>
+  <p class="text-xl text-gray-500 mb-12">Plausible is one of the most respected privacy-first analytics tools — and for good reason. But its price climbs with traffic, from $9/mo at 10,000 pageviews to $49/mo at 500,000. Beam offers the same core philosophy with a free tier and one flat $9/mo plan.</p>
 
   ${comparisonTable([
     { feature: 'Entry price', beam: 'Free (up to 50K pv/mo)', competitor: '$9/mo (up to 10K pv/mo)', beamWins: true },
-    { feature: 'Pro pricing', beam: '$5/mo (500K pv/mo)', competitor: '$9–$69/mo depending on pageviews', beamWins: true },
+    { feature: 'Pro pricing', beam: '$9/mo (500K pv/mo)', competitor: '$9/mo at 10K pv, $49/mo at 500K', beamWins: true },
     { feature: 'Cookies used', beam: 'None', competitor: 'None', beamWins: false },
     { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
     { feature: 'Consent banner needed', beam: 'No', competitor: 'No', beamWins: false },
@@ -637,14 +638,14 @@ ${nav()}
       Where Beam stands apart is pricing. Plausible's plans start at $9/mo with no free tier — which
       is reasonable for established businesses, but steep for hobbyist projects, side hustles, or
       developers running multiple sites. Beam's free tier covers 1 site up to 50,000 pageviews per month,
-      making it genuinely useful for smaller projects at no cost. The Pro plan at $5/mo is roughly
-      half what Plausible charges for comparable pageview limits.
+      making it genuinely useful for smaller projects at no cost. The Pro plan is $9/mo for up to
+      500,000 pageviews; Plausible's entry-level plan costs $49/mo at that volume.
     </p>
     <p>
       Plausible has some advantages worth acknowledging: it's open source (you can self-host), has a
       more mature feature set (funnels, goals, custom events), and a larger community. If you need
       those features, Plausible is worth its price. But if you want clean, private, cookie-free
-      analytics without paying $9+ per month per set of sites, Beam is the more affordable path.
+      analytics without a bill that grows with your traffic, Beam is the more affordable path.
     </p>
     <p>
       Already running Plausible in production? Use the dedicated
@@ -681,12 +682,12 @@ app.get('/vs/fathom', (c) => {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Beam vs Fathom Analytics — Privacy Analytics at Half the Price</title>
-  <meta name="description" content="Beam vs Fathom Analytics: both are cookie-free and GDPR-compliant, but Fathom costs $15/mo. Beam gives you private analytics starting free, Pro at $5/mo." />
+  <title>Beam vs Fathom Analytics — Privacy Analytics at a Lower Price</title>
+  <meta name="description" content="Beam vs Fathom Analytics: both are cookie-free and GDPR-compliant, but Fathom costs $15/mo. Beam gives you private analytics starting free, Pro at $9/mo." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="${baseUrl}/vs/fathom" />
-  <meta property="og:title" content="Beam vs Fathom Analytics — Privacy Analytics at Half the Price" />
-  <meta property="og:description" content="Fathom Analytics costs $15/mo. Beam offers the same cookie-free, GDPR-compliant analytics for free or $5/mo." />
+  <meta property="og:title" content="Beam vs Fathom Analytics — Privacy Analytics at a Lower Price" />
+  <meta property="og:description" content="Fathom Analytics costs $15/mo. Beam offers the same cookie-free, GDPR-compliant analytics for free or $9/mo." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="${baseUrl}/vs/fathom" />
   <meta property="og:image" content="${baseUrl}/og/vs-fathom" />
@@ -699,7 +700,7 @@ app.get('/vs/fathom', (c) => {
     "@context": "https://schema.org",
     "@type": "FAQPage",
     "mainEntity": [
-      { "@type": "Question", "name": "Why is Beam cheaper than Fathom Analytics?", "acceptedAnswer": { "@type": "Answer", "text": "Beam is built on Cloudflare's edge infrastructure which has a generous free tier, allowing lower prices. Fathom starts at $15/mo; Beam's Pro plan is $5/mo with a free tier available." } },
+      { "@type": "Question", "name": "Why is Beam cheaper than Fathom Analytics?", "acceptedAnswer": { "@type": "Answer", "text": "Beam is built on Cloudflare's edge infrastructure which has a generous free tier, allowing lower prices. Fathom starts at $15/mo; Beam's Pro plan is $9/mo with a free tier available." } },
       { "@type": "Question", "name": "Does Beam work without cookies like Fathom?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Both Beam and Fathom are completely cookieless and GDPR-compliant without requiring a consent banner." } },
       { "@type": "Question", "name": "Is Beam as reliable as Fathom?", "acceptedAnswer": { "@type": "Answer", "text": "Beam runs on Cloudflare's global edge network with high availability. Fathom offers a 99.99% uptime SLA. For most site owners, both provide reliable analytics collection." } }
     ]
@@ -720,7 +721,7 @@ ${nav()}
 
   ${comparisonTable([
     { feature: 'Entry price', beam: 'Free (up to 50K pv/mo)', competitor: '$15/mo (unlimited sites, 100K pv/mo)', beamWins: true },
-    { feature: 'Pro pricing', beam: '$5/mo (500K pv/mo)', competitor: '$15–$45+/mo', beamWins: true },
+    { feature: 'Pro pricing', beam: '$9/mo (500K pv/mo)', competitor: '$15/mo at 100K pv, $45/mo at 500K', beamWins: true },
     { feature: 'Cookies used', beam: 'None', competitor: 'None', beamWins: false },
     { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
     { feature: 'CCPA / PECR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
@@ -744,8 +745,8 @@ ${nav()}
       sites and 100,000 pageviews. That's a reasonable deal if you're running multiple sites, but it's
       a lot to pay just to see how many people visit your blog or side project. Beam's free tier covers
       one site up to 50,000 pageviews per month — genuinely free, no trial period, no credit card. The
-      $5/mo Pro plan covers up to 500,000 pageviews across unlimited sites, which is a significant
-      saving compared to Fathom's entry price.
+      $9/mo Pro plan covers up to 500,000 pageviews across unlimited sites; Fathom charges
+      $45/mo for that volume.
     </p>
     <p>
       Fathom does have some advantages: a longer track record, a custom domain feature that helps
@@ -905,8 +906,8 @@ ${nav()}
   <p class="text-xl text-gray-500 mb-12">Matomo is one of the oldest privacy-focused analytics platforms and offers far more depth than Beam. That depth is useful for some teams, but for many sites it also means more setup, more moving parts, and more product than they need.</p>
 
   ${comparisonTable([
-    { feature: 'Entry price', beam: 'Free / $5/mo Pro', competitor: 'Free self-hosted or paid cloud', beamWins: false },
-    { feature: 'Cloud pricing', beam: '$5/mo for 500K pv', competitor: 'Cloud starts around £17/mo', beamWins: true },
+    { feature: 'Entry price', beam: 'Free / $9/mo Pro', competitor: 'Free self-hosted or paid cloud', beamWins: false },
+    { feature: 'Cloud pricing', beam: '$9/mo for 500K pv', competitor: 'Cloud starts around £17/mo', beamWins: true },
     { feature: 'Hosting model', beam: 'Hosted SaaS', competitor: 'On-premise or cloud', beamWins: true },
     { feature: 'Open source', beam: 'No', competitor: 'Yes', beamWins: false },
     { feature: 'Self-hostable', beam: 'No', competitor: 'Yes', beamWins: false },
@@ -981,7 +982,7 @@ app.get('/vs/simple-analytics', (c) => {
     '@type': 'FAQPage',
     mainEntity: [
       { '@type': 'Question', name: 'Is Simple Analytics privacy-friendly?', acceptedAnswer: { '@type': 'Answer', text: 'Yes. Simple Analytics is cookieless, privacy-focused, and explicitly positions itself as GDPR compliant.' } },
-      { '@type': 'Question', name: 'How does Beam compare on price?', acceptedAnswer: { '@type': 'Answer', text: 'Beam has a free tier and a $5/month Pro plan. Simple Analytics currently advertises a free plan plus a paid Simple plan starting around £15 per month.' } },
+      { '@type': 'Question', name: 'How does Beam compare on price?', acceptedAnswer: { '@type': 'Answer', text: 'Beam has a free tier and a $9/month Pro plan. Simple Analytics advertises a free plan for hobby sites plus paid plans starting at $20 per month.' } },
       { '@type': 'Question', name: 'Which is better for a small startup?', acceptedAnswer: { '@type': 'Answer', text: 'If cost sensitivity is the main issue, Beam is the better fit. If you want a more mature team product with features like role-based access and a larger brand footprint, Simple Analytics may be worth the higher price.' } }
     ]
   })}</script>
@@ -996,8 +997,8 @@ ${nav()}
   <p class="text-xl text-gray-500 mb-12">Simple Analytics is one of the cleanest privacy analytics products on the market. It shares Beam's "less surveillance, less clutter" philosophy. The main difference is that Beam is built to be the lower-cost option for small teams and indie projects.</p>
 
   ${comparisonTable([
-    { feature: 'Entry price', beam: 'Free (1 site, 50K pv/mo)', competitor: 'Free plan + £15/mo paid tier', beamWins: true },
-    { feature: 'Pro pricing', beam: '$5/mo (500K pv/mo)', competitor: 'Paid plans start around £15/mo', beamWins: true },
+    { feature: 'Entry price', beam: 'Free (1 site, 50K pv/mo)', competitor: 'Free hobby plan + $20/mo paid tier', beamWins: true },
+    { feature: 'Pro pricing', beam: '$9/mo (500K pv/mo)', competitor: '$20/mo at 100K pv, $40/mo at 500K', beamWins: true },
     { feature: 'Cookies used', beam: 'None', competitor: 'None', beamWins: false },
     { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
     { feature: 'Hosted product', beam: 'Yes', competitor: 'Yes', beamWins: false },
@@ -1015,9 +1016,9 @@ ${nav()}
     </p>
     <p>
       The practical difference is price and product maturity. Simple Analytics currently markets a free
-      plan and a paid tier that starts around £15 per month, with stronger team and admin capabilities
+      plan and a paid tier that starts at $20 per month, with stronger team and admin capabilities
       at higher tiers. Beam is intentionally simpler and cheaper: a free tier for small projects, and a
-      $5/month Pro plan for teams that mainly want clean traffic reporting rather than a broader analytics workspace.
+      $9/month Pro plan for teams that mainly want clean traffic reporting rather than a broader analytics workspace.
     </p>
     <p>
       If you want the leanest hosted option and care most about keeping spend down, Beam is the easier
@@ -1052,11 +1053,11 @@ app.get('/vs/rybbit', (c) => {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Beam vs Rybbit — Managed Analytics vs Open-Source Self-Hosting</title>
-  <meta name="description" content="Beam vs Rybbit: compare pricing, hosting model, privacy, and features. Beam is $5/mo managed edge analytics; Rybbit is self-hosted AGPL open source with session replay." />
+  <meta name="description" content="Beam vs Rybbit: compare pricing, hosting model, privacy, and features. Beam is $9/mo managed edge analytics; Rybbit is self-hosted AGPL open source with session replay." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="${baseUrl}/vs/rybbit" />
   <meta property="og:title" content="Beam vs Rybbit — Managed Analytics vs Open-Source Self-Hosting" />
-  <meta property="og:description" content="Beam is managed, $5/mo, zero infrastructure. Rybbit is fully open source with session replay but requires a self-hosted server." />
+  <meta property="og:description" content="Beam is managed, $9/mo, zero infrastructure. Rybbit is fully open source with session replay but requires a self-hosted server." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="${baseUrl}/vs/rybbit" />
   <meta property="og:image" content="${baseUrl}/og/vs-rybbit" />
@@ -1085,7 +1086,7 @@ ${nav()}
   <p class="text-xl text-gray-500 mb-12">Rybbit is a fast-growing open-source analytics platform that launched in 2025 and reached 11,000+ GitHub stars. It offers session replay, funnels, and full AGPL-3 transparency. Beam takes a different path: managed edge hosting, lower price, and zero infrastructure for teams that want clean analytics without running a server.</p>
 
   ${comparisonTable([
-    { feature: 'Pricing (hosted)', beam: 'Free / $5/mo Pro', competitor: '$13/mo Standard, $26/mo Pro', beamWins: true },
+    { feature: 'Pricing (hosted)', beam: 'Free / $9/mo Pro', competitor: 'From $13/mo Standard, $26/mo Pro (billed yearly)', beamWins: true },
     { feature: 'Self-hostable', beam: 'No', competitor: 'Yes (requires server + Docker)', beamWins: false },
     { feature: 'Open source', beam: 'Tracking script only (MIT)', competitor: 'Fully open source (AGPL-3)', beamWins: false },
     { feature: 'Infrastructure required', beam: 'None — fully managed', competitor: 'Server, database, and Docker', beamWins: true },
@@ -1115,7 +1116,7 @@ ${nav()}
       The core Beam advantage is simplicity and cost. There's no server to provision, no Docker Compose to maintain, no database to back up. You add one script tag to your site and analytics flow into a managed Cloudflare-backed dashboard. The entire stack runs on Cloudflare's edge network — globally distributed, low latency, zero ops overhead.
     </p>
     <p>
-      Pricing is the other differentiator. Beam's hosted Pro plan is $5/month with no pageview overage surprises. Rybbit's hosted Standard plan starts at $13/month, and the Pro tier at $26/month. If you want a hosted managed service rather than running your own infrastructure, Beam costs significantly less for equivalent pageview-level analytics.
+      Pricing is the other differentiator. Beam's hosted Pro plan is $9/month for up to 500,000 pageviews. Rybbit's hosted Standard plan starts at $13/month billed yearly for 100,000 pageviews and is $33/month at 500,000; its Pro tier starts at $26/month. If you want a hosted managed service rather than running your own infrastructure, Beam costs less for pageview-level analytics.
     </p>
     <p>
       Beam also has a free tier — 1 site, up to 50,000 pageviews per month. Rybbit's cloud offering has no free tier at launch. For indie developers running side projects or early-stage sites, that free tier matters.
@@ -1126,7 +1127,7 @@ ${nav()}
       Choose <strong>Rybbit</strong> if: you want a fully open-source stack you can self-host and control entirely, you need session replay to understand how users navigate your site, or you want funnel analysis for multi-step conversions. The operational overhead is real but manageable for technically capable teams.
     </p>
     <p>
-      Choose <strong>Beam</strong> if: you want managed analytics with zero infrastructure, you're watching your budget and $5/month beats $13/month, or you just need reliable traffic metrics without the overhead of running a server. Beam's free tier is a low-friction starting point for any new project.
+      Choose <strong>Beam</strong> if: you want managed analytics with zero infrastructure, you're watching your budget and $9/month beats $13/month, or you just need reliable traffic metrics without the overhead of running a server. Beam's free tier is a low-friction starting point for any new project.
     </p>
   </div>
 
@@ -1174,7 +1175,7 @@ app.get('/vs/beam-analytics', (c) => {
     '@type': 'FAQPage',
     mainEntity: [
       { '@type': 'Question', name: 'Is Beam the same product as Beam Analytics (beamanalytics.io)?', acceptedAnswer: { '@type': 'Answer', text: 'No. They are two unrelated products with similar names. Beam (beam-privacy.com) is built by Keylight Digital LLC and runs on Cloudflare Workers. Beam Analytics (beamanalytics.io) launched in 2023 and shut down on September 1, 2026.' } },
-      { '@type': 'Question', name: 'Which free tier is bigger?', acceptedAnswer: { '@type': 'Answer', text: 'beamanalytics.io offered 100K pageviews per month on its free plan, which is more generous than Beam\'s free tier of 1 site and 50K pageviews per month. Beam\'s Pro plan is $5 per month for unlimited sites and 500K pageviews per month.' } },
+      { '@type': 'Question', name: 'Which free tier is bigger?', acceptedAnswer: { '@type': 'Answer', text: 'beamanalytics.io offered 100K pageviews per month on its free plan, which is more generous than Beam\'s free tier of 1 site and 50K pageviews per month. Beam\'s Pro plan is $9 per month for unlimited sites and 500K pageviews per month.' } },
       { '@type': 'Question', name: 'Can Beam import my beamanalytics.io history?', acceptedAnswer: { '@type': 'Answer', text: 'Not directly. Beam supports daily traffic CSV import for Plausible and Fathom export formats only. If you saved a beamanalytics.io export before the shutdown, archive it locally; Beam starts collecting fresh data from the day you install the script.' } },
       { '@type': 'Question', name: 'What should beamanalytics.io users do now?', acceptedAnswer: { '@type': 'Answer', text: 'beamanalytics.io shut down on September 1, 2026, so install a replacement tracker now and verify it in production. If you exported your data before the shutdown, keep that file — it is the only copy of your history. The beamanalytics.io to Beam migration guide covers the full cutover in about 15 minutes.' } },
     ],
@@ -1192,7 +1193,7 @@ ${nav()}
   <section class="rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:p-6 mb-10">
     <h2 class="text-lg font-bold text-amber-900 mb-2">Which product is which?</h2>
     <ul class="space-y-2 text-amber-900 leading-relaxed text-sm sm:text-base">
-      <li><strong>Beam</strong> — this site, <code class="text-xs bg-amber-100 px-1 rounded">beam-privacy.com</code>. Privacy-first web analytics built by Keylight Digital LLC on Cloudflare Workers and D1. Free tier plus a $5/mo Pro plan.</li>
+      <li><strong>Beam</strong> — this site, <code class="text-xs bg-amber-100 px-1 rounded">beam-privacy.com</code>. Privacy-first web analytics built by Keylight Digital LLC on Cloudflare Workers and D1. Free tier plus a $9/mo Pro plan.</li>
       <li><strong>Beam Analytics</strong> — <code class="text-xs bg-amber-100 px-1 rounded">beamanalytics.io</code>. A separate privacy analytics product that launched in 2023, known for a 100K pageviews/month free tier. It shut down on September 1, 2026.</li>
     </ul>
     <p class="mt-3 text-amber-800 text-sm">We are not affiliated with beamanalytics.io, and Beam did not acquire it. The names are a coincidence, which is exactly why this page exists.</p>
@@ -1201,7 +1202,7 @@ ${nav()}
   ${comparisonTable([
     { feature: 'Product status', beam: 'Active and maintained', competitor: 'Shut down Sept 1, 2026', beamWins: true },
     { feature: 'Free tier', beam: '1 site, 50K pv/mo', competitor: '100K pv/mo (while it ran)', beamWins: false },
-    { feature: 'Paid plan', beam: '$5/mo Pro — unlimited sites, 500K pv/mo', competitor: 'Not available going forward', beamWins: true },
+    { feature: 'Paid plan', beam: '$9/mo Pro — unlimited sites, 500K pv/mo', competitor: 'Not available going forward', beamWins: true },
     { feature: 'Cookies used', beam: 'None', competitor: 'None', beamWins: false },
     { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
     { feature: 'Consent banner needed', beam: 'No', competitor: 'No', beamWins: false },
@@ -1219,7 +1220,7 @@ ${nav()}
   <div class="mt-12 space-y-6 text-gray-700 leading-relaxed">
     <h2 class="text-2xl font-bold text-gray-900">Where Beam Analytics Was Genuinely Better</h2>
     <p>
-      The free tier. beamanalytics.io gave away 100,000 pageviews per month at no cost — double Beam's 50,000. If you picked beamanalytics.io because the free ceiling was high enough that you never needed to pay, moving to Beam means either staying under a lower free limit or paying $5/month for the Pro plan. That is a real downgrade for a subset of users, and it is worth saying plainly rather than burying.
+      The free tier. beamanalytics.io gave away 100,000 pageviews per month at no cost — double Beam's 50,000. If you picked beamanalytics.io because the free ceiling was high enough that you never needed to pay, moving to Beam means either staying under a lower free limit or paying $9/month for the Pro plan. That is a real downgrade for a subset of users, and it is worth saying plainly rather than burying.
     </p>
     <p>
       It also had a head start on brand recognition in the privacy analytics niche, and a community of users who were happy with it. The product was not abandoned for lack of quality — the team chose to wind it down.
@@ -1233,7 +1234,7 @@ ${nav()}
       Beyond that, Beam covers the same cookieless, no-consent-banner ground and adds the analysis layer: goals and conversion tracking, traffic channel classification, rule-based insight summaries, weekly digest emails, anomaly alerts, a REST API, and an optional public dashboard you can share. The whole stack runs on Cloudflare's edge network, so there is no server to operate and the script stays under 2 KB.
     </p>
     <p>
-      Pricing is flat and predictable: free for one site up to 50K pageviews per month, or $5/month for unlimited sites and 500K pageviews per month.
+      Pricing is flat and predictable: free for one site up to 50K pageviews per month, or $9/month for unlimited sites and 500K pageviews per month.
     </p>
 
     <h2 class="text-2xl font-bold text-gray-900">What Beam Does Not Replace</h2>
@@ -1290,17 +1291,17 @@ app.get('/switch', (c) => {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Switch to Beam — See How Much You'd Save on Analytics</title>
-  <meta name="description" content="Calculate your annual savings by switching from Google Analytics, Plausible, Fathom, Matomo, or Simple Analytics to Beam. Beam is free up to 50K pageviews/month and $5/mo up to 500K." />
+  <meta name="description" content="Calculate your annual savings by switching from Google Analytics, Plausible, Fathom, Matomo, or Simple Analytics to Beam. Beam is free up to 50K pageviews/month and $9/mo up to 500K." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="${baseUrl}/switch" />
   <meta property="og:title" content="Switch to Beam — See How Much You'd Save" />
-  <meta property="og:description" content="Compare your current analytics cost against Beam's free and $5/mo plans. Most indie sites save $60–$180/year." />
+  <meta property="og:description" content="Compare your current analytics cost against Beam's free and $9/mo plans and see the difference per year." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="${baseUrl}/switch" />
   <meta property="og:image" content="${baseUrl}/og/landing" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Switch to Beam — See How Much You'd Save" />
-  <meta name="twitter:description" content="Free up to 50K pageviews/month, $5/mo up to 500K. Calculate your annual savings now." />
+  <meta name="twitter:description" content="Free up to 50K pageviews/month, $9/mo up to 500K. Calculate your annual savings now." />
   <script src="https://cdn.tailwindcss.com"></script>
   <script defer src="${baseUrl}/js/beam.js" data-site-id="${BEAM_SITE_ID}"></script>
 </head>
@@ -1311,7 +1312,7 @@ ${nav()}
 
   <div class="mb-2 text-sm text-indigo-600 font-medium uppercase tracking-wide">Savings Calculator</div>
   <h1 class="text-4xl font-extrabold tracking-tight text-gray-900 mb-4">How much would you save by switching to Beam?</h1>
-  <p class="text-xl text-gray-500 mb-12">Beam is free up to 50,000 pageviews/month and $5/mo up to 500,000. Enter your current provider and traffic volume to see your potential savings.</p>
+  <p class="text-xl text-gray-500 mb-12">Beam is free up to 50,000 pageviews/month and $9/mo up to 500,000. Enter your current provider and traffic volume to see your potential savings.</p>
 
   <!-- Calculator card -->
   <div class="rounded-2xl border border-indigo-100 bg-indigo-50 p-6 sm:p-8 mb-10">
@@ -1382,38 +1383,37 @@ ${footer()}
 <script>
 (function () {
   // Provider pricing: returns monthly cost in USD for given pageview volume
-  // 0 = free
+  // 0 = free. Read from each vendor's pricing page on 2026-12-21, except Matomo
+  // Cloud, whose page lists no prices to check: those are older estimates.
   const PRICING = {
     'google-analytics': function (pv) {
       // GA4 is free; cost is opportunity/privacy cost, not $
       return 0;
     },
     'plausible': function (pv) {
-      // Plausible pricing tiers (monthly): $9 up to 10K, $19 up to 100K,
-      // $29 up to 200K, $39 up to 500K, $69 up to 1M
+      // Starter plan, billed monthly
       if (pv <= 10000) return 9;
       if (pv <= 100000) return 19;
       if (pv <= 200000) return 29;
-      if (pv <= 500000) return 39;
-      return 69;
+      return 49;
     },
     'fathom': function (pv) {
-      // Fathom pricing: $15 up to 100K, $25 up to 200K, $50 up to 500K, $100 up to 1M
       if (pv <= 100000) return 15;
       if (pv <= 200000) return 25;
-      if (pv <= 500000) return 50;
-      return 100;
+      return 45;
     },
     'rybbit': function (pv) {
-      // Rybbit cloud: $13/mo Standard, $26/mo Pro (self-hosted is free)
-      // Using cloud pricing
-      if (pv <= 500000) return 13;
-      return 26;
+      // Cloud Standard plan. Rybbit lists the per-month price of yearly billing.
+      // Tiers: 100K, 250K, 500K
+      if (pv <= 100000) return 13;
+      if (pv <= 250000) return 19;
+      return 33;
     },
     'simple-analytics': function (pv) {
-      // Simple Analytics: $9/mo Starter (100K), $19/mo Business (1M)
-      if (pv <= 100000) return 9;
-      return 19;
+      // Tiers: 100K, 250K, 500K
+      if (pv <= 100000) return 20;
+      if (pv <= 250000) return 30;
+      return 40;
     },
     'matomo': function (pv) {
       // Matomo Cloud pricing (approximate):
@@ -1424,6 +1424,12 @@ ${footer()}
       if (pv <= 500000) return 80;
       return 123;
     },
+  };
+
+  const NOTES = {
+    'rybbit': 'Rybbit prices are per month when billed yearly.',
+    'simple-analytics': 'Simple Analytics also has a free plan for hobby sites that show its badge.',
+    'matomo': 'Matomo Cloud prices are estimates. Check their site for a current quote.',
   };
 
   const PROVIDER_NAMES = {
@@ -1437,7 +1443,7 @@ ${footer()}
 
   const FEATURES = {
     'google-analytics': [
-      { feature: 'Pricing', beam: 'Free / $5/mo', competitor: 'Free (your data is the product)', beamWins: true },
+      { feature: 'Pricing', beam: 'Free / $9/mo', competitor: 'Free (your data is the product)', beamWins: true },
       { feature: 'Cookies', beam: 'None', competitor: 'Yes (consent banner needed)', beamWins: true },
       { feature: 'GDPR compliant', beam: 'Yes — out of the box', competitor: 'Requires consent setup + DPA', beamWins: true },
       { feature: 'Data ownership', beam: 'Your data only', competitor: 'Google processes your data', beamWins: true },
@@ -1448,8 +1454,8 @@ ${footer()}
       { feature: 'Google Ads integration', beam: 'No', competitor: 'Yes', beamWins: false },
     ],
     'plausible': [
-      { feature: 'Pricing', beam: 'Free / $5/mo', competitor: '$9–$69/mo', beamWins: true },
-      { feature: 'Free tier', beam: '1 site, 50K pv/mo', competitor: 'None (14-day trial only)', beamWins: true },
+      { feature: 'Pricing', beam: 'Free / $9/mo', competitor: '$9–$49/mo up to 500K pv', beamWins: true },
+      { feature: 'Free tier', beam: '1 site, 50K pv/mo', competitor: 'None (30-day trial only)', beamWins: true },
       { feature: 'Cookies', beam: 'None', competitor: 'None', beamWins: false },
       { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
       { feature: 'Custom events', beam: 'Yes', competitor: 'Yes', beamWins: false },
@@ -1459,7 +1465,7 @@ ${footer()}
       { feature: 'API access', beam: 'Yes', competitor: 'Yes', beamWins: false },
     ],
     'fathom': [
-      { feature: 'Pricing', beam: 'Free / $5/mo', competitor: '$15–$100/mo', beamWins: true },
+      { feature: 'Pricing', beam: 'Free / $9/mo', competitor: '$15–$45/mo up to 500K pv', beamWins: true },
       { feature: 'Free tier', beam: '1 site, 50K pv/mo', competitor: 'None (7-day trial only)', beamWins: true },
       { feature: 'Cookies', beam: 'None', competitor: 'None', beamWins: false },
       { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
@@ -1470,7 +1476,7 @@ ${footer()}
       { feature: 'Uptime SLA', beam: "None (best effort, on Cloudflare's edge)", competitor: 'Yes', beamWins: false },
     ],
     'rybbit': [
-      { feature: 'Pricing (hosted)', beam: 'Free / $5/mo', competitor: '$13–$26/mo cloud', beamWins: true },
+      { feature: 'Pricing (hosted)', beam: 'Free / $9/mo', competitor: 'From $13/mo cloud, billed yearly', beamWins: true },
       { feature: 'Free tier', beam: '1 site, 50K pv/mo', competitor: 'None (cloud)', beamWins: true },
       { feature: 'Self-hostable', beam: 'No', competitor: 'Yes', beamWins: false },
       { feature: 'Open source', beam: 'No', competitor: 'Yes', beamWins: false },
@@ -1481,8 +1487,8 @@ ${footer()}
       { feature: 'Managed hosting', beam: 'Yes (no infra ops)', competitor: 'Self-hosted = you manage infra', beamWins: true },
     ],
     'simple-analytics': [
-      { feature: 'Pricing', beam: 'Free / $5/mo', competitor: '$9–$19/mo', beamWins: true },
-      { feature: 'Free tier', beam: '1 site, 50K pv/mo', competitor: 'None (trial only)', beamWins: true },
+      { feature: 'Pricing', beam: 'Free / $9/mo', competitor: '$20–$40/mo up to 500K pv', beamWins: true },
+      { feature: 'Free tier', beam: '1 site, 50K pv/mo', competitor: 'Hobby sites, with a badge', beamWins: false },
       { feature: 'Cookies', beam: 'None', competitor: 'None', beamWins: false },
       { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
       { feature: 'Custom events', beam: 'Yes', competitor: 'Yes', beamWins: false },
@@ -1492,7 +1498,7 @@ ${footer()}
       { feature: 'Migration from SA', beam: 'Yes (migration guide)', competitor: '—', beamWins: true },
     ],
     'matomo': [
-      { feature: 'Cloud pricing', beam: 'Free / $5/mo', competitor: '$23–$123/mo cloud', beamWins: true },
+      { feature: 'Cloud pricing', beam: 'Free / $9/mo', competitor: 'Estimated $23–$80/mo up to 500K pv', beamWins: true },
       { feature: 'Free tier', beam: '1 site, 50K pv/mo', competitor: 'Only if self-hosted', beamWins: true },
       { feature: 'Cookies (cloud)', beam: 'None', competitor: 'Optional (privacy modes)', beamWins: true },
       { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes (with config)', beamWins: false },
@@ -1506,7 +1512,7 @@ ${footer()}
 
   function beamCost(pv) {
     if (pv <= 50000) return 0;
-    return 5;
+    return ${PRO_MONTHLY_USD};
   }
 
   function renderTable(provider) {
@@ -1550,7 +1556,7 @@ ${footer()}
       noteEl.textContent = '* GA4 is free but funded by Google\\'s advertising ecosystem — your visitors\\' data is part of the trade-off.';
     } else {
       currentEl.textContent = currentCost === 0 ? 'Free' : '$' + currentCost;
-      noteEl.textContent = '';
+      noteEl.textContent = NOTES[provider] || '';
     }
 
     beamEl.textContent = beam === 0 ? 'Free' : '$' + beam;

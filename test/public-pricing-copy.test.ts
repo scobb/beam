@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { app } from '../src/index'
+import { PRO_ANNUAL_USD, PRO_MONTHLY_USD } from '../src/lib/pricing'
 
 const HISTORICAL_PATH_ALLOWLIST = new Set<string>(['/changelog'])
 
@@ -12,7 +13,14 @@ const STALE_BEAM_PRICING_PATTERNS: RegExp[] = [
   /\$5\/mo for 100K pv/i,
   /1 site, 5K pageviews\/month/i,
   /\$5\/month for unlimited sites and up to 100K pageviews/i,
+  // Pro cost $5/month until December 2026. A server's price is the one $5 left.
+  /\$5(<[^>]*>)*\s*(\/month|\/mo\b|per month|a month)(?! before database)/i,
+  /\$60\/year/i,
+  /"name":\s*"Pro",\s*"price":\s*"5"/,
 ]
+
+// Public pages that quote the price but are deliberately not in the sitemap.
+const UNLISTED_PRICED_PATHS = ['/product-hunt', '/show-hn', '/demo']
 
 function extractSitemapPaths(xml: string): string[] {
   const matches = [...xml.matchAll(/<loc>https?:\/\/[^/]+([^<]*)<\/loc>/g)]
@@ -23,14 +31,15 @@ function extractSitemapPaths(xml: string): string[] {
   return [...new Set(paths)]
 }
 
-test('sitemap-backed public pages do not leak stale Beam 5K/100K pricing copy', async () => {
+test('sitemap-backed public pages do not leak stale Beam pricing copy', async () => {
   const env = { PUBLIC_BASE_URL: 'https://beam-privacy.com' }
   const sitemapResponse = await app.request('http://localhost/sitemap.xml', {}, env)
   assert.equal(sitemapResponse.status, 200)
 
   const sitemapXml = await sitemapResponse.text()
-  const paths = extractSitemapPaths(sitemapXml)
-  assert.ok(paths.length > 0)
+  const sitemapPaths = extractSitemapPaths(sitemapXml)
+  assert.ok(sitemapPaths.length > 0)
+  const paths = [...new Set([...sitemapPaths, ...UNLISTED_PRICED_PATHS])]
 
   for (const path of paths) {
     const response = await app.request(`http://localhost${path}`, {}, env)
@@ -49,5 +58,14 @@ test('sitemap-backed public pages do not leak stale Beam 5K/100K pricing copy', 
         `Found stale Beam pricing copy on ${path}: ${pattern.source}`
       )
     }
+  }
+})
+
+test('pages that state the Pro price show the current monthly and yearly amounts', async () => {
+  const env = { PUBLIC_BASE_URL: 'https://beam-privacy.com' }
+  for (const path of ['/', '/about', '/terms']) {
+    const html = await (await app.request(`http://localhost${path}`, {}, env)).text()
+    assert.ok(html.includes(`$${PRO_MONTHLY_USD}`), `${path} monthly price`)
+    assert.ok(html.includes(`$${PRO_ANNUAL_USD}/year`), `${path} yearly price`)
   }
 })

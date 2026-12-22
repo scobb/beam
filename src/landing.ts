@@ -1,3 +1,4 @@
+import { PRO_ANNUAL_USD, PRO_MONTHLY_USD } from './lib/pricing'
 import { DEFAULT_PUBLIC_BASE_URL, publicHost, publicUrl } from './lib/publicUrl'
 
 const BEAM_SITE_ID_FALLBACK = 'dfa32f6b-0775-43df-a2c4-eb23787e5f03'
@@ -41,7 +42,7 @@ export function landingPage(
     url: homeUrl,
     offers: [
       { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'USD', description: '1 site, 50,000 pageviews/month' },
-      { '@type': 'Offer', name: 'Pro', price: '5', priceCurrency: 'USD', description: 'Unlimited sites, 500,000 pageviews/month' }
+      { '@type': 'Offer', name: 'Pro', price: String(PRO_MONTHLY_USD), priceCurrency: 'USD', description: 'Unlimited sites, 500,000 pageviews/month' }
     ],
   })
   const organizationJsonLd = JSON.stringify({
@@ -338,7 +339,8 @@ export function landingPage(
         <div class="border-2 border-indigo-600 rounded-2xl p-8 relative">
           <span class="absolute -top-3 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-xs font-semibold px-3 py-1 rounded-full">POPULAR</span>
           <h3 class="text-xl font-bold mb-1">Pro</h3>
-          <p class="text-4xl font-extrabold mt-4 mb-6">$5<span class="text-base font-normal text-gray-400">/mo</span></p>
+          <p class="text-4xl font-extrabold mt-4">$${PRO_MONTHLY_USD}<span class="text-base font-normal text-gray-400">/mo</span></p>
+          <p class="text-sm text-gray-500 mt-1 mb-6">or $${PRO_ANNUAL_USD}/year (2 months free)</p>
           <ul class="space-y-3 text-sm text-gray-600 mb-8">
             <li class="flex items-center gap-2"><span class="text-green-500">✓</span> Unlimited websites</li>
             <li class="flex items-center gap-2"><span class="text-green-500">✓</span> 500,000 pageviews / month</li>
@@ -396,7 +398,7 @@ export function landingPage(
             <span class="text-gray-400 group-open:rotate-180 transition-transform">&#9660;</span>
           </summary>
           <p class="mt-4 text-gray-500 text-sm leading-relaxed">
-            Yes. The free plan includes 1 website and up to 50,000 pageviews per month — no credit card required. If you need more, the Pro plan is $5/month for unlimited sites and 500,000 pageviews. You can upgrade anytime from your dashboard.
+            Yes. The free plan includes 1 website and up to 50,000 pageviews per month — no credit card required. If you need more, the Pro plan is $${PRO_MONTHLY_USD}/month (or $${PRO_ANNUAL_USD}/year) for unlimited sites and 500,000 pageviews. You can upgrade anytime from your dashboard.
           </p>
         </details>
 

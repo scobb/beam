@@ -171,8 +171,9 @@ test.describe.serial('UX Interaction Cost Audit', () => {
     await shot(page, 'j4-01-billing-page')
 
     // Step 2: Upgrade CTA [Interaction 2: click → launches Stripe]
-    const upgradeBtn = page.getByRole('button', { name: /upgrade to pro/i })
-    await expect(upgradeBtn).toBeVisible()
+    await expect(page.getByRole('link', { name: /upgrade to pro/i })).toHaveAttribute('href', '#upgrade')
+    await expect(page.getByRole('button', { name: 'Pay monthly: $9/month' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Pay yearly: $90/year' })).toBeVisible()
     await shot(page, 'j4-02-upgrade-cta-visible')
 
     // External Stripe steps (5 interactions — not automatable in tests):
