@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url'
 
 export const TITLE = 'CI is failing on main: check whether production was deployed'
 const BOT = 'github-actions[bot]'
+const ATTEMPTS = 4
 
 export interface Run {
   api: string
@@ -31,16 +32,22 @@ function failedRunOf(issue: Issue): number {
   return Number(/<!-- failed-run:(\d+) -->/.exec(issue.body ?? '')?.[1] ?? 0)
 }
 
-export async function reportMainRun(run: Run, fetchFn: typeof fetch = fetch): Promise<string> {
+export async function reportMainRun(run: Run, fetchFn: typeof fetch = fetch, retryMs = 2000): Promise<string> {
   async function github<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const res = await fetchFn(`${run.api}/repos/${run.repo}${path}`, {
-      method,
-      headers: { Authorization: `Bearer ${run.token}`, Accept: 'application/vnd.github+json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(15_000),
-    })
-    if (!res.ok) throw new Error(`${method} ${path}: HTTP ${res.status}`)
-    return await res.json() as T
+    // Retried because one bad response must not lose the alert. A retried write
+    // can leave a duplicate if the first one got through, which is harmless.
+    for (let attempt = 1; ; attempt++) {
+      const res = await fetchFn(`${run.api}/repos/${run.repo}${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${run.token}`, Accept: 'application/vnd.github+json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(15_000),
+      }).catch(() => null)
+      if (res?.ok) return await res.json() as T
+      const retryable = !res || res.status >= 500 || res.status === 429
+      if (!retryable || attempt === ATTEMPTS) throw new Error(`${method} ${path}: ${res ? `HTTP ${res.status}` : 'no response'}`)
+      await new Promise(resolve => setTimeout(resolve, attempt * retryMs))
+    }
   }
 
   // Anyone can open an issue with this title, so trust only the bot's own.
@@ -62,27 +69,30 @@ export async function reportMainRun(run: Run, fetchFn: typeof fetch = fetch): Pr
     return `main is healthy; closed ${closed} issue(s)`
   }
 
-  // A newer run has already passed, so this failure is out of date. If the
-  // lookup fails, report anyway.
-  const newestPass = await github<{ workflow_runs: { run_number: number }[] }>('GET',
-    '/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=10')
-    .then(res => Math.max(0, ...res.workflow_runs.map(r => r.run_number)), () => 0)
-  if (newestPass > run.runNumber) return `not reported: run ${newestPass} is newer and passed`
-
   // Extra detail only: if this lookup fails, still report.
   const jobs = await github<{ jobs: Job[] }>('GET', `/actions/runs/${run.runId}/jobs?per_page=100`)
     .then(res => res.jobs, () => [] as Job[])
+  // wrangler uploads the new version before it finishes, so a Deploy step that
+  // started and then failed may still have changed production.
+  const deployStep = jobs.flatMap(job => job.steps ?? []).find(step => step.name === 'Deploy')
+  const notDeployed = jobs.length > 0 && (!deployStep || deployStep.conclusion === 'skipped')
+
+  // Out of date if a newer run has passed, but only when this run certainly did
+  // not deploy: otherwise it may have put older code live after that run. If
+  // either lookup fails, report.
+  const newestPass = await github<{ workflow_runs: { run_number: number }[] }>('GET',
+    '/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=10')
+    .then(res => Math.max(0, ...res.workflow_runs.map(r => r.run_number)), () => 0)
+  if (notDeployed && newestPass > run.runNumber) return `not reported: run ${newestPass} is newer and passed`
+
   const failed = jobs.flatMap(job => {
     if (!job.conclusion || job.conclusion === 'success' || job.conclusion === 'skipped') return []
     const step = job.steps?.find(s => s.conclusion === 'failure' || s.conclusion === 'cancelled')
     return [`- **${job.name}**: ${job.conclusion}${step ? ` at step "${step.name}"` : ''}`]
   })
-  // wrangler uploads the new version before it finishes, so a Deploy step that
-  // started and then failed may still have changed production.
-  const deployStep = jobs.flatMap(job => job.steps ?? []).find(step => step.name === 'Deploy')
   const status = deployStep?.conclusion === 'success'
     ? 'This commit **was deployed**, but something after the deploy failed.'
-    : jobs.length > 0 && (!deployStep || deployStep.conclusion === 'skipped')
+    : notDeployed
       ? 'This commit **was not deployed**.'
       : 'This commit **may have been deployed**. Check which version is live in the Cloudflare dashboard.'
   const report = [

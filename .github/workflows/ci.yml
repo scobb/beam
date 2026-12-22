@@ -13,6 +13,7 @@ jobs:
   check:
     name: Typecheck & Test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -102,6 +103,7 @@ jobs:
   deploy:
     name: Deploy to Cloudflare Workers
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: check
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     steps:
@@ -145,6 +147,7 @@ jobs:
     # Pinned: ubuntu-latest moved to 26.04, where Playwright 1.59 cannot
     # install Chromium. Revisit when Playwright supports it.
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     needs: deploy
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     steps:

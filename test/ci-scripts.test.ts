@@ -172,42 +172,42 @@ const deployJob = (deployStep: string, lastStep: string) => [{
 
 test('repeated failures on main share one issue, and the next good run closes it', async () => {
   const { issues, fetchFn } = fakeGitHub(deployJob('skipped', 'skipped'))
-  await reportMainRun(run(1), fetchFn)
+  await reportMainRun(run(1), fetchFn, 0)
   assert.equal(issues.length, 0)
 
-  await reportMainRun(run(2, 'failure'), fetchFn)
-  await reportMainRun(run(3, 'failure'), fetchFn)
+  await reportMainRun(run(2, 'failure'), fetchFn, 0)
+  await reportMainRun(run(3, 'failure'), fetchFn, 0)
   assert.equal(issues.length, 1)
   assert.equal(issues[0]!.title, TITLE)
   assert.equal(issues[0]!.comments.length, 1)
   assert.match(issues[0]!.body, /was not deployed/)
 
   // Run 2 failing again late comments, but run 3 stays the one on record.
-  await reportMainRun(run(2, 'failure'), fetchFn)
+  await reportMainRun(run(2, 'failure'), fetchFn, 0)
   assert.equal(issues[0]!.comments.length, 2)
   assert.match(issues[0]!.body, /<!-- failed-run:3 -->/)
 
   // Run 1 finishing late must not hide run 3's failure.
-  await reportMainRun(run(1), fetchFn)
+  await reportMainRun(run(1), fetchFn, 0)
   assert.equal(issues[0]!.state, 'open')
 
-  await reportMainRun(run(4), fetchFn)
+  await reportMainRun(run(4), fetchFn, 0)
   assert.equal(issues[0]!.state, 'closed')
 
-  await reportMainRun(run(5, 'cancelled'), fetchFn)
+  await reportMainRun(run(5, 'cancelled'), fetchFn, 0)
   assert.equal(issues.length, 2)
 })
 
 test('the issue says so when the failure came after the deploy', async () => {
   const { issues, fetchFn } = fakeGitHub(deployJob('success', 'failure'))
-  await reportMainRun(run(1, 'failure'), fetchFn)
+  await reportMainRun(run(1, 'failure'), fetchFn, 0)
   assert.match(issues[0]!.body, /\*\*was deployed\*\*/)
 })
 
 test('the issue claims "not deployed" only when the Deploy step never started', async () => {
   const status = async (jobs: unknown[]) => {
     const { issues, fetchFn } = fakeGitHub(jobs)
-    await reportMainRun(run(1, 'failure'), fetchFn)
+    await reportMainRun(run(1, 'failure'), fetchFn, 0)
     return /\*\*(was deployed|was not deployed|may have been deployed)\*\*/.exec(issues[0]!.body)?.[1]
   }
   assert.equal(await status(deployJob('failure', 'skipped')), 'may have been deployed')
@@ -216,26 +216,55 @@ test('the issue claims "not deployed" only when the Deploy step never started', 
   assert.equal(await status([{ name: 'Typecheck & Test', conclusion: 'failure', steps: [] }]), 'was not deployed')
 })
 
-test('a failure older than the newest passing run is not reported', async () => {
-  const { issues, fetchFn } = fakeGitHub(deployJob('failure', 'skipped'), [4, 6])
-  await reportMainRun(run(5, 'failure'), fetchFn)
-  assert.equal(issues.length, 0)
-  await reportMainRun(run(7, 'failure'), fetchFn)
+test('a failure older than the newest passing run is dropped only if it never deployed', async () => {
+  const report = async (runNumber: number, jobs: unknown[]) => {
+    const { issues, fetchFn } = fakeGitHub(jobs, [4, 6])
+    await reportMainRun(run(runNumber, 'failure'), fetchFn, 0)
+    return issues.length
+  }
+  assert.equal(await report(5, deployJob('skipped', 'skipped')), 0)
+  assert.equal(await report(7, deployJob('skipped', 'skipped')), 1)
+  // Older, but its code may be what is live now.
+  assert.equal(await report(5, deployJob('success', 'failure')), 1)
+  assert.equal(await report(5, deployJob('failure', 'skipped')), 1)
+  // The jobs lookup worked but told us nothing.
+  assert.equal(await report(5, []), 1)
+})
+
+test('GitHub errors are retried, so one bad response does not lose the alert', async () => {
+  const { issues, fetchFn } = fakeGitHub(deployJob('failure', 'skipped'))
+  // Every request fails twice first: once with a 502, once with no response.
+  const seen = new Map<string, number>()
+  const flaky = (async (input: string, init: RequestInit) => {
+    const key = `${init.method} ${input}`
+    const count = (seen.get(key) ?? 0) + 1
+    seen.set(key, count)
+    if (count === 1) return new Response('', { status: 502 })
+    if (count === 2) throw new TypeError('fetch failed')
+    return fetchFn(input, init)
+  }) as unknown as typeof fetch
+  await reportMainRun(run(1, 'failure'), flaky, 0)
   assert.equal(issues.length, 1)
+  assert.match(issues[0]!.body, /may have been deployed/)
+
+  let calls = 0
+  const down = (async () => { calls++; return new Response('', { status: 502 }) }) as unknown as typeof fetch
+  await assert.rejects(reportMainRun(run(2, 'failure'), down, 0), /HTTP 502/)
+  assert.equal(calls, 4)
 })
 
 test('a failure is still reported when job details are unavailable', async () => {
   const { issues, fetchFn } = fakeGitHub(null)
-  await reportMainRun(run(1, 'failure'), fetchFn)
+  await reportMainRun(run(1, 'failure'), fetchFn, 0)
   assert.match(issues[0]!.body, /\*\*deploy\*\*: failure/)
 })
 
 test('an issue opened by someone else with the same title is left alone', async () => {
   const { issues, fetchFn } = fakeGitHub([])
   issues.push({ number: 1, title: TITLE, body: '', state: 'open', user: { login: 'stranger' }, comments: [] })
-  await reportMainRun(run(1), fetchFn)
+  await reportMainRun(run(1), fetchFn, 0)
   assert.equal(issues[0]!.state, 'open')
-  await reportMainRun(run(2, 'failure'), fetchFn)
+  await reportMainRun(run(2, 'failure'), fetchFn, 0)
   assert.equal(issues.length, 2)
   assert.equal(issues[0]!.comments.length, 0)
 })
