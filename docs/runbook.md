@@ -22,8 +22,8 @@ First check https://www.cloudflarestatus.com. If Cloudflare is down, wait. If it
 | Sentry: cron monitor `beam-daily-jobs` missed, late or timed out | The 09:00 UTC daily job didn't start or finish, so that day's traffic alerts, visit check and any backup didn't happen | Within a day or two. Check that the last deploy shipped and that Cloudflare is up. If tomorrow's run is fine, that's the end of it |
 | Sentry: `beam-daily-jobs` failed, with an error that starts with a job's name | That one job failed; the others still ran. The names are `expired-salts`, `traffic-alerts`, `collection-health` and `backup` | One failure: wait for tomorrow's run. Twice in a row: ask Claude to fix it. `expired-salts` matters most, because the privacy policy promises that deletion |
 | Sentry: an error starting `backup:` | The weekly backup wasn't saved. It tries again every day and alerts until one works. Older copies are still there | Within the week. "Old backups are not being deleted" is a privacy promise at risk: put the expiry rule back (see Backups) |
-| Sentry: "Beam is recording **far fewer visits** than normal" | Visits may be getting lost. It can name one browser. A new alert comes for each further week it lasts | **Act now.** Open the details. If `activeSitesLastWeek` also fell, a customer may simply have left. If not, look at what was deployed around the start date and roll back. A slow loss of about half can take two weeks to show |
-| GitHub issue: "CI is failing on main" | A merge didn't pass, so it may not be live | See "Did a deploy ship?" |
+| Sentry: "Beam is recording **far fewer visits** than normal" | Visits may be getting lost. It can name one browser. A new alert comes for each further week it lasts | **Act now.** Open the details. If `activeSitesLastWeek` also fell, a customer may simply have left. If not, look at what was deployed around the start date and roll back. A slow loss of about half can take two weeks to show. Expect up to one false alarm a year |
+| GitHub issue: "CI is failing on main" | A merge didn't pass, so it may not be live. The issue says whether it was deployed, and closes itself once `main` passes | See "Did a deploy ship?" |
 | GitHub: security alert on a package | A part Beam uses has a known flaw | Monthly. At once if it is "critical" and in `dependencies` (not `devDependencies`) in `package.json` |
 | Stripe: webhook failing | Beam isn't hearing about payments | Act now: plans won't update. Fix the cause, then resend the missed events from the Stripe dashboard |
 | Cloudflare: usage or billing notice | Costs or limits are moving | Check D1 "rows read" first; it has been the main cost |
@@ -34,8 +34,9 @@ The daily monitor appears in Sentry at the first 09:00 UTC run after it ships; u
 Every merge to `main` deploys. A green pull request doesn't prove it went live.
 1. On GitHub, open Actions and the latest **CI** run on `main`. **Deploy to Cloudflare Workers** and **Production smoke (read-only)** must both be green.
 2. If only "Upload source maps to Sentry" failed, the new code is live but untested: run `npm run smoke:prod`.
-3. If the "Deploy" step failed, the old version is still running. Fix the cause and re-run the job.
-4. To see what is live: `npx wrangler deployments list --name beam`.
+3. If "Check that production has every migration" failed, nothing was deployed. `AGENTS.md` (Deploying) says what to do; hand it to Claude.
+4. If the "Deploy" step failed, the old version is usually still running. Fix the cause and re-run the job.
+5. To see what is live: `npx wrangler deployments list --name beam`.
 
 ## Roll back a bad release
 1. `npx wrangler rollback --config wrangler-noroutesdeploy.toml` puts back the previous version within moments.
