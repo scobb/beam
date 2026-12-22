@@ -271,6 +271,7 @@ const DOMAIN_ERROR_BANNER = `
 
 // ── Layout helper ─────────────────────────────────────────────────────────────
 
+/** `title` is plain text and is escaped here; `content` is trusted HTML. */
 export function layout(title: string, currentPath: string, content: string, seoCanonical?: string, ogImageUrl?: string, robots = 'index, follow'): string {
   const navItem = (href: string, label: string) => {
     const active = currentPath === href || currentPath.startsWith(href + '/')
@@ -291,7 +292,7 @@ export function layout(title: string, currentPath: string, content: string, seoC
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${title} — Beam</title>${seoTags}${ogImageTag}
+  <title>${escHtml(title)} — Beam</title>${seoTags}${ogImageTag}
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="preconnect" href="https://cdn.tailwindcss.com">
   <link rel="preconnect" href="https://cdn.jsdelivr.net">

@@ -490,6 +490,22 @@ test.describe('Desktop smoke', () => {
     await expect(page.getByText("Bob's Blog")).toHaveCount(0)
   })
 
+  test('a site name containing HTML shows as text and does not run', async ({ page }) => {
+    const name = '</title><script>window.pwned=1</script>'
+    await signupAndGetSession(page, uniqueEmail())
+    await page.goto('/dashboard/sites/new')
+    await page.fill('input[name="name"]', name)
+    await page.fill('input[name="domain"]', 'html-name.example.com')
+    await page.click('button[type="submit"]')
+    await page.waitForURL(/\/dashboard\/sites\/[0-9a-f-]+$/)
+    const siteUrl = page.url()
+    for (const path of ['', '/migrate', '/goals', '/analytics']) {
+      await page.goto(siteUrl + path)
+      expect(await page.title(), path).toContain(name)
+      expect(await page.evaluate(() => 'pwned' in window), path).toBe(false)
+    }
+  })
+
   test('switch calculator page loads and shows results', async ({ page }) => {
     await page.goto('/switch')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
