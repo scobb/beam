@@ -22,10 +22,11 @@ npm run test:smoke    # Playwright against a local server, desktop and mobile
 
 **Merging to `main` deploys production.** CI (`.github/workflows/ci.yml`) runs typecheck and unit tests, deploys to Cloudflare Workers, uploads source maps to Sentry, then runs the read-only production smoke tests. `main` has no branch protection, so GitHub will not stop a merge with failing checks: look before you merge.
 
+- **Do not merge a PR without the owner's go-ahead.**
 - **CI does not apply D1 migrations.** Merging a PR that adds one puts code live against the old schema. Make the migration work with the code already in production, try it on staging, and with the owner's go-ahead apply it before merging: `npx wrangler d1 migrations apply beam-db --remote`.
-- **A green PR does not mean it shipped.** The deploy job can fail after the PR checks pass; four merges once went undeployed this way. After merging, confirm that both `Deploy to Cloudflare Workers` and `Production smoke (read-only)` passed on `main`.
+- **A green PR does not mean it shipped.** The deploy job can fail after the PR checks pass; four merges once went undeployed this way. After merging, confirm that both `Deploy to Cloudflare Workers` and `Production smoke (read-only)` passed on `main`. Source maps upload after the deploy, so a red deploy job may already be live with the smoke job skipped: then run `npm run smoke:prod`.
 - CI does not notify search engines. Run `npm run ping` after a production deploy (see Sitemap Ping).
-- `npm run deploy` is the manual route, for when CI cannot deploy. It typechecks, applies migrations to production and deploys **your current checkout**, so run it from an up-to-date `main`.
+- `npm run deploy` is the manual route, for when CI cannot deploy, and needs the owner's go-ahead. It only typechecks, applies **all** pending migrations to production and deploys your current checkout. Use a clean, up-to-date `main`, run the checks under Before You Call It Done first, and `npm run smoke:prod` and `npm run ping` after.
 
 ## Staging
 
@@ -66,14 +67,15 @@ D1 bills **rows read**, not queries. `COGS-REPORT.md`, `cost-ceiling.md` and `do
 
 - `WHERE site_id = ?` with no time bound reads a site's whole history on every call. Use `LIMIT 1` to test existence, and `MIN(col)` for extremes: `MIN(fn(col))` cannot use the index.
 - D1 has a hard cap of 10 GB per database, and Beam has no retention policy, so rows only leave when a site is deleted.
-- KV writes are the tightest budget. Do not fix a D1 read cost by adding a KV write; defer the work or skip it.
+- KV writes cost far more per operation than D1 row reads. Do not fix a D1 read cost by adding a KV write; defer the work or skip it.
 
 ## Local Development
 
 - Use `npm run dev`, not plain `npx wrangler dev`. Pages load `beam.js` from `PUBLIC_BASE_URL`, which defaults to production, so a server started without it sends your page views to Beam's real analytics. `npm run dev` and the smoke suite both set it to localhost.
-- The smoke suite reuses whatever is listening on port 8787 and otherwise starts its own server there.
+- The smoke suite reuses whatever is listening on port 8787 and otherwise starts its own server there. With several worktrees, that may be another session's code: check the server is yours, or wait for the port.
 - The `routes` block in `wrangler.toml` makes `wrangler dev` rewrite request URLs to `beam.keylightdigital.dev`. The legacy-domain redirect in `src/index.ts` therefore skips `http://` requests; keep that check.
 - Local KV persists in `.wrangler/state/v3/kv/`, and expired entries come back as active after a restart. If rate-limit behavior looks wrong locally, stop the server and delete the expired blobs there. (Signup allows 10 per IP per hour and skips localhost.)
+- A new worktree has no `.env`. For staging, set `BEAM_STAGING_URL` in the shell; do not copy the file.
 - UX audit tests: `npx playwright test test/smoke/ux-audit.spec.ts --project=desktop`.
 
 ## Key Files
@@ -86,8 +88,8 @@ D1 bills **rows read**, not queries. `COGS-REPORT.md`, `cost-ceiling.md` and `do
 | `src/lib/` | Shared logic; look here before writing a helper |
 | `src/middleware/attribution.ts` | First-touch attribution capture (`beam_first_touch` cookie) |
 | `src/lib/pricing.ts` | Pro prices |
-| `wrangler.toml` | Bindings and config for local dev |
-| `wrangler-noroutesdeploy.toml` | Config used for production deploys (CI and `deploy.sh`) |
+| `wrangler.toml` | Names the **production** Worker, D1 and KV. Used by `npm run dev`, and by any wrangler command without `--config` |
+| `wrangler-noroutesdeploy.toml` | Production deploys (CI and `deploy.sh`) |
 | `wrangler.staging.toml` | Staging config |
 | `migrations/` | D1 SQL migrations |
 | `ping-sitemap.sh` | Post-deploy search engine ping |
@@ -115,7 +117,7 @@ Every new indexable page needs all of these in the same PR:
 
 - Plan limits are `Free: 1 site / 50,000 pageviews` and `Pro: unlimited sites / 500,000 pageviews`. Take prices from `src/lib/pricing.ts`. `test/public-pricing-copy.test.ts` crawls the sitemap for stale limits and prices; `/changelog` is exempt because it is historical.
 - After a pricing or trust copy fix, also check the live sitemap pages, not just the local test.
-- Privacy claims must match what the code does, including what reaches Sentry, Stripe and Resend. "We never store IPs" is true of Beam's analytics only: Sentry receives visitor IPs, and the privacy policy says so.
+- Privacy claims must match what the code does, including what reaches Sentry, Stripe and Resend. "We never store IPs" is true of Beam's analytics only: Sentry receives visitor IPs (the privacy policy says so), and the signup and login rate limits keep them in KV for up to an hour.
 - Check claims about competitors against their current site before publishing. We have shipped wrong ones about free plans.
 
 ## Structured Data Guardrail
