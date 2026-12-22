@@ -13,7 +13,7 @@ const isProduction = new URL(BASE_URL).hostname === 'beam-privacy.com'
 // Pages embed Beam's own tracker from PUBLIC_BASE_URL, which defaults to
 // https://beam-privacy.com. Without this override every local run sends its
 // pageviews to production analytics.
-const LOCAL_SERVER_COMMAND = `npx wrangler dev --port 8787 --var PUBLIC_BASE_URL:${DEFAULT_LOCAL_URL}`
+const LOCAL_SERVER_COMMAND = `npx wrangler dev --port 8787 --var PUBLIC_BASE_URL:${DEFAULT_LOCAL_URL} --var OWNER_EMAILS:smoke-owner@example.com`
 
 export default defineConfig({
   testDir: './test/smoke',

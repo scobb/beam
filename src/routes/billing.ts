@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { captureException } from '@sentry/cloudflare'
 import type { Env, AuthUser } from '../types'
-import { layout, escHtml } from './dashboard'
+import { dashboardPage, escHtml } from './dashboard'
 import { createApiKey, hashApiKey } from '../lib/apiKeys'
 import { getPublicBaseUrl } from '../lib/publicUrl'
 import { normalizeLaunchOfferCode, resolveLaunchOffer } from '../lib/launchOffers'
@@ -276,7 +276,7 @@ billing.get('/dashboard/billing', async (c) => {
       ` : ''}
     </div>`
 
-  return c.html(layout('Billing', '/dashboard/billing', content))
+  return dashboardPage(c, 'Billing', '/dashboard/billing', content)
 })
 
 billing.post('/dashboard/billing/api-key/generate', async (c) => {
@@ -492,7 +492,7 @@ billing.get('/dashboard/billing/success', async (c) => {
         </a>
       </div>
     </div>`
-  return c.html(layout('Welcome to Pro!', '/dashboard/billing', content))
+  return dashboardPage(c, 'Welcome to Pro!', '/dashboard/billing', content)
 })
 
 // ── Stripe webhook (/api/webhooks/stripe) ─────────────────────────────────────

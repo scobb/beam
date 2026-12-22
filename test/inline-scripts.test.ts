@@ -73,7 +73,7 @@ async function dashboardPages(siteName = SITE_NAME, visitorText = "/bob's-page")
   }
   db.prepare("INSERT INTO goals (id, site_id, name, match_pattern, created_at) VALUES ('g1', 's1', ?, '/thanks', ?)").run(`${siteName} goal`, now)
   const kv = { get: async () => null, put: async () => undefined, list: async () => ({ keys: [] }), delete: async () => undefined }
-  const env = { DB: d1, KV: kv, BEAM_JWT_SECRET: 'jwt_test', PUBLIC_BASE_URL: 'https://beam-privacy.com' }
+  const env = { DB: d1, KV: kv, BEAM_JWT_SECRET: 'jwt_test', PUBLIC_BASE_URL: 'https://beam-privacy.com', OWNER_EMAILS: 'owner@gmail.com' }
   const owner = await createJWT({ sub: 'u1', email: 'owner@gmail.com', plan: 'pro' }, 'jwt_test')
   const newUser = await createJWT({ sub: 'new', email: 'new@gmail.com', plan: 'free' }, 'jwt_test')
   const executionCtx = { waitUntil: () => undefined, passThroughOnException: () => undefined, props: {} }
