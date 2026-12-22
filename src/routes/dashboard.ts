@@ -371,9 +371,7 @@ export function layout(title: string, currentPath: string, content: string, seoC
 dashboard.get('/dashboard', async (c) => {
   const user = c.get('user')
 
-  // Fetch plan from DB (JWT may be stale after upgrade)
-  const dbUser = await c.env.DB.prepare('SELECT plan FROM users WHERE id = ?').bind(user.sub).first<{ plan: string }>()
-  const plan = dbUser?.plan ?? 'free'
+  const plan = user.plan
   const isPro = plan === 'pro'
 
   const sites = await c.env.DB.prepare(
@@ -3081,10 +3079,7 @@ dashboard.get('/dashboard/sites/:id/goals', async (c) => {
 
   if (!site) return c.redirect('/dashboard/sites')
 
-  const dbUser = await c.env.DB.prepare(
-    'SELECT plan FROM users WHERE id = ?'
-  ).bind(user.sub).first<{ plan: string }>()
-  const isPro = (dbUser?.plan ?? 'free') === 'pro'
+  const isPro = user.plan === 'pro'
 
   const goals = await c.env.DB.prepare(
     'SELECT id, name, match_pattern, created_at FROM goals WHERE site_id = ? ORDER BY created_at DESC'
@@ -3991,8 +3986,7 @@ dashboard.get('/dashboard/sites/:id/export', async (c) => {
 
   if (!site) return c.redirect('/dashboard/sites')
 
-  const dbUser = await c.env.DB.prepare('SELECT plan FROM users WHERE id = ?').bind(user.sub).first<{ plan: string }>()
-  const isPro = (dbUser?.plan ?? 'free') === 'pro'
+  const isPro = user.plan === 'pro'
 
   // Default date range: last 30 days
   const now = new Date()
@@ -4052,9 +4046,7 @@ dashboard.post('/dashboard/sites/:id/export', async (c) => {
 
   if (!site) return c.redirect('/dashboard/sites')
 
-  // Re-read plan from DB — not JWT
-  const dbUser = await c.env.DB.prepare('SELECT plan FROM users WHERE id = ?').bind(user.sub).first<{ plan: string }>()
-  if ((dbUser?.plan ?? 'free') !== 'pro') {
+  if (user.plan !== 'pro') {
     return c.redirect(`/dashboard/sites/${siteId}/export`)
   }
 

@@ -3,6 +3,7 @@ import { ALERT_HISTORY_DAYS, detectSpike, detectTrackingStopped, type TrackingSt
 import { generateSiteInsights, SMALL_BASELINE, type SiteInsights } from './lib/insights'
 import { getPublicBaseUrl } from './lib/publicUrl'
 import { signUnsubscribe } from './routes/digest'
+import { getJwtSecret } from './lib/session'
 import { deleteExpiredSalts } from './lib/visitorHash'
 import { PAGEVIEW_VISITOR_KEY_SQL } from './lib/visitorKey'
 
@@ -135,7 +136,7 @@ async function sendDigestEmail(
   if (!resendKey) return
   const baseUrl = getPublicBaseUrl(env)
 
-  const secret = env.BEAM_JWT_SECRET ?? 'dev-secret-changeme'
+  const secret = getJwtSecret(env)
   const unsubToken = await signUnsubscribe(user.id, secret)
   const unsubUrl = `${baseUrl}/api/digest/unsubscribe?token=${unsubToken}`
   const dashUrl = `${baseUrl}/dashboard/sites/${siteId}`
@@ -314,7 +315,7 @@ async function deliverDigest(
 
 async function sendMultiSiteDigestEmail(env: Env, user: DigestUser, sites: SiteWeek[]): Promise<void> {
   const baseUrl = getPublicBaseUrl(env)
-  const secret = env.BEAM_JWT_SECRET ?? 'dev-secret-changeme'
+  const secret = getJwtSecret(env)
   const unsubToken = await signUnsubscribe(user.id, secret)
   const unsubUrl = `${baseUrl}/api/digest/unsubscribe?token=${unsubToken}`
   const dashUrl = `${baseUrl}/dashboard`
