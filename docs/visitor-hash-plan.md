@@ -1,6 +1,9 @@
 # Plan: salted-hash unique visitors
 
-Status: proposed, 2026-12-04. Implementer: Claude (agent), owner approves each phase.
+Status: hashes written since 2026-12-05; phase 4 (the read-side switch) takes effect on `VISITOR_ID_FROM`
+in `src/lib/visitorKey.ts`. That constant is the only place the date is set. It
+must be a UTC day that hasn't started when it deploys. The rest of this document
+is the original plan from 2026-12-04.
 Blocks: the saasbrowser.com reply on unique-visitor accuracy (held until phase 4 ships).
 
 ## Goal
