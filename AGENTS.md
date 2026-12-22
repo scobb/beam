@@ -28,6 +28,13 @@ npm run test:smoke    # Playwright against a local server, desktop and mobile
 - CI does not notify search engines. Run `npm run ping` after a production deploy (see Sitemap Ping).
 - `npm run deploy` is the manual route, for when CI cannot deploy. It only typechecks, applies **all** pending migrations to production and deploys your current checkout. Use a clean, up-to-date `main`, run the checks under Before You Call It Done first, and `npm run smoke:prod` and `npm run ping` after.
 
+**If the migration check blocks a deploy** (every step here needs the owner's go-ahead):
+
+- **It cannot check** (expired token, missing permission, D1 outage): fix the token or wait, then re-run the failed job. If it cannot wait, confirm that production has every file in `migrations/` with `npx wrangler d1 migrations list beam-db --remote`, using your own Cloudflare login, or in the dashboard's D1 console. Then deploy from a clean, up-to-date `main`, which skips the check and applies nothing: `npx wrangler deploy --config wrangler-noroutesdeploy.toml --outdir dist --upload-source-maps --var "SENTRY_RELEASE:$(git rev-parse HEAD)"`. If you cannot confirm the schema, do not deploy. Run `npm run smoke:prod` after. Do not use `npm run deploy` here: it applies every pending migration.
+- **The pending migration is unwanted:** revert it on `main`, together with the code that needs it. If production already has it, reverting the file does not undo the schema change; write a new migration for that.
+
+**If a bad release is live:** `npx wrangler rollback --config wrangler-noroutesdeploy.toml` puts back the previous version without waiting for CI. It does not undo migrations, so check that the older code works with the current schema. Then revert the change on `main`, or the next merge deploys it again.
+
 ## Staging
 
 `npm run deploy:staging` deploys your checkout to the `beam-staging` Worker, which has its own D1 (`beam-db-staging`) and KV. `npm run smoke:staging` then runs the full smoke suite against it, desktop and mobile. Try risky changes and new migrations there before merging, because merging to `main` deploys production.

@@ -57,7 +57,7 @@ async function appliedMigrations(databaseId: string): Promise<Set<string>> {
         'If it already has that permission, the token is expired or revoked.')
     }
     const rows = body?.result?.[0]?.results
-    if (status === 200 && body.success === true && Array.isArray(rows)) {
+    if (status === 200 && body?.success === true && Array.isArray(rows)) {
       return new Set(rows.map((row: { name: string }) => row.name))
     }
     // Status and codes only: these logs are public.

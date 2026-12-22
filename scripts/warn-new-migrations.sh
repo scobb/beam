@@ -14,7 +14,7 @@ if [ -z "$added" ]; then
 fi
 
 while IFS= read -r file; do
-  echo "::warning file=$file,line=1,title=Apply this migration before merging::CI does not apply D1 migrations. The deploy will stop after merging until this one is applied to production."
+  echo "::warning file=$file,line=1,title=Apply this migration before merging::CI does not apply D1 migrations. After merging, the deploy will stop unless this one is already applied to production."
 done <<< "$added"
 
 {

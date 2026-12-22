@@ -16,8 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # On a pull request HEAD is a merge commit; its first parent is main.
-          fetch-depth: 2
+          # Full history. The migration warning needs main, the first parent of
+          # a pull request's merge commit, and tests may read older commits.
+          fetch-depth: 0
 
       - name: Warn about new migrations
         if: github.event_name == 'pull_request'

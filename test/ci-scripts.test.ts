@@ -15,7 +15,7 @@ const LOCAL = readdirSync('migrations').filter(name => name.endsWith('.sql'))
 const EXTRA = ['0017_not_in_this_checkout.sql', '0018_not_in_this_checkout.sql']
 
 /** Runs the real script against a stand-in for the Cloudflare API. */
-async function checkMigrations(replies: { status: number; body: unknown }[]) {
+async function checkMigrations(replies: { status: number; body: unknown }[], env: Record<string, string> = {}) {
   const requests: { url: string; sql: string }[] = []
   const server = createServer((req, res) => {
     let data = ''
@@ -23,7 +23,7 @@ async function checkMigrations(replies: { status: number; body: unknown }[]) {
     req.on('end', () => {
       const reply = replies[Math.min(requests.length, replies.length - 1)]!
       requests.push({ url: req.url ?? '', sql: JSON.parse(data).sql })
-      res.writeHead(reply.status, { 'Content-Type': 'application/json' }).end(JSON.stringify(reply.body))
+      res.writeHead(reply.status, { 'Content-Type': 'application/json' }).end(typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body))
     })
   })
   await new Promise<void>(done => server.listen(0, '127.0.0.1', done))
@@ -31,6 +31,7 @@ async function checkMigrations(replies: { status: number; body: unknown }[]) {
     env: {
       ...process.env, CLOUDFLARE_API_TOKEN: 'test-token', CLOUDFLARE_ACCOUNT_ID: 'test-account',
       CLOUDFLARE_API_BASE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+      ...env,
     },
   })
   let output = ''
@@ -85,6 +86,31 @@ test('migration check retries API errors, then stops without printing their text
   assert.ok(!failed.output.includes('private detail'))
 })
 
+test('migration check stops the deploy on every reply it cannot trust', async () => {
+  const ok = applied(LOCAL)
+  const [unsuccessful, malformed, htmlThenOk] = await Promise.all([
+    // Complete rows, but the API says the query failed.
+    checkMigrations([{ status: 200, body: { ...ok.body, success: false } }]),
+    // Throws somewhere unplanned: must still not exit 0.
+    checkMigrations([{ status: 200, body: { success: true, result: [{ results: [null] }] } }]),
+    checkMigrations([{ status: 200, body: '<html>' }, ok]),
+  ])
+  assert.equal(unsuccessful.code, 2, unsuccessful.output)
+  assert.equal(malformed.code, 2, malformed.output)
+  assert.match(malformed.output, /unexpected error/)
+  assert.equal(htmlThenOk.code, 0, htmlThenOk.output)
+  assert.equal(htmlThenOk.requests.length, 2)
+})
+
+test('migration check stops the deploy when a secret is missing', async () => {
+  for (const name of ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID']) {
+    const { code, output, requests } = await checkMigrations([applied(LOCAL)], { [name]: '' })
+    assert.equal(code, 2, output)
+    assert.match(output, /secret missing/)
+    assert.equal(requests.length, 0)
+  }
+})
+
 // ── scripts/warn-new-migrations.sh ──────────────────────────────────────────
 
 test('new migrations in a pull request get a warning; edits and other files do not', () => {
@@ -115,12 +141,15 @@ test('new migrations in a pull request get a warning; edits and other files do n
 interface FakeIssue { number: number; title: string; body: string; state: string; user: { login: string }; comments: string[] }
 
 /** An in-memory GitHub, so consecutive runs see each other's issues. */
-function fakeGitHub(jobs: unknown[] | null) {
+function fakeGitHub(jobs: unknown[] | null, passedRuns: number[] = []) {
   const issues: FakeIssue[] = []
   const fetchFn = (async (input: string, init: RequestInit) => {
     const path = new URL(input).pathname.replace('/repos/o/r', '')
     const body = init.body ? JSON.parse(String(init.body)) : {}
     const issue = issues.find(i => path.startsWith(`/issues/${i.number}`))
+    if (path.startsWith('/actions/workflows/')) {
+      return jobs ? Response.json({ workflow_runs: passedRuns.map(run_number => ({ run_number })) }) : new Response('', { status: 500 })
+    }
     if (path.startsWith('/actions/')) return jobs ? Response.json({ jobs }) : new Response('', { status: 500 })
     if (init.method === 'GET') return Response.json(issues.filter(i => i.state === 'open'))
     if (issue && path.endsWith('/comments')) { issue.comments.push(body.body); return Response.json({}) }
@@ -142,7 +171,7 @@ const deployJob = (deployStep: string, lastStep: string) => [{
 }]
 
 test('repeated failures on main share one issue, and the next good run closes it', async () => {
-  const { issues, fetchFn } = fakeGitHub(deployJob('failure', 'skipped'))
+  const { issues, fetchFn } = fakeGitHub(deployJob('skipped', 'skipped'))
   await reportMainRun(run(1), fetchFn)
   assert.equal(issues.length, 0)
 
@@ -151,7 +180,12 @@ test('repeated failures on main share one issue, and the next good run closes it
   assert.equal(issues.length, 1)
   assert.equal(issues[0]!.title, TITLE)
   assert.equal(issues[0]!.comments.length, 1)
-  assert.match(issues[0]!.body, /was not deployed[^]*failure at step "Deploy"/)
+  assert.match(issues[0]!.body, /was not deployed/)
+
+  // Run 2 failing again late comments, but run 3 stays the one on record.
+  await reportMainRun(run(2, 'failure'), fetchFn)
+  assert.equal(issues[0]!.comments.length, 2)
+  assert.match(issues[0]!.body, /<!-- failed-run:3 -->/)
 
   // Run 1 finishing late must not hide run 3's failure.
   await reportMainRun(run(1), fetchFn)
@@ -170,6 +204,26 @@ test('the issue says so when the failure came after the deploy', async () => {
   assert.match(issues[0]!.body, /\*\*was deployed\*\*/)
 })
 
+test('the issue claims "not deployed" only when the Deploy step never started', async () => {
+  const status = async (jobs: unknown[]) => {
+    const { issues, fetchFn } = fakeGitHub(jobs)
+    await reportMainRun(run(1, 'failure'), fetchFn)
+    return /\*\*(was deployed|was not deployed|may have been deployed)\*\*/.exec(issues[0]!.body)?.[1]
+  }
+  assert.equal(await status(deployJob('failure', 'skipped')), 'may have been deployed')
+  assert.equal(await status(deployJob('cancelled', 'skipped')), 'may have been deployed')
+  assert.equal(await status(deployJob('skipped', 'skipped')), 'was not deployed')
+  assert.equal(await status([{ name: 'Typecheck & Test', conclusion: 'failure', steps: [] }]), 'was not deployed')
+})
+
+test('a failure older than the newest passing run is not reported', async () => {
+  const { issues, fetchFn } = fakeGitHub(deployJob('failure', 'skipped'), [4, 6])
+  await reportMainRun(run(5, 'failure'), fetchFn)
+  assert.equal(issues.length, 0)
+  await reportMainRun(run(7, 'failure'), fetchFn)
+  assert.equal(issues.length, 1)
+})
+
 test('a failure is still reported when job details are unavailable', async () => {
   const { issues, fetchFn } = fakeGitHub(null)
   await reportMainRun(run(1, 'failure'), fetchFn)
@@ -186,6 +240,35 @@ test('an issue opened by someone else with the same title is left alone', async 
   assert.equal(issues[0]!.comments.length, 0)
 })
 
-test('the step the report looks for exists in the workflow', () => {
-  assert.match(readFileSync('.github/workflows/ci.yml', 'utf8'), /^ {6}- name: Deploy$/m)
+// ── .github/workflows/ci.yml ────────────────────────────────────────────────
+// Edits that would quietly switch off the check or the alert.
+
+/** The lines of one job, without comments. */
+function job(id: string): string {
+  const workflow = readFileSync('.github/workflows/ci.yml', 'utf8').replace(/^ *#.*\n/gm, '')
+  const text = new RegExp(`^  ${id}:\\n((?: {4}.*\\n|\\n)+)`, 'm').exec(workflow)?.[1]
+  assert.ok(text, `no job ${id}`)
+  return text
+}
+
+test('the deploy job cannot reach Deploy without passing the migration check', () => {
+  const deploy = job('deploy')
+  const steps = deploy.split(/^ {6}- /m).slice(1)
+  const check = steps.findIndex(step => /^ {8}run: npx tsx scripts\/check-migrations\.ts$/m.test(step))
+  const publish = steps.findIndex(step => step.startsWith('name: Deploy\n'))
+  assert.ok(check >= 0 && publish > check)
+  assert.equal(steps.findIndex(step => step.includes('wrangler deploy')), publish)
+  assert.doesNotMatch(deploy, /continue-on-error/)
+  // An `if:` could skip the check, or run Deploy after the check failed.
+  assert.doesNotMatch(steps[check]!, /^(?: {8})?if:/m)
+  assert.doesNotMatch(steps[publish]!, /^(?: {8})?if:/m)
+})
+
+test('main failures are always reported', () => {
+  const report = job('report-main')
+  assert.match(report, /^ {4}if: always\(\) && github\.ref == 'refs\/heads\/main' && github\.event_name == 'push'$/m)
+  assert.match(report, /^ {4}needs: \[check, deploy, smoke-prod\]$/m)
+  assert.match(report, /^ {6}issues: write$/m)
+  assert.match(report, /^ {8}run: node scripts\/report-main-run\.ts$/m)
+  assert.doesNotMatch(report, /continue-on-error/)
 })

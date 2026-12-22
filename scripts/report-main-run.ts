@@ -26,6 +26,11 @@ export interface Run {
 interface Job { name: string; conclusion: string | null; steps?: { name: string; conclusion: string | null }[] }
 interface Issue { number: number; title: string; body: string | null; user: { login: string }; pull_request?: unknown }
 
+/** The newest failed run recorded in an issue this script wrote. */
+function failedRunOf(issue: Issue): number {
+  return Number(/<!-- failed-run:(\d+) -->/.exec(issue.body ?? '')?.[1] ?? 0)
+}
+
 export async function reportMainRun(run: Run, fetchFn: typeof fetch = fetch): Promise<string> {
   async function github<T>(method: string, path: string, body?: unknown): Promise<T> {
     const res = await fetchFn(`${run.api}/repos/${run.repo}${path}`, {
@@ -49,14 +54,20 @@ export async function reportMainRun(run: Run, fetchFn: typeof fetch = fetch): Pr
     let closed = 0
     for (const issue of open) {
       // Runs can overlap: an older run finishing late must not hide a newer failure.
-      const failedRun = Number(/<!-- failed-run:(\d+) -->/.exec(issue.body ?? '')?.[1] ?? 0)
-      if (failedRun > run.runNumber) continue
+      if (failedRunOf(issue) > run.runNumber) continue
       await github('POST', `/issues/${issue.number}/comments`, { body: `Fixed: every job passed in ${runLink}, including the deploy.` })
       await github('PATCH', `/issues/${issue.number}`, { state: 'closed', state_reason: 'completed' })
       closed++
     }
     return `main is healthy; closed ${closed} issue(s)`
   }
+
+  // A newer run has already passed, so this failure is out of date. If the
+  // lookup fails, report anyway.
+  const newestPass = await github<{ workflow_runs: { run_number: number }[] }>('GET',
+    '/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=10')
+    .then(res => Math.max(0, ...res.workflow_runs.map(r => r.run_number)), () => 0)
+  if (newestPass > run.runNumber) return `not reported: run ${newestPass} is newer and passed`
 
   // Extra detail only: if this lookup fails, still report.
   const jobs = await github<{ jobs: Job[] }>('GET', `/actions/runs/${run.runId}/jobs?per_page=100`)
@@ -66,12 +77,14 @@ export async function reportMainRun(run: Run, fetchFn: typeof fetch = fetch): Pr
     const step = job.steps?.find(s => s.conclusion === 'failure' || s.conclusion === 'cancelled')
     return [`- **${job.name}**: ${job.conclusion}${step ? ` at step "${step.name}"` : ''}`]
   })
-  const deployed = jobs.some(job => job.steps?.some(s => s.name === 'Deploy' && s.conclusion === 'success'))
-  const status = deployed
+  // wrangler uploads the new version before it finishes, so a Deploy step that
+  // started and then failed may still have changed production.
+  const deployStep = jobs.flatMap(job => job.steps ?? []).find(step => step.name === 'Deploy')
+  const status = deployStep?.conclusion === 'success'
     ? 'This commit **was deployed**, but something after the deploy failed.'
-    : jobs.length > 0
-      ? 'This commit **was not deployed**. Production is still running an earlier version.'
-      : 'Check the run to see whether this commit was deployed.'
+    : jobs.length > 0 && (!deployStep || deployStep.conclusion === 'skipped')
+      ? 'This commit **was not deployed**.'
+      : 'This commit **may have been deployed**. Check which version is live in the Cloudflare dashboard.'
   const report = [
     `CI failed on main for ${run.sha} in ${runLink}.`, status,
     (failed.length > 0 ? failed : notOk.map(([id, job]) => `- **${id}**: ${job.result}`)).join('\n'),
@@ -83,9 +96,10 @@ export async function reportMainRun(run: Run, fetchFn: typeof fetch = fetch): Pr
     const created = await github<Issue>('POST', '/issues', { title: TITLE, body, assignees: [run.owner] })
     return `opened issue #${created.number}`
   }
-  // The body shows the latest failure; the comment is what notifies people.
+  // The comment is what notifies people. The body shows the newest failed run,
+  // so an older run finishing late must not replace it.
   await github('POST', `/issues/${issue.number}/comments`, { body: report })
-  await github('PATCH', `/issues/${issue.number}`, { body })
+  if (run.runNumber >= failedRunOf(issue)) await github('PATCH', `/issues/${issue.number}`, { body })
   return `updated issue #${issue.number}`
 }
 
