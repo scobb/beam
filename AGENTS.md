@@ -60,6 +60,13 @@ npm run test:smoke    # Playwright against a local server, desktop and mobile
 - Count visitors with the shared SQL in `src/lib/visitorKey.ts`; do not write another visitor expression.
 - Crawlers and bursts on `/public/` have used up D1 capacity before. Keep `src/lib/publicDashboardGuard.ts` and `src/lib/d1Overload.ts` in the path of any new public analytics view.
 
+## Bot Filter on /api/collect
+
+`src/lib/collectBotFilter.ts` counts hits from self-declared bots and headless browsers in the Analytics Engine dataset `beam_collect_bots`. It is report-only until `COLLECT_BOT_FILTER = "enforce"` is set under `[vars]` in `wrangler-noroutesdeploy.toml`.
+
+- Never drop a hit for being unusual, including a missing `Origin`. Add a drop reason only for something no real visitor's browser sends.
+- With `enforce` on, Playwright's default headless browser is not counted, so any check that posts a real hit needs an ordinary User-Agent.
+
 ## D1 and KV Cost
 
 D1 bills **rows read**, not queries. `COGS-REPORT.md`, `cost-ceiling.md` and `docs/cogs-analysis.md` estimate from query counts and are wrong by orders of magnitude; use D1 Insights for real figures.
