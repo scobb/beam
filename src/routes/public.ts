@@ -31,10 +31,11 @@ import {
 import {
   computeGoalSummaries,
   displayReferrerSource,
+  goalTrendText,
   type GoalRecord,
 } from '../lib/goals'
 import { withD1OverloadFallback } from '../lib/d1Overload'
-import { PAGEVIEW_VISITOR_KEY_SQL } from '../lib/visitorKey'
+import { PAGEVIEW_VISITOR_KEY_SQL, VISITOR_COUNT_CHANGE_NOTE, visitorCountsComparable } from '../lib/visitorKey'
 
 const publicDash = new Hono<{ Bindings: Env }>()
 type PublicContext<P extends string = string> = Context<{ Bindings: Env }, P>
@@ -282,7 +283,7 @@ async function renderPublicDashboardHtml(
   const activeKeys = await c.env.KV.list({ prefix: `active:${siteId}:` })
   const activeVisitors = activeKeys.keys.length
 
-  // Non-PII unique visitor key (see lib/visitorKey.ts)
+  // Shared unique-visitor key (see lib/visitorKey.ts)
   const uvExpr = PAGEVIEW_VISITOR_KEY_SQL
 
   const batchRes = await c.env.DB.batch([
@@ -544,9 +545,7 @@ async function renderPublicDashboardHtml(
             : trend < 0
               ? 'text-red-600'
               : 'text-gray-500'
-        const trendText = trend === null
-          ? 'No previous period data'
-          : `${trend > 0 ? '+' : ''}${trend.toFixed(1)}% vs previous period`
+        const trendText = goalTrendText(summary)
         return `
           <div class="bg-white rounded-xl border border-gray-200 p-5">
             <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Conversion Goal</p>
@@ -653,6 +652,9 @@ async function renderPublicDashboardHtml(
         <p class="text-gray-400 text-sm mt-2">There are no pageviews in this time range. Try a wider range to see historical data.</p>
       </div>
     ` : `
+      ${visitorCountsComparable(previousStartISO, endISO) ? '' : `
+    <p class="mb-4 text-sm text-gray-600" data-visitor-count-note>${escHtml(VISITOR_COUNT_CHANGE_NOTE)} <a href="/how-it-works#unique-visitors" class="text-indigo-600 hover:underline">How visitors are counted</a></p>`}
+
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         ${statCard('Unique Visitors', uniqueVisitors.toLocaleString())}
         ${statCard('Total Pageviews', totalPageviews.toLocaleString())}

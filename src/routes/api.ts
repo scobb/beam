@@ -5,7 +5,7 @@ import { hashApiKey } from '../lib/apiKeys'
 import { displayReferrerSource } from '../lib/goals'
 import { getPublicBaseUrl } from '../lib/publicUrl'
 import type { Env } from '../types'
-import { PAGEVIEW_VISITOR_KEY_SQL } from '../lib/visitorKey'
+import { PAGEVIEW_VISITOR_KEY_SQL, VISITOR_ID_FROM_LABEL } from '../lib/visitorKey'
 
 const api = new Hono<{ Bindings: Env }>()
 const BEAM_SITE_ID_FALLBACK = 'dfa32f6b-0775-43df-a2c4-eb23787e5f03'
@@ -122,6 +122,7 @@ api.get('/docs/api', (c) => {
     "Direct": { "visitors": 98, "pageviews": 190 }
   }
 }</code></pre>
+      <p class="text-sm text-gray-600 mt-3"><strong>Visitor counts change on ${VISITOR_ID_FROM_LABEL} (UTC).</strong> From that date, <code class="bg-gray-100 px-1 rounded">uniqueVisitors</code> and every <code class="bg-gray-100 px-1 rounded">visitors</code> field use a <a href="/how-it-works#unique-visitors" class="text-indigo-600 hover:underline">more accurate method</a> and will usually be higher. Earlier dates are not recalculated, so a range that includes both mixes the two methods. Pageviews and the response format don't change.</p>
     </section>
 
     <section class="mt-6 bg-white border border-gray-200 rounded-xl p-5">

@@ -175,7 +175,7 @@ function dateBucket(timestamp: string): string {
   return timestamp.slice(0, 10)
 }
 
-// Mirrors PAGEVIEW_VISITOR_KEY_SQL in src/lib/visitorKey.ts: one visitor per
+// Demo rows are generated and have no IP to hash, so a demo visitor is one
 // date|country|browser|screen width, with no page path.
 function demoVisitorKey(pageview: DemoPageview): string {
   return `${dateBucket(pageview.timestamp)}|${pageview.country}|${pageview.browser}|${pageview.screenWidth}`

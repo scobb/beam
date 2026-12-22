@@ -31,6 +31,7 @@ import {
 import {
   computeGoalSummaries,
   displayReferrerSource,
+  goalTrendText,
   normalizeGoalPattern,
   type GoalRecord,
 } from '../lib/goals'
@@ -48,7 +49,7 @@ import {
   resolveImportCoverageWindow,
   type ImportCoverageWindow,
 } from '../lib/historicalImports'
-import { PAGEVIEW_VISITOR_KEY_SQL } from '../lib/visitorKey'
+import { PAGEVIEW_VISITOR_KEY_SQL, VISITOR_COUNT_CHANGE_NOTE, visitorCountsComparable } from '../lib/visitorKey'
 
 const dashboard = new Hono<{ Bindings: Env; Variables: { user: AuthUser } }>()
 const INSTALLATION_RECENT_WINDOW_MINUTES = 15
@@ -3135,9 +3136,7 @@ dashboard.get('/dashboard/sites/:id/goals', async (c) => {
         : trend < 0
           ? 'text-red-600'
           : 'text-gray-500'
-    const trendText = trend === null
-      ? 'No previous period data'
-      : `${trend > 0 ? '+' : ''}${trend.toFixed(1)}% vs previous period`
+    const trendText = goalTrendText(summary)
 
     return `
       <tr class="border-b border-gray-100 last:border-0">
@@ -3169,6 +3168,9 @@ dashboard.get('/dashboard/sites/:id/goals', async (c) => {
       </div>
 
       ${banner}
+
+      ${(goals.results ?? []).length === 0 || visitorCountsComparable(previousStartISO, window.endISO) ? '' : `
+      <p class="mb-4 text-sm text-gray-600" data-visitor-count-note>${escHtml(VISITOR_COUNT_CHANGE_NOTE)} <a href="/how-it-works#unique-visitors" class="text-indigo-600 hover:underline">How visitors are counted</a></p>`}
 
       <div class="bg-white rounded-xl border border-gray-200 p-5 mb-5">
         <div class="flex items-center justify-between gap-3 mb-3">
@@ -3364,7 +3366,7 @@ dashboard.get('/dashboard/sites/:id/analytics', async (c) => {
   const startISO = window.startISO
   const endISO = window.endISO
 
-  // Non-PII unique visitor key (see lib/visitorKey.ts)
+  // Shared unique-visitor key (see lib/visitorKey.ts)
   const uvExpr = PAGEVIEW_VISITOR_KEY_SQL
 
   const batchRes = await c.env.DB.batch([
@@ -3658,9 +3660,7 @@ dashboard.get('/dashboard/sites/:id/analytics', async (c) => {
             : trend < 0
               ? 'text-red-600'
               : 'text-gray-500'
-        const trendText = trend === null
-          ? 'No previous period data'
-          : `${trend > 0 ? '+' : ''}${trend.toFixed(1)}% vs previous period`
+        const trendText = goalTrendText(summary)
         return `
           <div class="bg-white rounded-xl border border-gray-200 p-5">
             <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Conversion Goal</p>
@@ -3793,6 +3793,9 @@ dashboard.get('/dashboard/sites/:id/analytics', async (c) => {
           </div>
         </div>
       ` : `
+        ${visitorCountsComparable(previousStartISO, endISO) ? '' : `
+      <p class="mb-4 text-sm text-gray-600" data-visitor-count-note>${escHtml(VISITOR_COUNT_CHANGE_NOTE)} <a href="/how-it-works#unique-visitors" class="text-indigo-600 hover:underline">How visitors are counted</a></p>`}
+
         ${insightsCardHtml}
 
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
@@ -4024,7 +4027,7 @@ dashboard.get('/dashboard/sites/:id/export', async (c) => {
                   class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm" />
               </div>
             </div>
-            <p class="text-xs text-gray-400">CSV columns: timestamp, path, referrer, country, device_type, browser, screen_width, language, utm_source, utm_medium, utm_campaign</p>
+            <p class="text-xs text-gray-400">CSV columns: timestamp, path, referrer, country, device_type, browser, screen_width, language, utm_source, utm_medium, utm_campaign. The visitor hash isn't included, so unique visitor counts can't be recalculated from the file.</p>
             <button type="submit" class="w-full bg-indigo-600 text-white rounded-lg py-2 font-medium hover:bg-indigo-700 transition text-sm">
               Download CSV
             </button>

@@ -1,6 +1,6 @@
 import { buildAnalyticsWindow, type AnalyticsRange } from './analytics'
 import { displayReferrerSource, type GoalRecord } from './goals'
-import { PAGEVIEW_VISITOR_KEY_SQL } from './visitorKey'
+import { PAGEVIEW_VISITOR_KEY_SQL, visitorCountsComparable } from './visitorKey'
 
 const UV_EXPR = PAGEVIEW_VISITOR_KEY_SQL
 
@@ -83,6 +83,8 @@ export interface InsightCompositionInput {
   devicesPrevious: Map<string, number>
   peak: { key: string; count: number } | null
   goalComparisons?: GoalComparison[]
+  /** False when the two periods count visitors differently: skip every visitor change. */
+  visitorsComparable?: boolean
 }
 
 function periodLabel(range: AnalyticsRange): string {
@@ -179,7 +181,8 @@ function fallbackTrafficSummary(
   previousPv: number,
   currentUv: number,
   previousUv: number,
-  range: AnalyticsRange
+  range: AnalyticsRange,
+  visitorsComparable: boolean
 ): string[] {
   const period = periodLabel(range)
   const sentences: string[] = []
@@ -192,7 +195,7 @@ function fallbackTrafficSummary(
       sentences.push(`Pageviews were ${dir} ${Math.abs(pvPct).toFixed(0)}% (${previousPv.toLocaleString()} to ${currentPv.toLocaleString()}) ${period}.`)
     }
   }
-  if (currentUv > 0 || previousUv > 0) {
+  if (visitorsComparable && (currentUv > 0 || previousUv > 0)) {
     const uvPct = percentChange(currentUv, previousUv)
     if (uvPct === null && previousUv === 0) {
       sentences.push(`You had ${plural(currentUv, 'unique visitor')} ${period}, after none in the previous period.`)
@@ -206,7 +209,7 @@ function fallbackTrafficSummary(
   }
   if (sentences.length < 3) {
     const extras = [
-      `No major source mix shifts were detected ${period}.`,
+      ...(visitorsComparable ? [`No major source mix shifts were detected ${period}.`] : []),
       `Device distribution stayed broadly stable ${period}.`,
       `Keep collecting data to surface stronger trend signals beyond headline totals.`,
     ]
@@ -236,13 +239,14 @@ export function composeInsightSentences(input: InsightCompositionInput, options:
     devicesPrevious,
     peak,
     goalComparisons = [],
+    visitorsComparable = true,
   } = input
 
   const period = periodLabel(range)
   const candidates: InsightCandidate[] = []
 
   const sourceDelta = pickLargestDelta(sourcesCurrent, sourcesPrevious)
-  if (sourceDelta && !(strict && Math.abs(sourceDelta.delta) < STRICT_MIN_DELTA)) {
+  if (visitorsComparable && sourceDelta && !(strict && Math.abs(sourceDelta.delta) < STRICT_MIN_DELTA)) {
     const source = sourceDelta.key === 'Direct' ? 'Direct traffic' : `${displayReferrerSource(sourceDelta.key)} traffic`
     const sourcePct = percentChange(sourceDelta.current, sourceDelta.previous)
     const sentence = sourcePct === null && sourceDelta.previous === 0
@@ -324,7 +328,7 @@ export function composeInsightSentences(input: InsightCompositionInput, options:
     })
   }
 
-  if (goalComparisons.length > 0 && (currentUniqueVisitors > 0 || previousUniqueVisitors > 0)) {
+  if (visitorsComparable && goalComparisons.length > 0 && (currentUniqueVisitors > 0 || previousUniqueVisitors > 0)) {
     let goalCandidate: InsightCandidate | null = null
     for (const goal of goalComparisons) {
       if (goal.currentConverters === 0 && goal.previousConverters === 0) continue
@@ -365,7 +369,7 @@ export function composeInsightSentences(input: InsightCompositionInput, options:
   }
 
   if (!strict && insights.length < 3) {
-    for (const sentence of fallbackTrafficSummary(currentPageviews, previousPageviews, currentUniqueVisitors, previousUniqueVisitors, range)) {
+    for (const sentence of fallbackTrafficSummary(currentPageviews, previousPageviews, currentUniqueVisitors, previousUniqueVisitors, range, visitorsComparable)) {
       if (insights.length >= 5) break
       if (seenSentences.has(sentence)) continue
       insights.push(sentence)
@@ -523,6 +527,7 @@ export async function generateSiteInsights(params: GenerateSiteInsightsParams): 
     devicesPrevious: previousDevices,
     peak: peakRow ? { key: peakRow.key, count: peakRow.count } : null,
     goalComparisons,
+    visitorsComparable: visitorCountsComparable(previousStartISO, window.endISO),
   }, { strict })
 
   const result: SiteInsights = {
