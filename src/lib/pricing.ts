@@ -12,7 +12,7 @@ export const PRO_ANNUAL_USD = 90
 
 export type BillingInterval = 'month' | 'year'
 
-const LIVE_PRICE_IDS: Record<BillingInterval, string> = {
+export const LIVE_PRICE_IDS: Record<BillingInterval, string> = {
   month: 'price_1UpHVBRhEblTFzoxXJsYDebb',
   year: 'price_1UpHVCRhEblTFzox0sUg690U',
 }

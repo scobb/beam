@@ -29,14 +29,19 @@ async function signedWebhook(env: object, event: object) {
   const t = Math.floor(Date.now() / 1000)
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
   const sig = Buffer.from(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${t}.${body}`))).toString('hex')
-  return app.request('https://beam-privacy.com/api/webhooks/stripe', {
+  // Stripe unreachable: Beam goes by the event. test/one-subscription.test.ts covers asking Stripe.
+  const realFetch = globalThis.fetch
+  globalThis.fetch = (async () => { throw new Error('offline') }) as typeof fetch
+  const res = await app.request('https://beam-privacy.com/api/webhooks/stripe', {
     method: 'POST',
     headers: { 'stripe-signature': `t=${t},v1=${sig}`, 'content-type': 'application/json' },
     body,
   }, env)
+  globalThis.fetch = realFetch
+  return res
 }
 
-const updated = (status: string) => ({ type: 'customer.subscription.updated', data: { object: { customer: 'cus_1', status } } })
+const updated = (status: string) => ({ type: 'customer.subscription.updated', data: { object: { id: 'sub_1', customer: 'cus_1', status } } })
 
 for (const status of ['active', 'trialing', 'past_due']) {
   test(`subscription.updated with status ${status} keeps Pro`, async (t) => {
@@ -63,7 +68,7 @@ test('a recovered past_due subscription restores Pro for a user already downgrad
 
 test('subscription.deleted still ends Pro', async (t) => {
   const { env, planOf } = setup(t)
-  await signedWebhook(env, { type: 'customer.subscription.deleted', data: { object: { customer: 'cus_1', status: 'canceled' } } })
+  await signedWebhook(env, { type: 'customer.subscription.deleted', data: { object: { id: 'sub_1', customer: 'cus_1', status: 'canceled' } } })
   assert.equal(planOf(), 'free')
 })
 
