@@ -1,3 +1,4 @@
+import { csvCell } from '../lib/csv'
 import { Hono } from 'hono'
 import type { Env, AuthUser } from '../types'
 import {
@@ -4075,30 +4076,22 @@ dashboard.post('/dashboard/sites/:id/export', async (c) => {
     utm_source: string | null; utm_medium: string | null; utm_campaign: string | null
   }>()
 
-  const csvEscape = (v: string | number | null | undefined): string => {
-    const s = v == null ? '' : String(v)
-    if (s.includes(',') || s.includes('"') || s.includes('\n')) {
-      return '"' + s.replace(/"/g, '""') + '"'
-    }
-    return s
-  }
-
   const lines: string[] = [
     'timestamp,path,referrer,country,device_type,browser,screen_width,language,utm_source,utm_medium,utm_campaign'
   ]
   for (const r of (rows.results ?? [])) {
     lines.push([
-      csvEscape(r.timestamp),
-      csvEscape(r.path),
-      csvEscape(r.referrer),
-      csvEscape(r.country),
-      csvEscape(r.device_type),
-      csvEscape(r.browser),
-      csvEscape(r.screen_width),
-      csvEscape(r.language),
-      csvEscape(r.utm_source),
-      csvEscape(r.utm_medium),
-      csvEscape(r.utm_campaign),
+      csvCell(r.timestamp),
+      csvCell(r.path),
+      csvCell(r.referrer),
+      csvCell(r.country),
+      csvCell(r.device_type),
+      csvCell(r.browser),
+      csvCell(r.screen_width),
+      csvCell(r.language),
+      csvCell(r.utm_source),
+      csvCell(r.utm_medium),
+      csvCell(r.utm_campaign),
     ].join(','))
   }
 
