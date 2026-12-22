@@ -37,7 +37,7 @@ export function resolveLaunchOffer(rawCode: string | null | undefined, now = new
   const normalized = normalizeLaunchOfferCode(rawCode)
   if (!normalized) return { status: 'none', code: null, offer: null }
 
-  const offer = LAUNCH_OFFERS[normalized]
+  const offer = Object.hasOwn(LAUNCH_OFFERS, normalized) ? LAUNCH_OFFERS[normalized] : undefined
   if (!offer) {
     return { status: 'invalid', code: normalized, offer: null }
   }

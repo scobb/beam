@@ -25,6 +25,8 @@ async function setup(t: TestContext, customerId: string | null, stripeResponse?:
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = String(input instanceof Request ? input.url : input)
     stripeCalls.push(url)
+    if (url.endsWith('/customers')) return new Response(JSON.stringify({ id: 'cus_new' }), { status: 200 })
+    if (url.includes('/checkout/sessions?') || (plan === 'free' && url.includes('/subscriptions'))) return new Response(JSON.stringify({ data: [] }), { status: 200 })
     if ((url.includes('/billing_portal/sessions') || url.includes('/checkout/sessions')) && stripeResponse) return stripeResponse
     return new Response(JSON.stringify({ data: [{ id: 'sub_1', status: 'active' }] }), { status: 200 })
   }) as typeof fetch
