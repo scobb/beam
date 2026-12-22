@@ -46,6 +46,20 @@ npm run ping          # notifies search engines
 npm run smoke:prod    # read-only checks against production (CI runs this after its own deploys)
 ```
 
+## Staging
+
+`npm run deploy:staging` deploys your checkout to the `beam-staging` Worker, which has its own D1 (`beam-db-staging`) and KV. `npm run smoke:staging` then runs the full smoke suite against it, desktop and mobile. Try risky changes and new migrations there before merging, because merging to `main` deploys production.
+
+- First-time setup: put `BEAM_STAGING_URL=https://beam-staging.<account subdomain>.workers.dev` in `.env`. The address is not in this public repo on purpose, so keep it out of commits and PRs.
+- Config is `wrangler.staging.toml`. `scripts/staging-target.ts` refuses to deploy or test if it names production's D1 or KV, another Worker, routes or cron triggers. Always pass `--config wrangler.staging.toml` to any manual wrangler command for staging; without it wrangler targets production.
+- Secrets, set with `npx wrangler secret put <NAME> --config wrangler.staging.toml`:
+  - `BEAM_JWT_SECRET`: required, random, different from production's.
+  - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`: optional, for testing checkout. **TEST mode only** (`sk_test_` / `rk_test_`, and the signing secret of a test-mode webhook). Never put a live key on staging.
+  - Never set `RESEND_API_KEY` (it would email real people) or `SENTRY_DSN` (it would raise production alerts). The deploy refuses any secret not listed here.
+- Test data only. Signup is open, and the owner pages are visible to the smoke tests' owner account, whose password is in this repo.
+- Every response carries `X-Robots-Tag: noindex, nofollow` when `ENVIRONMENT` is `staging`. Signups are limited to 200 per IP per hour (`SIGNUP_LIMIT_PER_HOUR`) instead of production's 10, because one smoke run creates about 40 accounts.
+- There is one staging environment and it holds whatever was deployed last. If a branch's migration was applied there but never merged, rebuild the database from `main`'s migrations.
+
 ## Production Smoke Tests (post-deploy)
 
 - `test/smoke/prod.spec.ts` runs against https://beam-privacy.com after every deploy (CI job `smoke-prod`), or by hand with `npm run smoke:prod`. Use it instead of clicking through production in a browser.

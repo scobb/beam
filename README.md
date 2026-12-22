@@ -90,6 +90,10 @@ npm run dev
 npm run deploy
 ```
 
+### Staging
+
+`npm run deploy:staging` deploys to a separate Worker, database and KV namespace, and `npm run smoke:staging` tests it. Stripe keys there must be test-mode only. See the Staging section of [AGENTS.md](AGENTS.md).
+
 ### Environment Variables
 
 Create a `.dev.vars` file (for local dev) or set Worker secrets (for production):

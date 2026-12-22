@@ -5,7 +5,6 @@ const DEFAULT_LOCAL_URL = 'http://localhost:8787'
 const BASE_URL = process.env.BASE_URL ?? DEFAULT_LOCAL_URL
 const baseOrigin = new URL(BASE_URL).origin
 const startsOwnServer = baseOrigin === DEFAULT_LOCAL_URL
-const isLocalHost = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(BASE_URL).hostname)
 // Against production only the read-only prod.spec.ts may run: the other
 // suites sign up users, create sites and post pageviews.
 const isProduction = new URL(BASE_URL).hostname === 'beam-privacy.com'
@@ -31,10 +30,9 @@ export default defineConfig({
   // Retries on CI to handle flakiness from wrangler dev startup
   retries: process.env.CI ? 1 : 0,
 
-  // Refuses to run against a reused server that still points at production.
-  // Any local server (including one Playwright reuses) must not point the
-  // tracker at a real deployment.
-  globalSetup: isLocalHost ? './test/smoke/global-setup.ts' : undefined,
+  // Refuses to run if the target's pages load the tracker from somewhere else
+  // (production, by default), which would put test pageviews in real analytics.
+  globalSetup: isProduction ? undefined : './test/smoke/global-setup.ts',
 
   // Run tests sequentially to avoid overwhelming the local wrangler dev server
   workers: 1,

@@ -26,7 +26,7 @@ auth.post('/api/auth/signup', async (c) => {
     const signupRlKey = `ratelimit:signup:${signupIp}`
     const signupRlRaw = await c.env.KV.get(signupRlKey)
     const signupRlCount = signupRlRaw ? parseInt(signupRlRaw, 10) : 0
-    if (signupRlCount >= 10) {
+    if (signupRlCount >= (Number(c.env.SIGNUP_LIMIT_PER_HOUR) || 10)) {
       return c.json({ error: 'Too many signup attempts. Please try again later.' }, 429)
     }
     await c.env.KV.put(signupRlKey, String(signupRlCount + 1), { expirationTtl: 3600 })

@@ -17,7 +17,7 @@ export default async function globalSetup(): Promise<void> {
   if (!src) return // no tracker on the page, nothing to leak
 
   const trackerHost = new URL(src, base).hostname
-  if (!LOCAL_HOSTS.has(trackerHost)) {
+  if (!LOCAL_HOSTS.has(trackerHost) && trackerHost !== base.hostname) {
     throw new Error(
       `The server at ${base.origin} loads Beam's tracker from ${trackerHost}, so smoke tests would ` +
       'write to real analytics. Stop it and either let Playwright start its own server, or run ' +
