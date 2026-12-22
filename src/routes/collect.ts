@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import type { Env } from '../types'
 import { maybeSendFirstActivityAlert, type ActivationAlertUserContext } from '../lib/activationAlerts'
 import { computeVisitorId } from '../lib/visitorHash'
+import { VISITOR_ID_FROM } from '../lib/visitorKey'
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -493,8 +494,11 @@ app.post('/api/collect', async (c) => {
     // Active-visitor KV entry (5-minute TTL for real-time counter).
     // Read-then-write pattern: only write if the key does not already exist.
     // Reduces KV writes from 1/pageview to 1 per unique visitor per 5-min window.
-    const visitorHash = `${country}_${browser}_${screen_width ?? 0}_${(language ?? '').slice(0, 10)}`
-    const activeKey = `active:${site_id}:${visitorHash}`
+    // Counts by the same visitor hash as the dashboard, from the same date.
+    const activeVisitor = visitorId && timestamp >= VISITOR_ID_FROM
+      ? visitorId
+      : `${country}_${browser}_${screen_width ?? 0}_${(language ?? '').slice(0, 10)}`
+    const activeKey = `active:${site_id}:${activeVisitor}`
     const existingActive = await c.env.KV.get(activeKey)
     if (!existingActive) {
       await c.env.KV.put(activeKey, '1', { expirationTtl: 300 })

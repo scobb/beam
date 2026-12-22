@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { createSqliteD1 } from './helpers/sqliteD1'
 import { collect } from '../src/routes/collect'
 import { resetSaltCacheForTests } from '../src/lib/visitorHash'
+import { VISITOR_ID_FROM } from '../src/lib/visitorKey'
 
 // Route-level check that /api/collect hashes cf-connecting-ip + User-Agent into
 // visitor_id on both inserts (the hashing itself is covered in visitor-hash.test.ts).
@@ -28,7 +29,7 @@ function setup() {
     if (ip) headers['cf-connecting-ip'] = ip
     return collect.request('/api/collect', { method: 'POST', headers, body: JSON.stringify(body) }, env, ctx as never)
   }
-  return { db, post }
+  return { db, post, kv }
 }
 
 test('/api/collect stores the same visitor_id for one visitor\'s pageviews and events, and different ids otherwise', async () => {
@@ -62,4 +63,30 @@ test('/api/collect stores a NULL visitor_id when there is no cf-connecting-ip', 
   assert.equal((await post({ site_id: 's1', path: '/', screen_width: 1920 }, null)).status, 204)
   const row = db.prepare('SELECT visitor_id FROM pageviews').get() as { visitor_id: string | null }
   assert.equal(row.visitor_id, null)
+})
+
+// "Active now" counts the KV keys starting with active:<site>:.
+test('"active now" counts by visitor hash from the switch date, and exactly as before until then', async (t) => {
+  const SWITCH = Date.parse(VISITOR_ID_FROM)
+  const pv = { site_id: 's1', path: '/', screen_width: 1920, language: 'en-US' }
+  const OLD_KEY = 'active:s1:XX_Chrome_1920_en-US'
+  const visit = async (now: number, ip: string | null) => {
+    t.mock.timers.reset()
+    t.mock.timers.enable({ apis: ['Date'], now })
+    const { db, post, kv } = setup()
+    // Two people who look the same to the old key; the first views two pages.
+    for (const from of [ip, ip, ip && '198.51.100.9']) assert.equal((await post(pv, from)).status, 204)
+    const ids = (db.prepare('SELECT DISTINCT visitor_id AS id FROM pageviews').all() as { id: string | null }[]).map(r => r.id)
+    return { keys: [...kv.keys()].filter(k => k.startsWith('active:')).sort(), ids }
+  }
+
+  const before = await visit(SWITCH - 1, '203.0.113.7')
+  assert.equal(before.ids.length, 2, 'hashes are stored before the switch, but not used')
+  assert.deepEqual(before.keys, [OLD_KEY])
+
+  const after = await visit(SWITCH, '203.0.113.7')
+  assert.deepEqual(after.keys, after.ids.map(id => `active:s1:${id}`).sort())
+  assert.equal(after.keys.length, 2)
+
+  assert.deepEqual((await visit(SWITCH, null)).keys, [OLD_KEY], 'no hash: the old key still counts them')
 })
