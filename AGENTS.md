@@ -22,11 +22,11 @@ npm run test:smoke    # Playwright against a local server, desktop and mobile
 
 **Merging to `main` deploys production.** CI (`.github/workflows/ci.yml`) runs typecheck and unit tests, deploys to Cloudflare Workers, uploads source maps to Sentry, then runs the read-only production smoke tests. `main` has no branch protection, so GitHub will not stop a merge with failing checks: look before you merge.
 
-- **Do not merge a PR without the owner's go-ahead.**
+- **Do not merge a PR or change production without the owner's go-ahead.** That covers `npm run deploy`, `deploy:raw`, `deploy:ping` and any wrangler command that writes to production: deploys, secrets, and remote D1 or KV writes.
 - **CI does not apply D1 migrations.** Merging a PR that adds one puts code live against the old schema. Make the migration work with the code already in production, try it on staging, and with the owner's go-ahead apply it before merging: `npx wrangler d1 migrations apply beam-db --remote`.
-- **A green PR does not mean it shipped.** The deploy job can fail after the PR checks pass; four merges once went undeployed this way. After merging, confirm that both `Deploy to Cloudflare Workers` and `Production smoke (read-only)` passed on `main`. Source maps upload after the deploy, so a red deploy job may already be live with the smoke job skipped: then run `npm run smoke:prod`.
+- **A green PR does not mean it shipped.** The deploy job can fail after the PR checks pass; four merges once went undeployed this way. After merging, confirm that both `Deploy to Cloudflare Workers` and `Production smoke (read-only)` passed on `main`. If the deploy job is red, check which step failed. If only `Upload source maps to Sentry` failed, the new code is live but the smoke job was skipped, so run `npm run smoke:prod`. If `Deploy` failed, a passing `smoke:prod` proves nothing: it may be testing the old version.
 - CI does not notify search engines. Run `npm run ping` after a production deploy (see Sitemap Ping).
-- `npm run deploy` is the manual route, for when CI cannot deploy, and needs the owner's go-ahead. It only typechecks, applies **all** pending migrations to production and deploys your current checkout. Use a clean, up-to-date `main`, run the checks under Before You Call It Done first, and `npm run smoke:prod` and `npm run ping` after.
+- `npm run deploy` is the manual route, for when CI cannot deploy. It only typechecks, applies **all** pending migrations to production and deploys your current checkout. Use a clean, up-to-date `main`, run the checks under Before You Call It Done first, and `npm run smoke:prod` and `npm run ping` after.
 
 ## Staging
 
@@ -67,7 +67,7 @@ D1 bills **rows read**, not queries. `COGS-REPORT.md`, `cost-ceiling.md` and `do
 
 - `WHERE site_id = ?` with no time bound reads a site's whole history on every call. Use `LIMIT 1` to test existence, and `MIN(col)` for extremes: `MIN(fn(col))` cannot use the index.
 - D1 has a hard cap of 10 GB per database, and Beam has no retention policy, so rows only leave when a site is deleted.
-- KV writes cost far more per operation than D1 row reads. Do not fix a D1 read cost by adding a KV write; defer the work or skip it.
+- By list price one KV write costs about as much as 5,000 D1 row reads. Add a KV write to cut D1 reads only when it clearly saves more than that; otherwise defer the work or skip it.
 
 ## Local Development
 
