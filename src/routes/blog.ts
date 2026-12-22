@@ -559,7 +559,7 @@ app.get('/blog/nextjs-privacy-analytics', (c) => {
           Google Analytics sets third-party cookies and transfers personal data (IP addresses) to Google's servers. Under GDPR, this requires explicit user consent before the script loads. You need a consent banner. Users reject it. Your analytics miss 30–60% of visitors. The data you do collect is skewed toward users who actively click "accept" — not a random sample of your audience.
         </p>
         <p>
-          Cookie-free analytics like Beam require no consent mechanism. There are no cookies, no cross-site tracking, and no personal data transferred to third parties. You get accurate, complete data from every visitor — without legal risk.
+          Cookie-free analytics like Beam require no consent mechanism. There are no cookies, no cross-site tracking, and no stored IP addresses. You get data from visitors who would have rejected a consent banner, too.
         </p>
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">Setting Up Beam in the Pages Router</h2>

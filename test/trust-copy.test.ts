@@ -51,3 +51,15 @@ test('/switch never quotes Beam above the 500K Pro limit', async () => {
   assert.equal(Math.max(...volumes), 500_000)
   assert.doesNotMatch(html, /\$5\/mo after that/)
 })
+
+test('public copy does not overclaim privacy now that a daily visitor hash is stored', async () => {
+  const paths = ['/', '/about', '/how-it-works', '/privacy', '/for', '/for/nextjs', '/vs/plausible', '/vs/google-analytics', '/migrate', '/blog/cookie-free-analytics-guide', '/blog/google-analytics-alternatives-2026', '/blog/nextjs-privacy-analytics', '/blog/plausible-alternative', '/blog/add-analytics-in-5-minutes']
+  for (const path of paths) {
+    const html = await page(path)
+    assert.doesNotMatch(html, /no tracking[,.]/i, path)
+    assert.doesNotMatch(html, /nothing to disclose/i, path)
+    assert.doesNotMatch(html, /nothing personal/i, path)
+    assert.doesNotMatch(html, /no personal data/i, path)
+    assert.doesNotMatch(html, /without legal risk/i, path)
+  }
+})
