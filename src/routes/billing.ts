@@ -1,17 +1,20 @@
 import { Hono } from 'hono'
-import { captureException } from '@sentry/cloudflare'
 import type { Env, AuthUser } from '../types'
 import { dashboardPage, escHtml } from './dashboard'
 import { createApiKey, hashApiKey } from '../lib/apiKeys'
 import { getPublicBaseUrl } from '../lib/publicUrl'
 import { normalizeLaunchOfferCode, resolveLaunchOffer } from '../lib/launchOffers'
-import { describeSubscriptionPrice, parseBillingInterval, proPriceId, PRO_ANNUAL_USD, PRO_MONTHLY_USD, type StripePrice } from '../lib/pricing'
+import { describeSubscriptionPrice, parseBillingInterval, proPriceId, PRO_ANNUAL_USD, PRO_MONTHLY_USD } from '../lib/pricing'
+import {
+  applySubscriptionChange, closeOpenCheckouts, ensureCustomer, listSubscriptions, needsSettling, pickLiveSubscription,
+  recordPaidCheckout, reportStripeFailure, savePlan, stripeRequest,
+} from '../lib/stripeBilling'
 
 const billing = new Hono<{ Bindings: Env; Variables: { user: AuthUser } }>()
 
 function offerErrorMessage(error: string): string {
   if (error === 'invalid') return 'This launch offer code is not recognized. Please review the offer details and try again.'
-  if (error === 'expired') return `This launch offer has expired. You can still upgrade to Pro at the standard $${PRO_MONTHLY_USD}/month price.`
+  if (error === 'expired') return `This launch offer has expired. You can still upgrade to Pro at the standard price: $${PRO_MONTHLY_USD}/month or $${PRO_ANNUAL_USD}/year.`
   return ''
 }
 
@@ -28,13 +31,9 @@ function portalErrorMessage(error: string): string {
 function checkoutErrorMessage(error: string): string {
   if (error === 'stripe') return 'We could not start checkout just now. Please try again in a moment, or contact support if the problem continues.'
   if (error === 'already_pro') return 'This account is already on Pro, so there is nothing to upgrade.'
+  if (error === 'unsettled') return 'You already have a Beam subscription with an unpaid bill. Use Manage Subscription to pay or cancel it before starting a new one.'
   if (error === 'interval') return 'Please choose monthly or yearly billing to upgrade.'
   return ''
-}
-
-function reportStripeFailure(what: string, failure: string): void {
-  console.error(`Stripe ${what} failed: ${failure}`)
-  captureException(new Error(`Stripe ${what} failed: ${failure}`))
 }
 
 // ── Billing page (/dashboard/billing) ────────────────────────────────────────
@@ -51,10 +50,11 @@ billing.get('/dashboard/billing', async (c) => {
 
   // Fetch fresh plan + subscription data from DB (JWT may be stale after upgrade)
   const dbUser = await c.env.DB.prepare(
-    'SELECT plan, stripe_customer_id, api_key, first_touch_offer_code, checkout_offer_status FROM users WHERE id = ?'
+    'SELECT plan, stripe_customer_id, stripe_subscription_id, api_key, first_touch_offer_code, checkout_offer_status FROM users WHERE id = ?'
   ).bind(user.sub).first<{
     plan: string
     stripe_customer_id: string | null
+    stripe_subscription_id: string | null
     api_key: string | null
     first_touch_offer_code: string | null
     checkout_offer_status: string | null
@@ -64,7 +64,6 @@ billing.get('/dashboard/billing', async (c) => {
   const stripeCustomerId = dbUser?.stripe_customer_id ?? null
   const hasApiKey = dbUser?.api_key !== null && dbUser?.api_key !== undefined
   const checkoutOfferStatus = dbUser?.checkout_offer_status ?? null
-  const stripeKey = c.env.STRIPE_SECRET_KEY ?? ''
 
   if (apiKeyFlashId) {
     const flashKey = `billing:api-key:${user.sub}:${apiKeyFlashId}`
@@ -77,38 +76,15 @@ billing.get('/dashboard/billing', async (c) => {
 
   // Sync plan from Stripe if user has a customer ID (handles stale DB state when webhook is not configured)
   let subscriptionPrice: string | null = null
-  if (stripeCustomerId && stripeKey) {
-    try {
-      // No status filter: Stripe then returns every non-canceled subscription,
-      // and a past_due one must still count as Pro (see subscriptionKeepsPro).
-      const subRes = await fetch(
-        `https://api.stripe.com/v1/subscriptions?customer=${encodeURIComponent(stripeCustomerId)}&limit=10`,
-        { headers: { 'Authorization': `Bearer ${stripeKey}` } }
-      )
-      if (subRes.ok) {
-        const subData = await subRes.json() as { data?: Array<{ id: string; status: string; items?: { data?: Array<{ price?: StripePrice }> } }> }
-        const activeSub = subData.data?.find(sub => subscriptionKeepsPro(sub.status))
-        const stripeIsActive = activeSub !== undefined
-        subscriptionPrice = describeSubscriptionPrice(activeSub?.items?.data?.[0]?.price)
-        const dbIsPro = plan === 'pro'
-        if (stripeIsActive && !dbIsPro) {
-          // Stripe says active but DB says free — sync up
-          const now = new Date().toISOString()
-          await c.env.DB.prepare(
-            'UPDATE users SET plan = ?, stripe_subscription_id = ?, updated_at = ? WHERE id = ?'
-          ).bind('pro', activeSub!.id, now, user.sub).run()
-          plan = 'pro'
-        } else if (!stripeIsActive && dbIsPro) {
-          // Stripe says no active sub but DB says pro — downgrade
-          const now = new Date().toISOString()
-          await c.env.DB.prepare(
-            'UPDATE users SET plan = ?, stripe_subscription_id = NULL, updated_at = ? WHERE id = ?'
-          ).bind('free', now, user.sub).run()
-          plan = 'free'
-        }
-      }
-    } catch {
-      // Non-blocking — use DB plan if Stripe API fails
+  let hasUnsettledSubscription = false
+  const subscriptions = stripeCustomerId ? await listSubscriptions(c.env, stripeCustomerId) : null
+  if (subscriptions) { // null: Stripe couldn't say, so keep the plan on record
+    const live = pickLiveSubscription(subscriptions, dbUser?.stripe_subscription_id)
+    subscriptionPrice = describeSubscriptionPrice(live?.items?.data?.[0]?.price)
+    hasUnsettledSubscription = !live && subscriptions.some(sub => needsSettling(sub.status))
+    if ((live !== undefined) !== (plan === 'pro')) {
+      await savePlan(c.env, user.sub, live?.id ?? null)
+      plan = live ? 'pro' : 'free'
     }
   }
 
@@ -178,7 +154,7 @@ billing.get('/dashboard/billing', async (c) => {
               ? `<p class="text-sm text-gray-500">${subscriptionPrice ? `${escHtml(subscriptionPrice)} · ` : ''}Unlimited sites · 500K pageviews/mo</p>`
               : '<p class="text-sm text-gray-500">1 site · 50,000 pageviews/mo</p>'}
           </div>
-          ${isPro ? `
+          ${(isPro || hasUnsettledSubscription) ? `
             <form method="POST" action="/dashboard/billing/portal">
               <button type="submit" class="text-sm text-indigo-600 border border-indigo-200 px-4 py-2 rounded-lg hover:bg-indigo-50 transition">
                 Manage Subscription
@@ -328,15 +304,14 @@ billing.post('/dashboard/billing/api-key/revoke', async (c) => {
 
 billing.post('/dashboard/billing/checkout', async (c) => {
   const user = c.get('user')
-  const stripeKey = c.env.STRIPE_SECRET_KEY ?? ''
   const baseUrl = getPublicBaseUrl(c.env)
   const nowIso = new Date().toISOString()
   const dbUser = await c.env.DB.prepare(
-    'SELECT plan, first_touch_offer_code FROM users WHERE id = ?'
-  ).bind(user.sub).first<{ plan: string; first_touch_offer_code: string | null }>()
+    'SELECT plan, stripe_customer_id, stripe_subscription_id, first_touch_offer_code FROM users WHERE id = ?'
+  ).bind(user.sub).first<{ plan: string; stripe_customer_id: string | null; stripe_subscription_id: string | null; first_touch_offer_code: string | null }>()
 
-  // A second checkout would start a second subscription and lose track of the first.
-  if (dbUser?.plan === 'pro') return c.redirect('/dashboard/billing?checkout_error=already_pro', 303)
+  // Pro without a Stripe customer was granted by hand; there is nothing to buy.
+  if (dbUser?.plan === 'pro' && !dbUser.stripe_customer_id) return c.redirect('/dashboard/billing?checkout_error=already_pro', 303)
 
   const body = await c.req.parseBody()
   const interval = parseBillingInterval(body.interval)
@@ -355,17 +330,39 @@ billing.post('/dashboard/billing/checkout', async (c) => {
     return c.redirect(`/dashboard/billing?offer_error=${offer.status}`, 303)
   }
 
+  // One person, one subscription. Ask Stripe, because the plan on record can lag
+  // behind it, and close checkouts left open in other tabs so they can't be paid too.
+  let customerId = await ensureCustomer(c.env, { id: user.sub, email: user.email }, dbUser?.stripe_customer_id ?? null)
+  if (customerId) {
+    if (!await closeOpenCheckouts(c.env, customerId)) return c.redirect('/dashboard/billing?checkout_error=stripe', 303)
+    const subscriptions = await listSubscriptions(c.env, customerId)
+    if (!subscriptions) {
+      reportStripeFailure('subscription lookup', 'could not check for an existing subscription before checkout')
+      return c.redirect('/dashboard/billing?checkout_error=stripe', 303)
+    }
+    const live = pickLiveSubscription(subscriptions, dbUser?.stripe_subscription_id)
+    if (live) {
+      await savePlan(c.env, user.sub, live.id)
+      return c.redirect('/dashboard/billing?checkout_error=already_pro', 303)
+    }
+    if (subscriptions.some(sub => needsSettling(sub.status))) return c.redirect('/dashboard/billing?checkout_error=unsettled', 303)
+    if (dbUser?.plan === 'pro') await savePlan(c.env, user.sub, null) // Beam missed it ending
+  }
+
   const params = new URLSearchParams({
     'mode': 'subscription',
     'line_items[0][price]': proPriceId(c.env, interval),
     'line_items[0][quantity]': '1',
-    'customer_email': user.email,
     'client_reference_id': user.sub,
     'success_url': `${baseUrl}/dashboard/billing/success?session_id={CHECKOUT_SESSION_ID}`,
     'cancel_url': `${baseUrl}/dashboard/billing`,
     // The Stripe account is shared with other products and has another name.
     'branding_settings[display_name]': 'Beam',
   })
+
+  // No customer means Stripe refused to create one (already reported). Still sell.
+  const setCustomer = () => customerId ? params.set('customer', customerId) : params.set('customer_email', user.email)
+  setCustomer()
 
   let checkoutOfferStatus: string | null = null
   if (offer.status === 'valid' && offer.offer) {
@@ -383,26 +380,17 @@ billing.post('/dashboard/billing/checkout', async (c) => {
     }
   }
 
-  let checkoutUrl: string | undefined
-  let checkoutFailure: string
-  try {
-    const res = await fetch('https://api.stripe.com/v1/checkout/sessions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${stripeKey}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: params.toString(),
-    })
-    const session = await res.json() as { url?: string; error?: { message?: string } }
-    checkoutUrl = res.ok ? session.url : undefined
-    checkoutFailure = `HTTP ${res.status}: ${session.error?.message ?? 'no checkout URL in response'}`
-  } catch (err) {
-    checkoutFailure = err instanceof Error ? err.message : String(err)
+  const createSession = () => stripeRequest<{ url: string }>(c.env, 'checkout/sessions', { method: 'POST', params })
+  let session = await createSession()
+  if (session.customerMissing && customerId) {
+    customerId = await ensureCustomer(c.env, { id: user.sub, email: user.email }, customerId, true)
+    params.delete('customer')
+    setCustomer()
+    session = await createSession()
   }
-
+  const checkoutUrl = session.ok ? session.body.url : undefined
   if (!checkoutUrl) {
-    reportStripeFailure('checkout session', checkoutFailure)
+    reportStripeFailure('checkout session', session.failure)
     return c.redirect('/dashboard/billing?checkout_error=stripe', 303)
   }
 
@@ -419,7 +407,6 @@ billing.post('/dashboard/billing/checkout', async (c) => {
 
 billing.post('/dashboard/billing/portal', async (c) => {
   const user = c.get('user')
-  const stripeKey = c.env.STRIPE_SECRET_KEY ?? ''
   const baseUrl = getPublicBaseUrl(c.env)
 
   const dbUser = await c.env.DB.prepare(
@@ -435,28 +422,12 @@ billing.post('/dashboard/billing/portal', async (c) => {
     'return_url': `${baseUrl}/dashboard/billing`,
   })
 
-  let portalUrl: string | undefined
-  let failure: string
-  try {
-    const res = await fetch('https://api.stripe.com/v1/billing_portal/sessions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${stripeKey}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: params.toString(),
-    })
-    const portalSession = await res.json() as { url?: string; error?: { message?: string } }
-    portalUrl = res.ok ? portalSession.url : undefined
-    failure = `HTTP ${res.status}: ${portalSession.error?.message ?? 'no portal URL in response'}`
-  } catch (err) {
-    failure = err instanceof Error ? err.message : String(err)
-  }
-
+  const portal = await stripeRequest<{ url: string }>(c.env, 'billing_portal/sessions', { method: 'POST', params })
+  const portalUrl = portal.ok ? portal.body.url : undefined
   if (!portalUrl) {
     // Stripe's message names the cause (e.g. a restricted key missing a
     // permission), so make sure it reaches the logs and Sentry.
-    reportStripeFailure('billing portal session', failure)
+    reportStripeFailure('billing portal session', portal.failure)
     return c.redirect('/dashboard/billing?portal_error=stripe', 303)
   }
 
@@ -468,33 +439,25 @@ billing.post('/dashboard/billing/portal', async (c) => {
 billing.get('/dashboard/billing/success', async (c) => {
   const user = c.get('user')
   const sessionId = c.req.query('session_id')
-  const stripeKey = c.env.STRIPE_SECRET_KEY ?? ''
   let syncedToPro = false
 
-  if (sessionId && stripeKey) {
-    try {
-      const res = await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`, {
-        headers: { 'Authorization': `Bearer ${stripeKey}` },
-      })
-      if (res.ok) {
-        const session = await res.json() as {
-          payment_status?: string
-          customer?: string | null
-          subscription?: string | null
-          client_reference_id?: string | null
-        }
-        if (session.payment_status === 'paid' && session.customer && session.subscription) {
-          const now = new Date().toISOString()
-          // Use client_reference_id if present (safer), otherwise fall back to JWT user
-          const targetUserId = session.client_reference_id ?? user.sub
-          await c.env.DB.prepare(
-            'UPDATE users SET plan = ?, stripe_customer_id = ?, stripe_subscription_id = ?, updated_at = ? WHERE id = ?'
-          ).bind('pro', session.customer, session.subscription, now, targetUserId).run()
-          syncedToPro = true
-        }
-      }
-    } catch {
-      // Graceful degradation — show generic success if Stripe call fails
+  if (sessionId) {
+    const { ok, body: session } = await stripeRequest<{
+      payment_status: string
+      customer: string | null
+      subscription: string | null
+      client_reference_id: string | null
+    }>(c.env, `checkout/sessions/${encodeURIComponent(sessionId)}`)
+    if (ok && session.payment_status === 'paid' && session.customer && session.subscription) {
+      const result = await recordPaidCheckout(c.env, {
+        // Use client_reference_id if present (safer), otherwise fall back to JWT user
+        userId: session.client_reference_id ?? user.sub,
+        customerId: session.customer,
+        subscriptionId: session.subscription,
+      }, false)
+      // An old link: that subscription has ended, so don't claim it is active.
+      if (result === 'ended') return c.redirect('/dashboard/billing', 303)
+      syncedToPro = result === 'pro'
     }
   }
 
@@ -539,8 +502,6 @@ billing.post('/api/webhooks/stripe', async (c) => {
     return new Response('Invalid JSON', { status: 400 })
   }
 
-  const now = new Date().toISOString()
-
   if (event.type === 'checkout.session.completed') {
     const session = event.data.object as CheckoutSession
     const userId = session.client_reference_id
@@ -548,40 +509,15 @@ billing.post('/api/webhooks/stripe', async (c) => {
     const subscriptionId = session.subscription
 
     if (userId && customerId && subscriptionId) {
-      await c.env.DB.prepare(
-        'UPDATE users SET plan = ?, stripe_customer_id = ?, stripe_subscription_id = ?, updated_at = ? WHERE id = ?'
-      ).bind('pro', customerId, subscriptionId, now, userId).run()
+      await recordPaidCheckout(c.env, { userId, customerId, subscriptionId }, true)
     }
-  } else if (event.type === 'customer.subscription.deleted') {
+  } else if (event.type === 'customer.subscription.deleted' || event.type === 'customer.subscription.updated') {
     const sub = event.data.object as Subscription
-    await c.env.DB.prepare(
-      'UPDATE users SET plan = ?, stripe_subscription_id = NULL, updated_at = ? WHERE stripe_customer_id = ?'
-    ).bind('free', now, sub.customer).run()
-  } else if (event.type === 'customer.subscription.updated') {
-    const sub = event.data.object as Subscription
-    const newPlan = subscriptionKeepsPro(sub.status) ? 'pro' : 'free'
-    await c.env.DB.prepare(
-      'UPDATE users SET plan = ?, updated_at = ? WHERE stripe_customer_id = ?'
-    ).bind(newPlan, now, sub.customer).run()
+    await applySubscriptionChange(c.env, { ...sub, status: event.type === 'customer.subscription.deleted' ? 'canceled' : sub.status })
   }
 
   return new Response(null, { status: 200 })
 })
-
-// ── Subscription status → plan ────────────────────────────────────────────────
-
-/**
- * `past_due` means a renewal charge failed and Stripe is still retrying it, for
- * days. Treating that as free dropped a paying customer to free-tier collection
- * caps — their pageviews were rejected with 402 while Stripe was still trying to
- * collect. Only `canceled`, `unpaid` and `incomplete_expired` end Pro.
- * (`incomplete` never had Pro: checkout grants it only on a completed session.)
- */
-const PRO_SUBSCRIPTION_STATUSES = new Set(['active', 'trialing', 'past_due'])
-
-export function subscriptionKeepsPro(status: string): boolean {
-  return PRO_SUBSCRIPTION_STATUSES.has(status)
-}
 
 // ── Stripe HMAC-SHA256 signature verification ─────────────────────────────────
 
@@ -623,6 +559,7 @@ interface CheckoutSession {
 }
 
 interface Subscription {
+  id: string
   customer: string
   status: string
 }

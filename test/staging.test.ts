@@ -84,6 +84,9 @@ test('the staging guard rejects production configs and production ids', () => {
   assert.match(check('beam-staging.invalid', 'beam-privacy.com'), /PUBLIC_BASE_URL/)
   assert.match(check('ENVIRONMENT = "staging"', 'ENVIRONMENT = "production"'), /ENVIRONMENT/)
   assert.match(check('ENVIRONMENT = "staging"', 'ENVIRONMENT = "staging"\nRESEND_API_KEY = "x"'), /not allowed on staging: RESEND_API_KEY/)
+  assert.match(check('price_1UpJcCRhEblTFzox9t6prhNc', 'price_1UpHVBRhEblTFzoxXJsYDebb'), /live Stripe price/)
+  assert.match(check('workers_dev = true', 'workers_dev = true\nkeep_vars = true'), /keep_vars/)
+  assert.match(check('[triggers]', '[[services]]\nbinding = "PROD"\nservice = "beam"\n\n[triggers]'), /service bindings/)
 })
 
 test('the staging address must be the beam-staging workers.dev address', () => {
