@@ -39,7 +39,7 @@ function traffic(days: number, seed: number, shape: Shape, kept: (browser: Brows
       const sent = around(mean * MIX[browser] * Math.exp(0.2 * normal())) + (browser === 'Chrome' ? around(burst) : 0)
       const recorded = Math.round(sent * kept(browser, day))
       byBrowser.get(browser)!.push(recorded)
-      sum += recorded
+      if (browser !== 'Other') sum += recorded // as the daily job counts
     }
     total.push(sum)
   }

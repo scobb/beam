@@ -7,8 +7,8 @@ import { withoutBreadcrumbs } from './jobMonitor'
  *
  * Beam records only 100-250 pageviews a day, spiky and partly bots, so single
  * days prove little. The rules compare medians, which a one-day spike or a bot
- * burst can't move, and were tuned on synthetic traffic: see
- * test/collection-health.test.ts for the false alarm and detection rates.
+ * burst can't move. They were tuned on synthetic traffic (rates in
+ * test/collection-health.test.ts) and replayed over Beam's own history.
  *
  * Counts are per 24 hours ending at the time of the run, newest last, so there
  * are no half-finished days.
@@ -22,6 +22,12 @@ const LOOKBACK_DAYS = 35
 /** Days needed before anything can be judged. */
 const MIN_DAYS = BASELINE_DAYS + FORTNIGHT
 export const HISTORY_DAYS = LOOKBACK_DAYS + MIN_DAYS
+
+/**
+ * Browsers Beam doesn't recognise. Mostly crawlers, and at times most of all
+ * pageviews: counting them hides a real loss, and blocking a crawler looks like one.
+ */
+const UNRECOGNISED = 'Other'
 
 /** Recording stopped: the last 24 hours are under this share of a normal day, and lower than any day in the baseline. */
 const STOP_RATIO = 0.15
@@ -110,7 +116,7 @@ export function findCollectionProblems(total: number[], byBrowser: Map<string, n
 
   const problems: CollectionProblem[] = []
   for (const [browser, daily] of byBrowser) {
-    if (browser === 'Other') continue // mostly bots
+    if (browser === UNRECOGNISED) continue
     const lost = problemAge(daily, isBrowserLost)
     if (lost !== null) problems.push(describe(browser, daily, lost))
   }
@@ -138,7 +144,7 @@ export const HEALTH_SQL = `
   WHERE p.site_id = s.id AND p.timestamp > ?2 AND p.timestamp <= ?3
   GROUP BY 1, 2, 3`
 
-/** Daily job: checks recorded pageviews across all sites. Sentry gets counts and browser names, never sites. */
+/** Daily job: checks pageviews from recognised browsers across all sites. Sentry gets counts and browser names, never sites. */
 export async function checkCollectionHealth(db: D1Database, now: Date): Promise<void> {
   const start = new Date(now.getTime() - HISTORY_DAYS * 86400_000)
   const { results } = await db.prepare(HEALTH_SQL)
@@ -151,9 +157,11 @@ export async function checkCollectionHealth(db: D1Database, now: Date): Promise<
   for (const row of results ?? []) {
     const day = HISTORY_DAYS - 1 - row.age
     if (day < 0 || day >= HISTORY_DAYS) continue
-    total[day]! += row.count
-    activeSites[day]!.add(row.siteId)
-    const browser = row.browser ?? 'Other'
+    const browser = row.browser ?? UNRECOGNISED
+    if (browser !== UNRECOGNISED) {
+      total[day]! += row.count
+      activeSites[day]!.add(row.siteId)
+    }
     if (!byBrowser.has(browser)) byBrowser.set(browser, new Array<number>(HISTORY_DAYS).fill(0))
     byBrowser.get(browser)![day]! += row.count
   }

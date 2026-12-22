@@ -173,6 +173,27 @@ test('one browser disappearing raises an alert that names it', async (t) => {
   assertNoCustomerDetails(sentText())
 })
 
+test('unrecognised browsers, mostly crawlers, neither raise an alert by stopping nor hide a real loss', async (t) => {
+  const crawler = (db: Db, days: (daysAgo: number) => boolean) => {
+    const insert = db.prepare("INSERT INTO pageviews (site_id, path, browser, timestamp) VALUES ('s1', '/', 'Other', ?)")
+    for (let day = 0; day < 80; day++) if (days(day)) for (let i = 0; i < 300; i++) insert.run(new Date(RUN_AT - day * DAY_MS - 1000 * (i + 1)).toISOString())
+  }
+  await t.test('crawler stops', async (t) => {
+    const { db, run, events } = setup(t)
+    seed(db, () => 60)
+    crawler(db, daysAgo => daysAgo >= 10)
+    await run()
+    assert.deepEqual(events(), [])
+  })
+  await t.test('visits stop while the crawler carries on', async (t) => {
+    const { db, run, events } = setup(t)
+    seed(db, daysAgo => daysAgo < 1 ? 0 : 60)
+    crawler(db, () => true)
+    await run()
+    assert.deepEqual(events().map(e => e.extra.scope), ['all'])
+  })
+})
+
 test('an unexpected cron trigger is an error, and does not check in for the daily run', async (t) => {
   const { run, checkIns, events } = setup(t)
   assert.match(String(await run('0 8 * * *')), /No jobs for cron trigger/)
