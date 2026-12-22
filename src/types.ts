@@ -19,6 +19,8 @@ export interface Env {
   DIGEST_MODE?: string
   /** Preview mode: every digest goes here instead, unsubscribe link removed. Unset: digests are not sent. */
   DIGEST_PREVIEW_TO?: string
+  /** Comma-separated login emails that can see Beam's own funnel pages (see lib/owner.ts). Unset: nobody can. */
+  OWNER_EMAILS?: string
 }
 
 export type AuthUser = {

@@ -1,6 +1,8 @@
+import { Hono, type Context } from 'hono'
+import { createMiddleware } from 'hono/factory'
 import { csvCell } from '../lib/csv'
-import { Hono } from 'hono'
 import type { Env, AuthUser } from '../types'
+import { isOwner } from '../lib/owner'
 import {
   buildAnalyticsWindow,
   buildEventPropertiesQuery,
@@ -272,8 +274,15 @@ const DOMAIN_ERROR_BANNER = `
 
 // ── Layout helper ─────────────────────────────────────────────────────────────
 
+type DashboardContext = Context<{ Bindings: Env; Variables: { user: AuthUser } }>
+
+/** A signed-in page: `layout` plus the links only Beam's owner gets. */
+export function dashboardPage(c: DashboardContext, title: string, currentPath: string, content: string) {
+  return c.html(layout(title, currentPath, content, undefined, undefined, undefined, isOwner(c.env, c.get('user'))))
+}
+
 /** `title` is plain text and is escaped here; `content` is trusted HTML. */
-export function layout(title: string, currentPath: string, content: string, seoCanonical?: string, ogImageUrl?: string, robots = 'index, follow'): string {
+export function layout(title: string, currentPath: string, content: string, seoCanonical?: string, ogImageUrl?: string, robots = 'index, follow', showOwnerNav = false): string {
   const navItem = (href: string, label: string) => {
     const active = currentPath === href || currentPath.startsWith(href + '/')
     return `<a href="${href}" class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition ${
@@ -312,8 +321,8 @@ export function layout(title: string, currentPath: string, content: string, seoC
       </div>
       <nav class="flex-1 p-3 space-y-1">
         ${navItem('/dashboard', 'Overview')}
-        ${navItem('/dashboard/acquisition', 'Acquisition')}
-        ${navItem('/dashboard/launch', 'Launch')}
+        ${showOwnerNav ? `${navItem('/dashboard/acquisition', 'Acquisition')}
+        ${navItem('/dashboard/launch', 'Launch')}` : ''}
         ${navItem('/dashboard/sites', 'Sites')}
         ${navItem('/dashboard/billing', 'Billing')}
         ${navItem('/dashboard/settings', 'Settings')}
@@ -466,7 +475,7 @@ dashboard.get('/dashboard', async (c) => {
       ` : ''}
     </div>`
 
-  return c.html(layout('Overview', '/dashboard', content))
+  return dashboardPage(c, 'Overview', '/dashboard', content)
 })
 
 // ── First-session setup (/dashboard/setup) ──────────────────────────────────
@@ -644,7 +653,7 @@ dashboard.get('/dashboard/setup', async (c) => {
     </script>
   `
 
-  return c.html(layout('Setup', '/dashboard', content))
+  return dashboardPage(c, 'Setup', '/dashboard', content)
 })
 
 type AcquisitionFunnelRow = {
@@ -764,6 +773,15 @@ function formatUtcTimestamp(value: string): string {
   if (Number.isNaN(date.getTime())) return escHtml(value)
   return escHtml(date.toISOString().replace('T', ' ').replace(/\.\d{3}Z$/, ' UTC'))
 }
+
+// Beam's own signup and revenue funnel, across all users: owner only. Answers 404
+// so customers can't tell the pages exist.
+const ownerOnly = createMiddleware<{ Bindings: Env; Variables: { user: AuthUser } }>(async (c, next) => {
+  if (!isOwner(c.env, c.get('user'))) return c.notFound()
+  await next()
+})
+dashboard.use('/dashboard/acquisition/*', ownerOnly)
+dashboard.use('/dashboard/launch/*', ownerOnly)
 
 dashboard.get('/dashboard/acquisition', async (c) => {
   const window = buildAcquisitionWindow(new Date(), c.req.query('range'))
@@ -944,7 +962,7 @@ dashboard.get('/dashboard/acquisition', async (c) => {
       `}
     </div>`
 
-  return c.html(layout('Acquisition', '/dashboard/acquisition', content))
+  return dashboardPage(c, 'Acquisition', '/dashboard/acquisition', content)
 })
 
 dashboard.get('/dashboard/launch', async (c) => {
@@ -1261,7 +1279,7 @@ dashboard.get('/dashboard/launch', async (c) => {
       }, ${window.autoRefreshMs})
     </script>`
 
-  return c.html(layout('Launch Control Room', '/dashboard/launch', content))
+  return dashboardPage(c, 'Launch Control Room', '/dashboard/launch', content)
 })
 
 // ── Sites list (/dashboard/sites) ────────────────────────────────────────────
@@ -1304,7 +1322,7 @@ dashboard.get('/dashboard/sites', async (c) => {
       ` : `<div class="space-y-3">${siteCards}</div>`}
     </div>`
 
-  return c.html(layout('Sites', '/dashboard/sites', content))
+  return dashboardPage(c, 'Sites', '/dashboard/sites', content)
 })
 
 // ── New site form (/dashboard/sites/new) ─────────────────────────────────────
@@ -1345,7 +1363,7 @@ dashboard.get('/dashboard/sites/new', (c) => {
       </div>
     </div>`
 
-  return c.html(layout('Add Site', '/dashboard/sites', content))
+  return dashboardPage(c, 'Add Site', '/dashboard/sites', content)
 })
 
 // ── Create site (POST /dashboard/sites) ──────────────────────────────────────
@@ -1911,7 +1929,7 @@ dashboard.get('/dashboard/sites/:id', async (c) => {
       window.addEventListener('beforeunload', stopVerifyPolling);
     </script>`
 
-  return c.html(layout(site.name, '/dashboard/sites', content))
+  return dashboardPage(c, site.name, '/dashboard/sites', content)
 })
 
 // ── Migration assistant (/dashboard/sites/:id/migrate) ──────────────────────
@@ -2495,7 +2513,7 @@ dashboard.get('/dashboard/sites/:id/migrate', async (c) => {
       ${scanSection}
     </div>`
 
-  return c.html(layout(`Migration Assistant — ${site.name}`, '/dashboard/sites', content))
+  return dashboardPage(c, `Migration Assistant — ${site.name}`, '/dashboard/sites', content)
 })
 
 dashboard.post('/dashboard/sites/:id/imports/google-analytics', async (c) => {
@@ -3228,7 +3246,7 @@ dashboard.get('/dashboard/sites/:id/goals', async (c) => {
     </script>
   `
 
-  return c.html(layout(`Goals - ${site.name}`, '/dashboard/sites', content))
+  return dashboardPage(c, `Goals - ${site.name}`, '/dashboard/sites', content)
 })
 
 dashboard.post('/dashboard/sites/:id/goals', async (c) => {
@@ -3934,7 +3952,7 @@ dashboard.get('/dashboard/sites/:id/analytics', async (c) => {
       `}
     </div>`
 
-  return c.html(layout(`Analytics \u2014 ${site.name}`, '/dashboard/sites', content))
+  return dashboardPage(c, `Analytics \u2014 ${site.name}`, '/dashboard/sites', content)
 })
 
 // ── Delete site (POST /dashboard/sites/:id/delete) ───────────────────────────
@@ -4020,7 +4038,7 @@ dashboard.get('/dashboard/sites/:id/export', async (c) => {
       `}
     </div>`
 
-  return c.html(layout('Export Data', '/dashboard/sites', content))
+  return dashboardPage(c, 'Export Data', '/dashboard/sites', content)
 })
 
 dashboard.post('/dashboard/sites/:id/export', async (c) => {
@@ -4118,7 +4136,7 @@ dashboard.get('/dashboard/settings', (c) => {
         <p class="text-sm text-gray-500 mt-2">Plan: <span class="font-medium text-gray-900">${user.plan === 'pro' ? 'Pro' : 'Free'}</span></p>
       </div>
     </div>`
-  return c.html(layout('Settings', '/dashboard/settings', content))
+  return dashboardPage(c, 'Settings', '/dashboard/settings', content)
 })
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

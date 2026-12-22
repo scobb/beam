@@ -45,6 +45,27 @@ async function signupAndGetSession(page: Page, email: string): Promise<void> {
   }
 }
 
+let ownerSession: Awaited<ReturnType<ReturnType<Page['context']>['cookies']>> | undefined
+
+/** Sign in as Beam's owner: the address the local server lists in OWNER_EMAILS. */
+async function signInAsOwner(page: Page): Promise<void> {
+  // Reuse one session: login allows 15 attempts per IP in 15 minutes.
+  if (ownerSession) return page.context().addCookies(ownerSession)
+  await page.goto('/')
+  const status = await page.evaluate(async (credentials) => {
+    const post = (path: string) => fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(credentials),
+    })
+    // The address is fixed, so it is already registered after the first use.
+    const signup = await post('/api/auth/signup')
+    return signup.ok ? signup.status : (await post('/api/auth/login')).status
+  }, { email: 'smoke-owner@example.com', password: PASSWORD })
+  if (status >= 400) throw new Error(`Owner sign-in returned ${status}`)
+  ownerSession = (await page.context().cookies()).filter(cookie => cookie.name === 'beam_session')
+}
+
 /** Check that the page does not overflow horizontally. */
 async function assertNoHorizontalOverflow(page: Page, label: string): Promise<void> {
   const hasOverflow = await page.evaluate(
@@ -269,8 +290,7 @@ test.describe('Desktop smoke', () => {
   })
 
   test('acquisition dashboard route renders with filters and internal toggle', async ({ page }) => {
-    const email = uniqueEmail()
-    await signupAndGetSession(page, email)
+    await signInAsOwner(page)
 
     await page.goto('/dashboard')
     const sidebar = page.locator('aside')
@@ -286,9 +306,19 @@ test.describe('Desktop smoke', () => {
     await expect(page.getByText('Showing external plus internal/verification traffic for debugging.')).toBeVisible()
   })
 
+  test('customers cannot see the acquisition or launch pages', async ({ page }) => {
+    await signupAndGetSession(page, uniqueEmail())
+    await page.goto('/dashboard')
+    const sidebar = page.locator('aside')
+    await expect(sidebar.getByRole('link', { name: 'Sites' })).toBeVisible()
+    await expect(sidebar.getByRole('link', { name: /Acquisition|Launch/ })).toHaveCount(0)
+    for (const path of ['/dashboard/acquisition', '/dashboard/launch']) {
+      expect((await page.goto(path))?.status(), path).toBe(404)
+    }
+  })
+
   test('launch control room route renders with 1h/24h/7d windows and refresh controls', async ({ page }) => {
-    const email = uniqueEmail()
-    await signupAndGetSession(page, email)
+    await signInAsOwner(page)
 
     await page.goto('/dashboard')
     const sidebar = page.locator('aside')
@@ -841,8 +871,7 @@ test.describe('Mobile smoke', () => {
   })
 
   test('acquisition dashboard is mobile-safe at 375px', async ({ page }) => {
-    const email = uniqueEmail()
-    await signupAndGetSession(page, email)
+    await signInAsOwner(page)
 
     await page.goto('/dashboard/acquisition')
     await expect(page).toHaveURL(/\/dashboard\/acquisition/)
@@ -851,8 +880,7 @@ test.describe('Mobile smoke', () => {
   })
 
   test('launch control room dashboard is mobile-safe at 375px', async ({ page }) => {
-    const email = uniqueEmail()
-    await signupAndGetSession(page, email)
+    await signInAsOwner(page)
 
     await page.goto('/dashboard/launch')
     await expect(page).toHaveURL(/\/dashboard\/launch/)
