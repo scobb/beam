@@ -89,7 +89,7 @@ test.describe.serial('UX Interaction Cost Audit', () => {
   })
 
   // ─── Journey 2 — Signed-up user → First site tracked ────────────────────
-  test('Journey 2 — First site setup (7 internal + 4 external interactions)', async ({ page }) => {
+  test('Journey 2 — First site setup (6 internal + 4 external interactions)', async ({ page }) => {
     await loginAsSharedUser(page)
 
     // Step 1: Navigate to setup [Interaction 1]
@@ -97,15 +97,11 @@ test.describe.serial('UX Interaction Cost Audit', () => {
     await expect(page.getByRole('heading', { name: 'Set up your first site' })).toBeVisible()
     await shot(page, 'j2-01-setup-landing')
 
-    // Step 2: Fill site name [Interaction 2]
-    await page.fill('input[name="name"]', 'My Audit Site')
-    await shot(page, 'j2-02-site-name-filled')
-
-    // Step 3: Fill domain [Interaction 3]
+    // Step 2: Fill domain [Interaction 2]
     await page.fill('input[name="domain"]', 'audit-example.com')
     await shot(page, 'j2-03-domain-filled')
 
-    // Step 4: Submit — create site [Interaction 4]
+    // Step 3: Submit — create site [Interaction 3]
     await page.click('button[type="submit"]')
     await page.waitForURL(/dashboard\/setup\?site=/, { timeout: 10_000 })
     await shot(page, 'j2-04-site-created-snippet-visible')
@@ -115,7 +111,7 @@ test.describe.serial('UX Interaction Cost Audit', () => {
     const match = url.match(/site=([^&]+)/)
     if (match) sharedSiteId = match[1]
 
-    // Step 5: Copy snippet [Interaction 5]
+    // Step 4: Copy snippet [Interaction 4]
     const copyBtn = page.getByRole('button', { name: /copy/i })
     await expect(copyBtn).toBeVisible()
     await copyBtn.click()
@@ -130,11 +126,11 @@ test.describe.serial('UX Interaction Cost Audit', () => {
     // (User visits live site and returns to Beam = 2 more context switches)
     // ─────────────────────────────────────────────────────────────────────
 
-    // Step 6: Optional — pick install guide [Interaction 6]
+    // Step 5: Optional — pick install guide [Interaction 5]
     await expect(page.getByRole('link', { name: /all guides/i })).toBeVisible()
     await shot(page, 'j2-06-install-guides-shown')
 
-    // Step 7: Click "Verify installation" [Interaction 7]
+    // Step 6: Click "Verify installation" [Interaction 6]
     const verifyLink = page.getByRole('link', { name: /verify installation/i })
     await expect(verifyLink).toBeVisible()
     await shot(page, 'j2-07-verify-link-shown')

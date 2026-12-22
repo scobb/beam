@@ -395,7 +395,6 @@ dashboard.get('/dashboard', async (c) => {
   // Onboarding checklist state
   const hasSite = siteIds.length > 0
   const hasInstallationSignal = hasSite && await hasAnySiteInstallationSignal(c.env.DB, siteIds)
-  const allDone = hasSite && hasInstallationSignal
 
   const checkItem = (done: boolean, label: string, cta: string) =>
     `<div class="flex items-center gap-3">
@@ -423,6 +422,36 @@ dashboard.get('/dashboard', async (c) => {
       </div>
     </div>`).join('')
 
+  // Nothing to count yet, so a new account gets the three steps to its first
+  // numbers instead of an empty list, a usage bar at zero and a checklist.
+  if (!hasSite) {
+    const steps: Array<[string, string]> = [
+      ['Add your site', 'Enter its address, like example.com.'],
+      ['Paste the snippet', 'Beam gives you one line of code to copy into your site.'],
+      ['See your traffic', 'Visits show up in your dashboard, usually within seconds.'],
+    ]
+    return dashboardPage(c, 'Welcome', '/dashboard', `
+    <div class="p-4 sm:p-8 max-w-2xl">
+      <h1 class="text-2xl font-bold text-gray-900">Welcome to Beam</h1>
+      <p class="text-gray-500 text-sm mt-1">${escHtml(user.email)} · ${isPro ? 'Pro' : 'Free'} plan</p>
+      <div class="bg-white rounded-xl border border-gray-200 p-5 sm:p-6 mt-6">
+        <h2 class="text-base font-semibold text-gray-900">Three steps to your first numbers</h2>
+        <ol class="mt-4 space-y-4">
+          ${steps.map(([title, detail], i) => `<li class="flex items-start gap-3">
+            <span class="w-6 h-6 rounded-full ${i === 0 ? 'bg-indigo-600 text-white' : 'bg-indigo-100 text-indigo-700'} text-xs font-bold flex items-center justify-center shrink-0">${i + 1}</span>
+            <div>
+              <p class="text-sm font-medium text-gray-900">${title}</p>
+              <p class="text-sm text-gray-500 mt-0.5">${detail}</p>
+            </div>
+          </li>`).join('')}
+        </ol>
+        <a href="/dashboard/setup" class="mt-6 inline-flex w-full sm:w-auto items-center justify-center bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition">
+          Add your first site
+        </a>
+      </div>
+    </div>`)
+  }
+
   const content = `
     <div class="p-4 sm:p-8">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
@@ -442,14 +471,7 @@ dashboard.get('/dashboard', async (c) => {
         </div>
       ` : ''}
 
-      ${(sites.results ?? []).length === 0 ? `
-        <div class="bg-white rounded-xl border border-gray-200 p-12 text-center">
-          <p class="text-gray-400 text-lg mb-4">No sites yet</p>
-          <a href="/dashboard/sites/new" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition">
-            Add your first site
-          </a>
-        </div>
-      ` : `<div class="space-y-3 mb-5">${siteCards}</div>`}
+      <div class="space-y-3 mb-5">${siteCards}</div>
 
       <!-- Usage bar -->
       <div class="bg-white rounded-xl border border-gray-200 p-4 mb-5">
@@ -462,12 +484,12 @@ dashboard.get('/dashboard', async (c) => {
         </div>
       </div>
 
-      ${!allDone ? `
+      ${!hasInstallationSignal ? `
         <div class="bg-white rounded-xl border border-gray-200 p-5">
           <h2 class="text-sm font-semibold text-gray-700 mb-3">Getting started</h2>
           <div class="space-y-3">
-            ${checkItem(hasSite, 'Add your first site', !hasSite ? '<a href="/dashboard/sites/new" class="ml-auto text-xs font-medium text-indigo-600 hover:underline">Add site →</a>' : '')}
-            ${checkItem(hasInstallationSignal, 'Install the tracking snippet on your site', hasSite && !hasInstallationSignal ? '<a href="/dashboard/sites" class="ml-auto text-xs font-medium text-indigo-600 hover:underline">Get snippet →</a>' : '')}
+            ${checkItem(true, 'Add your first site', '')}
+            ${checkItem(hasInstallationSignal, 'Install the tracking snippet on your site', !hasInstallationSignal ? `<a href="/dashboard/setup?site=${siteIds[siteIds.length - 1]}" class="ml-auto text-xs font-medium text-indigo-600 hover:underline">Get snippet →</a>` : '')}
             ${checkItem(hasInstallationSignal, 'Receive your first pageview or event', '')}
           </div>
         </div>
@@ -517,7 +539,7 @@ dashboard.get('/dashboard/setup', async (c) => {
   const addSiteStep = selectedSite
     ? `<div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
         <p class="text-sm font-semibold text-emerald-900">Step 1 complete: site added</p>
-        <p class="text-sm text-emerald-800 mt-1">${escHtml(selectedSite.name)} · ${escHtml(selectedSite.domain)}</p>
+        <p class="text-sm text-emerald-800 mt-1">${selectedSite.name === selectedSite.domain ? '' : `${escHtml(selectedSite.name)} · `}${escHtml(selectedSite.domain)}</p>
       </div>`
     : `<div class="bg-white rounded-xl border border-gray-200 p-5">
         ${limitError ? `
@@ -528,25 +550,35 @@ dashboard.get('/dashboard/setup', async (c) => {
         ` : ''}
         ${domainError ? DOMAIN_ERROR_BANNER : ''}
         <h2 class="text-base font-semibold text-gray-900">Step 1: Add your site</h2>
-        <p class="text-sm text-gray-500 mt-1">Create your first site so Beam can generate your tracking snippet.</p>
-        <form method="POST" action="/dashboard/sites" class="mt-4 space-y-4">
+        <p class="text-sm text-gray-500 mt-1">Beam uses the address to give you one line of code for your site.</p>
+        <form id="setup-form" method="POST" action="/dashboard/sites" class="mt-4 space-y-4">
           <input type="hidden" name="return_to" value="setup" />
           ${setupIntent ? '<input type="hidden" name="intent" value="pro" />' : ''}
           ${setupOffer ? `<input type="hidden" name="offer" value="${escHtml(setupOffer)}" />` : ''}
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Site Name</label>
-            <input type="text" name="name" required placeholder="My Website"
-              class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm" />
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Domain</label>
-            <input type="text" name="domain" required placeholder="example.com"
+            <label for="setup-domain" class="block text-sm font-medium text-gray-700 mb-1">Your website's address</label>
+            <input id="setup-domain" type="text" name="domain" required placeholder="example.com" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false"
               class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm" />
           </div>
           <button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center bg-indigo-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-indigo-700 transition">
             Create site and continue
           </button>
         </form>
+        <script>
+          // Puts a rejected address back so it can be corrected. Kept in this
+          // tab, not the URL: people type email addresses here, and URLs get logged.
+          (function() {
+            var field = document.getElementById('setup-domain');
+            try {
+              var typed = sessionStorage.getItem('beam_setup_domain');
+              sessionStorage.removeItem('beam_setup_domain');
+              if (${domainError} && typed && !field.value) field.value = typed;
+              document.getElementById('setup-form').addEventListener('submit', function() {
+                sessionStorage.setItem('beam_setup_domain', field.value);
+              });
+            } catch (e) {}
+          })();
+        </script>
       </div>`
 
   const installSteps = selectedSite
@@ -560,30 +592,64 @@ dashboard.get('/dashboard/setup', async (c) => {
             Copy
           </button>
         </div>
+        <p class="text-sm text-gray-500 mt-4">Not sure where it goes? Open the guide for your platform:</p>
+        <div class="mt-2 flex flex-wrap gap-2">
+          ${[['/for/wordpress', 'WordPress'], ['/for/shopify', 'Shopify'], ['/for/webflow', 'Webflow'], ['/for/ghost', 'Ghost'], ['/for/nextjs', 'Next.js'], ['/for', 'All guides']].map(([href, label]) =>
+            `<a href="${href}" target="_blank" rel="noopener" class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition">${label}</a>`).join('')}
+        </div>
       </div>
 
-      <div id="setup-install-status" class="bg-indigo-50 rounded-xl border border-indigo-100 p-5">
+      <div class="bg-white rounded-xl border border-gray-200 p-5">
+        <h2 class="text-base font-semibold text-gray-900">Step 3: Publish and visit your site</h2>
+        <p class="text-sm text-gray-500 mt-1">Publish the change, then open your site in a new tab. If nothing arrives below, run verification to find out why.</p>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <a href="/dashboard/sites/${selectedSite.id}#verify-installation" class="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 transition">Verify installation →</a>
+          <a href="/dashboard/sites/${selectedSite.id}/analytics" class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition">Open analytics</a>
+        </div>
+      </div>
+
+      <div id="setup-install-status" role="status" class="bg-indigo-50 rounded-xl border border-indigo-100 p-5">
         <div class="flex items-center gap-2">
           <span class="inline-block w-2.5 h-2.5 rounded-full bg-indigo-400 animate-pulse flex-shrink-0"></span>
           <h2 class="text-base font-semibold text-indigo-900">Waiting for your first pageview&hellip;</h2>
         </div>
-        <p class="text-sm text-indigo-700 mt-1">Visit your site after adding the snippet. This card updates automatically.</p>
+        <p class="text-sm text-indigo-700 mt-1">This card updates automatically while this page is open.</p>
       </div>
       <script>
         (function() {
           var siteId = '${selectedSite.id}';
           var analyticsUrl = '/dashboard/sites/' + siteId + '/analytics';
           var statusUrl = '/dashboard/sites/' + siteId + '/installation-status';
-          var maxPolls = 60;
-          var polls = 0;
-          var pollId = setInterval(function() {
-            polls++;
-            if (polls >= maxPolls) { clearInterval(pollId); return; }
-            fetch(statusUrl)
-              .then(function(r) { return r.json(); })
+          // Every 5 seconds for 5 minutes, then every 30: adding a snippet to a
+          // site often takes longer than that. A hidden tab waits, and checks
+          // as soon as the user comes back from their site.
+          try { sessionStorage.removeItem('beam_setup_domain'); } catch (e) {}
+          var checks = 0;
+          var timer = null;
+          var checking = false;
+          var done = false;
+          function schedule() {
+            if (done || document.hidden) return;
+            clearTimeout(timer);
+            timer = setTimeout(check, checks < 60 ? 5000 : 30000);
+          }
+          function check() {
+            if (done || checking) return;
+            clearTimeout(timer);
+            checking = true;
+            checks++;
+            // Logged out, the request is redirected to the login page.
+            fetch(statusUrl, { redirect: 'manual' })
+              .then(function(r) {
+                if (r.type !== 'opaqueredirect' && r.status !== 401) return r.json();
+                done = true;
+                var card = document.getElementById('setup-install-status');
+                if (card) card.innerHTML = '<h2 class="text-base font-semibold text-indigo-900">You are logged out</h2><p class="text-sm text-indigo-700 mt-1"><a href="/login" class="underline font-medium">Log in</a> to keep checking for your first pageview.</p>';
+                return {};
+              })
               .then(function(data) {
                 if (data.hasActivity) {
-                  clearInterval(pollId);
+                  done = true;
                   var card = document.getElementById('setup-install-status');
                   if (card) {
                     card.className = 'bg-emerald-50 rounded-xl border border-emerald-200 p-5';
@@ -591,34 +657,17 @@ dashboard.get('/dashboard/setup', async (c) => {
                   }
                 }
               })
-              .catch(function() {});
-          }, 5000);
+              .catch(function() {})
+              .then(function() { checking = false; schedule(); });
+          }
+          document.addEventListener('visibilitychange', function() { if (!document.hidden) check(); });
+          check();
         })();
       </script>
-
-      <div class="bg-white rounded-xl border border-gray-200 p-5">
-        <h2 class="text-base font-semibold text-gray-900">Step 3: Pick your install guide</h2>
-        <p class="text-sm text-gray-500 mt-1">Use the guide closest to your stack:</p>
-        <div class="mt-3 flex flex-wrap gap-2">
-          <a href="/for" class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition">All guides</a>
-          <a href="/for/wordpress" class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition">WordPress</a>
-          <a href="/for/webflow" class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition">Webflow</a>
-          <a href="/for/ghost" class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition">Ghost</a>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-xl border border-gray-200 p-5">
-        <h2 class="text-base font-semibold text-gray-900">Step 4: Verify installation</h2>
-        <p class="text-sm text-gray-500 mt-1">Publish your site, visit it once, then run verification.</p>
-        <div class="mt-3 flex flex-wrap gap-2">
-          <a href="/dashboard/sites/${selectedSite.id}#verify-installation" class="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 transition">Verify installation →</a>
-          <a href="/dashboard/sites/${selectedSite.id}/analytics" class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition">Open analytics</a>
-        </div>
-      </div>
     `
     : `
       <div class="rounded-xl border border-dashed border-gray-300 bg-gray-50 px-4 py-3 text-sm text-gray-500">
-        Step 2-4 unlock right after you create your first site.
+        Next: paste one line of code into your site, then visit it to check that it works.
       </div>
     `
 
@@ -626,7 +675,7 @@ dashboard.get('/dashboard/setup', async (c) => {
     <div class="p-4 sm:p-8 max-w-3xl">
       <div class="mb-6">
         <h1 class="text-2xl font-bold text-gray-900">Set up your first site</h1>
-        <p class="text-gray-500 text-sm mt-1">Follow this path once, then Beam keeps running quietly in the background.</p>
+        <p class="text-gray-500 text-sm mt-1">Three steps. You only do this once.</p>
       </div>
       ${proIntentBanner}
       <div class="space-y-4">
@@ -1314,7 +1363,7 @@ dashboard.get('/dashboard/sites', async (c) => {
       ${(sites.results ?? []).length === 0 ? `
         <div class="bg-white rounded-xl border border-gray-200 p-12 text-center">
           <p class="text-gray-400 text-lg mb-4">No sites yet</p>
-          <a href="/dashboard/sites/new" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition">
+          <a href="/dashboard/setup" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition">
             Add your first site
           </a>
         </div>
@@ -1370,13 +1419,14 @@ dashboard.get('/dashboard/sites/new', (c) => {
 dashboard.post('/dashboard/sites', async (c) => {
   const user = c.get('user')
   const body = await c.req.parseBody()
-  const name = (body['name'] as string ?? '').trim()
   const rawDomain = (body['domain'] as string ?? '').trim()
   const domain = normalizeSiteDomain(rawDomain)
   const returnTo = (body['return_to'] as string ?? '').trim()
   const setupIntent = normalizeSetupIntent((body['intent'] as string | undefined) ?? undefined)
   const setupOffer = normalizeSetupOffer((body['offer'] as string | undefined) ?? undefined)
   const shouldReturnToSetup = returnTo === 'setup'
+  // Setup asks only for the address, which doubles as the name.
+  const name = (body['name'] as string ?? '').trim() || (shouldReturnToSetup ? domain ?? rawDomain : '')
 
   if (name && rawDomain && !domain) {
     return c.redirect(shouldReturnToSetup
