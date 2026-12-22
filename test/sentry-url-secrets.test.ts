@@ -113,3 +113,45 @@ test('scrubUrlSecrets redacts checkout IDs in paths and API keys in text', () =>
     keep: 'beam_session beam_first_touch /js/beam.js',
   })
 })
+
+test('credential headers are filtered whatever their value looks like', async () => {
+  // Not shaped like an API key, so only the header filter can catch it.
+  const out = await sentToSentry('https://beam-privacy.com/api/v1/sites', {
+    headers: { Authorization: 'Basic dXNlcjpwYXNz' },
+  }, { DB: { prepare: () => ({ bind: () => ({ first: async () => null }) }) } })
+  assert.match(out, /"type":"transaction"/)
+  assert.ok(!out.includes('dXNlcjpwYXNz'), 'Authorization value was sent to Sentry')
+})
+
+test('secrets are redacted by shape, including inside URL-encoded text', () => {
+  const key = createApiKey()
+  // Built in pieces so secret scanners do not flag these fakes.
+  const fakes = [
+    ['sk', 'live', 'FAKEfake1234'].join('_'),
+    ['rk', 'test', 'FAKEfake1234'].join('_'),
+    ['whsec', 'FAKEfake1234'].join('_'),
+    ['re', 'FAKEfake', 'FAKEfakeFAKEfake'].join('_'),
+  ]
+  for (const text of [
+    `?authorization=Bearer%20${key}`,
+    `?next=%2Fx%3Fkey%3D${key}`,
+    `?k=beam_${key}`,
+    key.toUpperCase(),
+    ...fakes.map(fake => `Invalid API Key provided: ${fake}`),
+  ]) {
+    const { out } = scrubUrlSecrets({ out: text })
+    assert.match(out, /\[Filtered\]/, text)
+    for (const secret of [key, key.toUpperCase(), ...fakes]) assert.ok(!out.includes(secret), text)
+  }
+  assert.equal(scrubUrlSecrets({ u: '?u=%2Fsessions%2Fcs_live_a1B2c3' }).u, '?u=%2Fsessions%2F[Filtered]')
+  assert.equal(scrubUrlSecrets({ u: '/dashboard/billing?api_key_flash=0f1e-2d3c' }).u, '/dashboard/billing?api_key_flash=[Filtered]')
+
+  const keep = {
+    release: 'e2f1c93a5b7d9e1f3a5c7e9b1d3f5a7c9e1b3d5f',
+    traceId: '0af7651916cd43dd8448eb211c80319c',
+    siteId: '3f1c9a52-7b1e-4c55-9d0e-aaaabbbbcccc',
+    customer: 'cus_NffrFeUfNV2Hib',
+    sql: 'SELECT first_touch_offer_code, core_metric_name FROM users',
+  }
+  assert.deepEqual(scrubUrlSecrets(keep), keep)
+})

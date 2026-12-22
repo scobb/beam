@@ -4,14 +4,20 @@ type TransactionEvent = Parameters<NonNullable<CloudflareOptions['beforeSendTran
 
 /**
  * Query parameters that grant access on their own: `token` (password reset,
- * digest unsubscribe) and `session_id` (Stripe checkout return). Add any new
- * secret that travels in a URL here. Matches them URL-encoded too, as when one
+ * digest unsubscribe), `session_id` (Stripe checkout return) and `api_key_flash`
+ * (shows a new API key once). Add any new secret that travels in a URL here. Matches them URL-encoded too, as when one
  * address is nested inside another.
  */
-const SECRET_QUERY_PARAMS = /((?:^|[?&]|%3F|%26)(?:token|session_id)(?:=|%3D))[^&#\s"']+/gi
+const SECRET_QUERY_PARAMS = /((?:^|[?&]|%3F|%26)(?:token|session_id|api_key_flash)(?:=|%3D))[^&#\s"']+/gi
 
-/** Beam API keys (64 hex characters, see createApiKey) and Stripe checkout session IDs, wherever they appear (the latter in paths we fetch). */
-const SECRET_VALUES = /\b[0-9a-f]{64}\b|\bcs_(?:live|test)_[A-Za-z0-9]+/g
+/**
+ * Secrets recognisable by shape, wherever they appear: Beam API keys (64 hex
+ * characters, see createApiKey), Stripe checkout session IDs (in paths we
+ * fetch), and Stripe and Resend secrets (should an error message quote one).
+ * The first two have no \b in front: in URL-encoded text the character before
+ * them is often a digit or letter, as in `Bearer%20<key>`.
+ */
+const SECRET_VALUES = /[0-9a-f]{64,}|cs_(?:live|test)_[a-z0-9]+|\b(?:sk|rk)_(?:live|test)_[a-z0-9]+|\bwhsec_[a-z0-9+/=]+|\bre_[a-z0-9]{6,}_[a-z0-9]{12,}/gi
 
 function redactStrings(value: unknown): unknown {
   if (typeof value === 'string') {
