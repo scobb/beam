@@ -52,14 +52,26 @@ test('/switch never quotes Beam above the 500K Pro limit', async () => {
   assert.doesNotMatch(html, /\$5\/mo after that/)
 })
 
-test('public copy does not overclaim privacy now that a daily visitor hash is stored', async () => {
-  const paths = ['/', '/about', '/how-it-works', '/privacy', '/for', '/for/nextjs', '/vs/plausible', '/vs/google-analytics', '/migrate', '/blog/cookie-free-analytics-guide', '/blog/google-analytics-alternatives-2026', '/blog/nextjs-privacy-analytics', '/blog/plausible-alternative', '/blog/add-analytics-in-5-minutes']
+test('no sitemap page overclaims privacy now that a daily visitor hash is stored', async () => {
+  const sitemap = await page('/sitemap.xml')
+  const paths = [...sitemap.matchAll(/<loc>https:\/\/beam-privacy\.com([^<]*)<\/loc>/g)]
+    .map(m => m[1] || '/')
+    // /changelog keeps its launch entry as written; /demo runs its own data.
+    .filter(path => path !== '/changelog' && path !== '/demo')
+  assert.ok(paths.length > 40, `only ${paths.length} sitemap paths found`)
+
+  const overclaims = [
+    /no tracking[,.]/i,
+    /nothing to disclose/i,
+    /nothing personal/i,
+    /no personal data/i,
+    /personal identifiers/i,
+    /non-personal/i,
+    /nothing is stored that could identify/i,
+    /without legal risk/i,
+  ]
   for (const path of paths) {
     const html = await page(path)
-    assert.doesNotMatch(html, /no tracking[,.]/i, path)
-    assert.doesNotMatch(html, /nothing to disclose/i, path)
-    assert.doesNotMatch(html, /nothing personal/i, path)
-    assert.doesNotMatch(html, /no personal data/i, path)
-    assert.doesNotMatch(html, /without legal risk/i, path)
+    for (const claim of overclaims) assert.doesNotMatch(html, claim, path)
   }
 })

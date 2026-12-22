@@ -376,7 +376,7 @@ export function landingPage(
             <span class="text-gray-400 group-open:rotate-180 transition-transform">&#9660;</span>
           </summary>
           <p class="mt-4 text-gray-500 text-sm leading-relaxed">
-            We estimate unique visitors by counting distinct combinations of date, country, browser family, and screen width. We also store a one-way visitor hash that changes every day and differs for every site, which we plan to use for more accurate counts. Cookies are never used and IP addresses are never stored, so nobody can be followed from one day to the next.
+            We estimate unique visitors by counting distinct combinations of date, country, browser family, and screen width. We also store a one-way visitor hash that changes every day and differs for every site, which we plan to use for more accurate counts. Beam sets no cookies on your site and never stores your visitors' IP addresses. Because the hash changes daily, nobody can be followed from one day to the next.
           </p>
         </details>
 

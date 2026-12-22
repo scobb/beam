@@ -287,7 +287,7 @@ import { ViewTransitions } from 'astro:transitions'
     ],
     whyPoints: [
       { icon: '⚡', title: 'Sub-2KB script for static performance', body: 'Beam keeps Hugo pages fast with a tiny deferred script instead of a client-heavy analytics bundle.' },
-      { icon: '🍪', title: 'No cookies, no consent-banner overhead', body: 'Beam does not set cookies or store personal identifiers, so privacy compliance stays simple.' },
+      { icon: '🍪', title: 'No cookies, no consent-banner overhead', body: 'Beam does not set cookies or store IP addresses, so privacy compliance stays simple.' },
       { icon: '🧠', title: 'Decision-ready analytics', body: 'Go beyond passive counters with top pages, channels, referrers, goals, and plain-English insights.' },
       { icon: '🧱', title: 'Works with any Hugo theme structure', body: 'Install via shared partials or theme head includes without adding build plugins or JS frameworks.' },
     ],
@@ -361,7 +361,7 @@ function BeamPageTracker() {
       { icon: '🍪', title: 'No consent banner project', body: 'Beam keeps Remix builds cookie-free and avoids legal UI work tied to traditional analytics tools.' },
       { icon: '⚡', title: 'Light client footprint', body: 'Async script loading keeps server-rendered response performance strong.' },
       { icon: '🧭', title: 'Route-level visibility', body: 'Track which Remix paths and funnels are performing without wiring heavy analytics SDKs.' },
-      { icon: '🔒', title: 'Privacy by design', body: 'No personal identifiers or ad-tech integration means lower compliance risk.' },
+      { icon: '🔒', title: 'Privacy by design', body: 'No stored IP addresses and no ad-tech integration means lower compliance risk.' },
     ],
     others: [
       { slug: 'nextjs', name: 'Next.js' },
@@ -463,7 +463,7 @@ function BeamPageTracker() {
       'Cross-check Referrers and Channels so you can see where storefront visits are coming from (search, social, direct, or referral).',
     ],
     whyPoints: [
-      { icon: '🍪', title: 'No analytics cookie prompts', body: 'Beam is cookie-free and avoids personal identifiers, so Shopify storefront analytics can stay privacy-first by default.' },
+      { icon: '🍪', title: 'No analytics cookie prompts', body: 'Beam is cookie-free and never stores IP addresses, so Shopify storefront analytics can stay privacy-first by default.' },
       { icon: '⚡', title: 'Lightweight storefront impact', body: 'The deferred sub-2KB script keeps page rendering fast for product and collection pages.' },
       { icon: '📈', title: 'Useful ecommerce traffic clarity', body: 'Track what pages and channels drive visits so you can iterate merchandising and landing pages with less guesswork.' },
       { icon: '🧭', title: 'Honest scope for small teams', body: 'Beam is built for lightweight decision support, not full multi-touch ad attribution or enterprise ROAS modeling.' },
@@ -522,7 +522,7 @@ function BeamPageTracker() {
       'Create a simple goal (for example `/newsletter/confirm`) and verify Goal summaries + weekly alerts reflect new conversion traffic.',
     ],
     whyPoints: [
-      { icon: '🍪', title: 'No cookie prompts for readers', body: 'Ghost publications stay privacy-first by default with no cookie storage or personal identifiers.' },
+      { icon: '🍪', title: 'No cookie prompts for readers', body: 'Ghost publications stay privacy-first by default with no cookies and no stored IP addresses.' },
       { icon: '🧭', title: 'Source clarity for editorial decisions', body: 'See which channels and referrers actually drive readership so you can prioritize stories that convert.' },
       { icon: '🎯', title: 'Goals and alerts for newsletter growth', body: 'Track key conversion paths and use Beam alerts to catch spikes and drops without monitoring dashboards all day.' },
       { icon: '📰', title: 'Honest scope for publishers', body: 'Beam focuses on decision-ready traffic analytics instead of GA-style reporting sprawl and ad-tech complexity.' },
@@ -571,7 +571,7 @@ function BeamPageTracker() {
       { icon: '🍪', title: 'No consent-banner friction', body: 'Beam avoids cookie collection, helping Framer landing pages keep conversion-focused UX.' },
       { icon: '⚡', title: 'Performance-safe snippet', body: 'The script is tiny and deferred, so it does not block Framer page rendering.' },
       { icon: '🧭', title: 'Built for marketing decisions', body: 'See which routes and channels drive outcomes without heavyweight enterprise analytics tooling.' },
-      { icon: '🔒', title: 'Privacy-first by default', body: 'No personal identifiers and no ad-network sharing keeps compliance overhead low.' },
+      { icon: '🔒', title: 'Privacy-first by default', body: 'No stored IP addresses and no ad-network sharing keeps compliance overhead low.' },
     ],
     others: [
       { slug: 'webflow', name: 'Webflow' },

@@ -207,13 +207,13 @@ app.get('/blog/cookie-free-analytics-guide', (c) => {
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">How Cookie-Free Analytics Works</h2>
         <p>
-          Cookie-free analytics takes a fundamentally different approach: instead of identifying individual users with persistent IDs, it counts traffic by analyzing aggregated, non-personal signals.
+          Cookie-free analytics takes a fundamentally different approach: instead of identifying individual users with persistent IDs, it counts traffic without cookies or anything else stored on their device.
         </p>
         <p>
           The key insight is that you usually don't need to know <em>who</em> visited — you need to know <em>how many</em> visited, <em>which pages</em> they viewed, and <em>where they came from</em>. You can answer all three questions without ever identifying a person.
         </p>
         <p>
-          <strong>How unique visitor counting works without cookies:</strong> Combine a few coarse, non-identifying attributes — in Beam's case the date, the visitor's country, browser family, and screen width — and count each distinct combination as one visitor for that day. Nothing is stored that could identify a person, and because the date is part of the key, it resets every day, so nobody can be followed from one day to the next. The trade-off is precision: someone who switches devices counts twice, and people with identical setups in the same country on the same day count once. That makes the visitor number a trend estimate, while pageview counts stay exact.
+          <strong>How unique visitor counting works without cookies:</strong> Combine a few coarse attributes — in Beam's case the date, the visitor's country, browser family, and screen width — and count each distinct combination as one visitor for that day. Beam also stores a one-way visitor hash that changes every day and differs for every site, which we plan to use for more accurate counts. IP addresses are never stored, and because both the key and the hash change daily, nobody can be followed from one day to the next. The trade-off is precision: someone who switches devices counts twice, and people with identical setups in the same country on the same day count once. That makes the visitor number a trend estimate, while pageview counts stay exact.
         </p>
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">The Approaches Compared</h2>
