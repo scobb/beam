@@ -817,14 +817,14 @@ ${nav()}
   ${comparisonTable([
     { feature: 'Entry price', beam: 'Free (1 site, 50K pv/mo)', competitor: 'Free to self-host; free cloud plan (1 site, 100K events/mo)', beamWins: false },
     { feature: 'Hosting model', beam: 'Fully hosted SaaS', competitor: 'Self-hosted by default; cloud available', beamWins: true },
-    { feature: 'Setup complexity', beam: 'Create account + paste script', competitor: 'Self-hosted: deploy app + database; cloud: paste script', beamWins: true },
+    { feature: 'Setup complexity', beam: 'Create account + paste script', competitor: 'Self-hosted: deploy app + database; cloud: paste script', beamWins: false },
     { feature: 'Open source', beam: 'No', competitor: 'Yes', beamWins: false },
     { feature: 'Self-hostable', beam: 'No', competitor: 'Yes', beamWins: false },
     { feature: 'Cookies used', beam: 'None', competitor: 'None', beamWins: false },
     { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
     { feature: 'Tracking script', beam: '< 2 KB', competitor: '< 2 KB', beamWins: false },
     { feature: 'Advanced product analytics', beam: 'Not the focus', competitor: 'Funnels, retention, events', beamWins: false },
-    { feature: 'Ongoing maintenance', beam: 'None for customers', competitor: 'Self-hosted: you handle infra, updates, backups; cloud: none', beamWins: true },
+    { feature: 'Ongoing maintenance', beam: 'None for customers', competitor: 'Self-hosted: you handle infra, updates, backups; cloud: none', beamWins: false },
     { feature: 'Best fit', beam: 'Simple hosted website analytics', competitor: 'Teams wanting open-source control', beamWins: true },
   ])}
 
@@ -997,7 +997,7 @@ ${nav()}
   <p class="text-xl text-gray-500 mb-12">Simple Analytics is one of the cleanest privacy analytics products on the market. It shares Beam's "less surveillance, less clutter" philosophy. The main difference is that Beam is built to be the lower-cost option for small teams and indie projects.</p>
 
   ${comparisonTable([
-    { feature: 'Entry price', beam: 'Free (1 site, 50K pv/mo)', competitor: 'Free hobby plan + $20/mo paid tier', beamWins: true },
+    { feature: 'Entry price', beam: 'Free (1 site, 50K pv/mo)', competitor: 'Free hobby plan + $20/mo paid tier', beamWins: false },
     { feature: 'Pro pricing', beam: '$9/mo (500K pv/mo)', competitor: '$20/mo at 100K pv, $40/mo at 500K', beamWins: true },
     { feature: 'Cookies used', beam: 'None', competitor: 'None', beamWins: false },
     { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
