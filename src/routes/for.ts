@@ -577,7 +577,7 @@ export default function App() {
       'Open two pages by typing each address in the browser. Clicking a link between them only counts the first.',
       'Confirm Beam dashboard shows new hits under Today with the expected domain/path values.',
     ],
-    pageCounting: 'Framer sites usually change pages without a reload when a visitor clicks an internal link, so Beam counts the page a visitor lands on but not the pages they click through to.',
+    pageCounting: 'Framer sites usually change pages without a reload when a visitor clicks an internal link, so Beam counts the page a visitor lands on but not the pages they click through to. This assumes the snippet is set to run once, which is Framer\'s default.',
     whyPoints: [
       { icon: '🍪', title: 'No consent-banner friction', body: 'Beam avoids cookie collection, helping Framer landing pages keep conversion-focused UX.' },
       { icon: '⚡', title: 'Performance-safe snippet', body: 'The script is tiny and deferred, so it does not block Framer page rendering.' },

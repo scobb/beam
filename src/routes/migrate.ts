@@ -914,7 +914,7 @@ ${nav()}
       </li>
       <li class="rounded-xl border border-gray-200 p-4">
         <p class="font-semibold text-gray-900 mb-1">3. Install the Beam script</p>
-        <p class="text-gray-600">Replace old tracking tags with <code>&lt;script defer src="${baseUrl}/js/beam.js" data-site-id="YOUR_SITE_ID"&gt;&lt;/script&gt;</code>.</p>
+        <p class="text-gray-600">Replace old tracking tags with <code class="break-all">&lt;script defer src="${baseUrl}/js/beam.js" data-site-id="YOUR_SITE_ID"&gt;&lt;/script&gt;</code>.</p>
       </li>
       <li class="rounded-xl border border-gray-200 p-4">
         <p class="font-semibold text-gray-900 mb-1">4. Verify your first pageview</p>

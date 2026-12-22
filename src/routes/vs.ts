@@ -1472,7 +1472,7 @@ ${footer()}
       { feature: 'Cookies', beam: 'None', competitor: 'None', beamWins: false },
       { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
       { feature: 'Custom events', beam: 'Yes', competitor: 'Yes', beamWins: false },
-      { feature: 'Traffic channels', beam: 'Yes', competitor: 'Yes (four source types)', beamWins: false },
+      { feature: 'Traffic channels', beam: 'Yes', competitor: 'Yes', beamWins: false },
       { feature: 'Anomaly alerts', beam: 'Yes', competitor: 'No', beamWins: true },
       { feature: 'Embeddable badge', beam: 'Yes', competitor: 'No', beamWins: true },
       { feature: 'Uptime SLA', beam: "None (best effort, on Cloudflare's edge)", competitor: 'Yes', beamWins: false },

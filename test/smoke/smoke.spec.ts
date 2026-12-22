@@ -69,7 +69,7 @@ async function signInAsOwner(page: Page): Promise<void> {
 /** Check that the page does not overflow horizontally. */
 async function assertNoHorizontalOverflow(page: Page, label: string): Promise<void> {
   const hasOverflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > window.innerWidth
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth
   )
   expect(hasOverflow, `${label}: page must not overflow horizontally`).toBe(false)
 }
@@ -798,10 +798,15 @@ test.describe('Mobile smoke', () => {
     await page.screenshot({ path: 'screenshots/smoke/mobile-for-remix.png' })
   })
 
-  test('setup articles and about page are mobile-safe at 375px', async ({ page }) => {
-    for (const path of ['/blog/add-analytics-in-5-minutes', '/blog/nextjs-privacy-analytics', '/blog/plausible-alternative', '/about']) {
+  test('every sitemap page fits a 375px screen', async ({ page }) => {
+    test.setTimeout(120_000)
+    const xml = await (await page.request.get('/sitemap.xml')).text()
+    const paths = [...xml.matchAll(/<loc>https?:\/\/[^/]+([^<]*)<\/loc>/g)].map((m) => m[1] || '/')
+    expect(paths.length).toBeGreaterThan(40)
+    for (const path of paths) {
       await page.goto(path)
-      await expect(page.locator('h1').first()).toBeVisible()
+      // Widths mean nothing until Tailwind's script has written its styles.
+      await page.waitForFunction(() => [...document.querySelectorAll('style')].some((s) => s.textContent?.includes('tailwindcss')))
       await assertNoHorizontalOverflow(page, path)
     }
   })

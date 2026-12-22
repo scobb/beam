@@ -24,7 +24,7 @@ function footer(): string {
   <footer class="border-t border-gray-100 py-10">
     <div class="max-w-3xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-gray-400">
       <span>&copy; ${new Date().getFullYear()} Keylight Digital LLC. All rights reserved.</span>
-      <div class="flex items-center gap-6">
+      <div class="flex flex-wrap items-center justify-center md:justify-end gap-x-6 gap-y-2">
         <a href="/about" class="hover:text-gray-600">About</a>
         <a href="/changelog" class="hover:text-gray-600">Changelog</a>
         <a href="/privacy" class="hover:text-gray-600">Privacy</a>
@@ -1534,7 +1534,7 @@ postPage('plausible-alternative', (c, post) => {
         <h2 class="text-xl font-bold text-gray-900 mt-10">Who Should Consider Beam</h2>
         <ul class="list-disc pl-6 space-y-2">
           <li>Early-stage projects that want free analytics without self-hosting overhead</li>
-          <li>Indie developers tracking multiple small sites without paying per-site fees</li>
+          <li>Indie developers tracking several small sites without per-site fees, on the $9/month Pro plan (Free covers one site)</li>
           <li>Founders who want traffic alerts without choosing thresholds or paying first</li>
           <li>Teams who want the simplest possible setup: script tag, no configuration, data in 60 seconds</li>
           <li>Anyone who wants to start free while traffic is still ramping up</li>

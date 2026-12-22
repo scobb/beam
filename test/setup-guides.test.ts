@@ -102,12 +102,20 @@ test('the Astro guide imports the component current Astro exports', async () => 
   assert.doesNotMatch(html, /import \{ ViewTransitions \}/)
 })
 
+test('guides show the tested way to count a link: load the page in full', async () => {
+  assert.ok((await page('/for/astro')).includes('&lt;a href="/pricing" data-astro-reload&gt;Pricing&lt;/a&gt;'))
+  assert.ok((await page('/for/remix')).includes('&lt;Link to="/pricing" reloadDocument&gt;Pricing&lt;/Link&gt;'))
+  for (const path of ['/for/nextjs', '/blog/nextjs-privacy-analytics']) {
+    assert.ok((await page(path)).includes('&lt;a href="/pricing"&gt;Pricing&lt;/a&gt;'), path)
+  }
+})
+
 test('Plausible is not described as lacking reports or alerts', async () => {
   const html = await page('/blog/plausible-alternative')
   for (const feature of ['Traffic alerts', 'Weekly digest emails']) {
     const row = html.match(new RegExp(`${feature}</td>[\\s\\S]*?</tr>`))?.[0] ?? ''
-    assert.match(row, /✓[\s\S]*✓/, feature)
-    assert.doesNotMatch(row, />No</, feature)
+    const cells = [...row.matchAll(/<td[^>]*>([^<]*)<\/td>/g)].map((m) => m[1])
+    assert.match(cells.at(-1) ?? '', /^✓/, feature)
   }
   const plausible = (await page('/switch')).match(/'plausible': \[\s*\{ feature[\s\S]*?\],/)?.[0] ?? ''
   assert.match(plausible, /Traffic alerts/)
