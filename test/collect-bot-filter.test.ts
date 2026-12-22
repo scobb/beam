@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createSqliteD1 } from './helpers/sqliteD1'
 import { collect } from '../src/routes/collect'
-import { classifyCollectRequest } from '../src/lib/collectBotFilter'
+import { classifyCollectRequest, CRAWLER_CATEGORIES, CRAWLER_NAMES, HEADLESS_NAMES } from '../src/lib/collectBotFilter'
 import { resetSaltCacheForTests } from '../src/lib/visitorHash'
 
 const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36'
@@ -27,6 +27,10 @@ const REAL_BROWSERS = [
   'Mozilla/5.0 (Linux; Android 9; CUBOT) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
   'Mozilla/5.0 (Linux; Android 9; CUBOT_NOTE_S Build/PPR1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
   'Mozilla/5.0 (Linux; Android 11; Cubot-X30) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+  // Phones sold with "bot" or "spider" in the name.
+  ...['VR BOT 552', 'VR BOT 552 PLUS', 'M BOT 551 Build/MRA58K', 'B BOT 550 Build/MRA58K; wv', 'POWER BOT', 'POWER BOT Build/MRA58K',
+    'ID bot 53+', 'C Bot Tab 100', 'M bot tab 10', 'M_bot_54', 'M BOT', 'IDbot553', 'Spider 8', 'SPIDER 10', 'Spider_A10', 'SPIDER',
+  ].map(model => `Mozilla/5.0 (Linux; Android 6.0; ${model}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36`),
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/500.0;FBDV/iPhone15,2]',
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) GSA/390.0 Mobile/15E148 Safari/604.1',
   'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/28.0 Chrome/130.0.0.0 Mobile Safari/537.36',
@@ -43,19 +47,52 @@ test('real browsers are never flagged', () => {
   assert.equal(classify({ 'User-Agent': CHROME, Origin: 'null' }), null)
 })
 
-test('self-declared bots, headless browsers and Cloudflare-verified bots are recognised', () => {
-  const origin = { Origin: 'https://a.example' }
-  for (const ua of [
-    GOOGLEBOT,
-    'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm) Chrome/130.0 Safari/537.36',
-    'Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)',
-    'Mozilla/5.0 (Linux; Android 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; Bytespider; spider-feedback@bytedance.com)',
-    'Mozilla/5.0 (compatible; Baiduspider-render/2.0; +http://www.baidu.com/search/spider.html)',
-  ]) assert.equal(classify({ ...origin, 'User-Agent': ua }), 'declared_bot', ua)
-  assert.equal(classify({ ...origin, 'User-Agent': HEADLESS }), 'headless_browser')
-  assert.equal(classify({ ...origin, 'User-Agent': CHROME, 'sec-ch-ua': '"HeadlessChrome";v="143", "Not A(Brand";v="24"' }), 'headless_browser')
-  assert.equal(classify({ ...origin, 'User-Agent': CHROME }, { verifiedBotCategory: 'Search Engine Crawler' }), 'verified_bot')
-  assert.equal(classify({ ...origin, 'User-Agent': CHROME }, { verifiedBotCategory: '' }), null)
+const ORIGIN = { Origin: 'https://a.example' }
+const BOT = { 'User-Agent': GOOGLEBOT, Origin: 'https://a.example' }
+const PERSON = { 'User-Agent': CHROME, Origin: 'https://a.example' }
+
+// Written out here as well, so removing one from the filter fails.
+const EXPECTED_CRAWLERS = [
+  'Googlebot', 'AdsBot-Google', 'Storebot-Google', 'Mediapartners-Google', 'GoogleOther', 'Google-InspectionTool',
+  'bingbot', 'BingPreview', 'Yahoo! Slurp', 'DuckDuckBot', 'YandexBot', 'YandexRenderResourcesBot', 'Baiduspider',
+  'Baiduspider-render', 'Sogou web spider', 'SeznamBot', 'Applebot', 'PetalBot', 'Bytespider', 'Amazonbot', 'GPTBot',
+  'OAI-SearchBot', 'ClaudeBot', 'PerplexityBot', 'CCBot', 'meta-externalagent', 'facebookexternalhit', 'Twitterbot',
+  'LinkedInBot', 'AhrefsBot', 'AhrefsSiteAudit', 'SemrushBot', 'SiteAuditBot', 'DataForSeoBot', 'MJ12bot', 'DotBot',
+  'BLEXBot', 'Screaming Frog SEO Spider', 'Chrome-Lighthouse', 'UptimeRobot',
+]
+const EXPECTED_HEADLESS = ['HeadlessChrome', 'PhantomJS', 'SlimerJS', 'HtmlUnit', 'jsdom']
+const EXPECTED_CATEGORIES = [
+  'Search Engine Crawler', 'Search Engine Optimization', 'AI Crawler', 'Advertising & Marketing',
+  'Monitoring & Analytics', 'Page Preview', 'Feed Fetcher', 'Aggregator', 'Archiver',
+]
+
+test('every named crawler, headless browser and crawler category is recognised', () => {
+  // Both ways, so adding one means deciding it here too.
+  assert.deepEqual([...CRAWLER_NAMES].sort(), [...EXPECTED_CRAWLERS].sort())
+  assert.deepEqual([...HEADLESS_NAMES].sort(), [...EXPECTED_HEADLESS].sort())
+  assert.deepEqual([...CRAWLER_CATEGORIES].sort(), [...EXPECTED_CATEGORIES].sort())
+
+  for (const name of EXPECTED_CRAWLERS) {
+    for (const ua of [`Mozilla/5.0 (compatible; ${name}/2.0) Chrome/143.0 Safari/537.36`, `Mozilla/5.0 (compatible; ${name}; x) Chrome/143.0`, `${name}/1.0`]) {
+      assert.equal(classify({ ...ORIGIN, 'User-Agent': ua }), 'known_crawler', ua)
+    }
+  }
+  for (const name of EXPECTED_HEADLESS) assert.equal(classify({ ...ORIGIN, 'User-Agent': `Mozilla/5.0 ${name}/1.0 Safari/537.36` }), 'headless_browser', name)
+  for (const verifiedBotCategory of EXPECTED_CATEGORIES) assert.equal(classify(PERSON, { verifiedBotCategory }), 'verified_crawler', verifiedBotCategory)
+
+  assert.equal(classify(BOT), 'known_crawler')
+  assert.equal(classify({ ...ORIGIN, 'User-Agent': HEADLESS }), 'headless_browser')
+  assert.equal(classify({ ...PERSON, 'sec-ch-ua': '"HeadlessChrome";v="143", "Not A(Brand";v="24"' }), 'headless_browser')
+  assert.equal(classify({ ...PERSON, 'sec-ch-ua': '"Google Chrome";v="143", "Not A(Brand";v="24"' }), null)
+  assert.equal(classify(PERSON, { verifiedBotCategory: '' }), null)
+  // A longer name that only starts the same way is something else.
+  assert.equal(classify({ ...ORIGIN, 'User-Agent': 'Applebotics/1.0' }), null)
+})
+
+test('script clients are recognised', () => {
+  for (const name of ['curl', 'Wget', 'python-requests', 'aiohttp', 'Go-http-client', 'okhttp', 'Java', 'axios', 'node', 'undici', 'Ruby', 'GuzzleHttp', 'libwww-perl', 'PostmanRuntime']) {
+    assert.equal(classify({ ...ORIGIN, 'User-Agent': `${name}/1.0` }), 'http_client', name)
+  }
 })
 
 function setup(vars: { COLLECT_BOT_FILTER?: string } = {}, writeDataPoint?: (p: unknown) => void) {
@@ -73,17 +110,18 @@ function setup(vars: { COLLECT_BOT_FILTER?: string } = {}, writeDataPoint?: (p: 
     ...vars,
   }
   const ctx = { waitUntil: () => {}, passThroughOnException: () => {}, props: {} }
-  const post = async (headers: Record<string, string>, body: object = {}) => (await collect.request('/api/collect', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': '203.0.113.7', ...headers },
-    body: JSON.stringify({ site_id: 's1', path: '/secret-path', screen_width: 1920, ...body }),
-  }, env, ctx as never)).status
+  const post = async (headers: Record<string, string>, body: object = {}, verifiedBotCategory?: string) => {
+    const req = new Request('https://beam-privacy.com/api/collect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': '203.0.113.7', ...headers },
+      body: JSON.stringify({ site_id: 's1', path: '/secret-path', screen_width: 1920, ...body }),
+    })
+    if (verifiedBotCategory) Object.defineProperty(req, 'cf', { value: { verifiedBotCategory } })
+    return (await collect.fetch(req, env as never, ctx as never)).status
+  }
   const stored = (table = 'pageviews') => (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n
   return { post, stored, points, kv }
 }
-
-const BOT = { 'User-Agent': GOOGLEBOT, Origin: 'https://a.example' }
-const PERSON = { 'User-Agent': CHROME, Origin: 'https://a.example' }
 
 test('by default a bot hit is counted as would_drop and still stored', async () => {
   // Only the exact word turns dropping on.
@@ -92,7 +130,7 @@ test('by default a bot hit is counted as would_drop and still stored', async () 
     assert.equal(await post(BOT), 204)
     assert.equal(await post(PERSON), 204)
     assert.equal(stored(), 2, `mode ${mode}`)
-    assert.deepEqual(points, [{ indexes: ['s1'], blobs: ['declared_bot', 'would_drop', 'pageview', 'Chrome'], doubles: [1] }])
+    assert.deepEqual(points, [{ indexes: ['s1'], blobs: ['known_crawler', 'would_drop', 'pageview', 'Chrome', ''], doubles: [1] }])
   }
 })
 
@@ -109,15 +147,37 @@ test('enforce drops bot pageviews and events before the plan limits, and keeps p
   assert.equal(stored(), 1)
 })
 
-test('enforce never drops a hit for a missing Origin, a missing User-Agent or a script client', async () => {
+test('enforce keeps and records everything that is not a known crawler', async () => {
+  const cases: Array<[string, Record<string, string>, string?]> = [
+    ['no_origin', { 'User-Agent': CHROME }],
+    ['no_user_agent', ORIGIN],
+    ['http_client', { ...ORIGIN, 'User-Agent': 'python-requests/2.32' }],
+    // A customer's own server may send events under any name.
+    ['unlisted_bot', { ...ORIGIN, 'User-Agent': 'acme-bot/1' }],
+    ['unlisted_bot', { ...ORIGIN, 'User-Agent': 'ChatBot/2.0' }],
+    ['unlisted_bot', { ...ORIGIN, 'User-Agent': 'my-Googlebot/1.0' }],
+    ['unlisted_bot', { ...ORIGIN, 'User-Agent': 'acme-crawler' }],
+    // Fetches made because a person asked.
+    ['unlisted_bot', { ...ORIGIN, 'User-Agent': 'Mozilla/5.0 (compatible; ChatGPT-User/1.0; +https://openai.com/bot)' }],
+    ['verified_other', PERSON, 'Agent'],
+    ['verified_other', PERSON, 'AI Assistant'],
+    ['verified_other', { ...ORIGIN, 'User-Agent': HEADLESS }, 'Agent'],
+    ['verified_other', PERSON, 'A category added next year'],
+  ]
+  for (const [reason, headers, category] of cases) {
+    const { post, stored, points } = setup({ COLLECT_BOT_FILTER: 'enforce' })
+    assert.equal(await post(headers, {}, category), 204)
+    const label = `${reason} ${headers['User-Agent']} ${category}`
+    assert.equal(stored(), 1, label)
+    assert.deepEqual(points.map(p => [p.blobs[0], p.blobs[1], p.blobs[4]]), [[reason, 'observed', category ?? '']], label)
+  }
+})
+
+test('enforce drops a verified crawler and records its category', async () => {
   const { post, stored, points } = setup({ COLLECT_BOT_FILTER: 'enforce' })
-  await post({ 'User-Agent': CHROME })
-  await post({ Origin: 'https://a.example' })
-  await post({ 'User-Agent': 'python-requests/2.32', Origin: 'https://a.example' })
-  assert.equal(stored(), 3)
-  assert.deepEqual(points.map(p => p.blobs.slice(0, 2)), [
-    ['no_origin', 'observed'], ['no_user_agent', 'observed'], ['http_client', 'observed'],
-  ])
+  await post(PERSON, {}, 'Search Engine Crawler')
+  assert.equal(stored(), 0)
+  assert.deepEqual(points[0]?.blobs, ['verified_crawler', 'dropped', 'pageview', 'Chrome', 'Search Engine Crawler'])
 })
 
 test('the count holds no IP, User-Agent or path, and a failing write loses nothing', async () => {

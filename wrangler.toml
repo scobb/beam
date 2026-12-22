@@ -21,6 +21,11 @@ migrations_dir = "migrations"
 binding = "KV"
 id = "eda926e0122f42daaec2772b2d552d04"
 
+# Hits flagged by src/lib/collectBotFilter.ts. `wrangler dev` ignores writes to it.
+[[analytics_engine_datasets]]
+binding = "COLLECT_BOTS"
+dataset = "beam_collect_bots"
+
 [triggers]
 crons = ["0 9 * * *"]
 
