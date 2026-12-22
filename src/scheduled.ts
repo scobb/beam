@@ -4,6 +4,7 @@ import { generateSiteInsights, SMALL_BASELINE, type SiteInsights } from './lib/i
 import { isInternalOrTestEmail } from './lib/internalTraffic'
 import { getPublicBaseUrl } from './lib/publicUrl'
 import { signUnsubscribe } from './routes/digest'
+import { getJwtSecret } from './lib/session'
 import { deleteExpiredSalts } from './lib/visitorHash'
 import { PAGEVIEW_VISITOR_KEY_SQL } from './lib/visitorKey'
 
@@ -136,7 +137,7 @@ async function sendDigestEmail(
   if (!resendKey) return
   const baseUrl = getPublicBaseUrl(env)
 
-  const secret = env.BEAM_JWT_SECRET ?? 'dev-secret-changeme'
+  const secret = getJwtSecret(env)
   const unsubToken = await signUnsubscribe(user.id, secret)
   const unsubUrl = `${baseUrl}/api/digest/unsubscribe?token=${unsubToken}`
   const dashUrl = `${baseUrl}/dashboard/sites/${siteId}`
@@ -321,7 +322,7 @@ async function deliverDigest(
 
 async function sendMultiSiteDigestEmail(env: Env, user: DigestUser, sites: SiteWeek[]): Promise<void> {
   const baseUrl = getPublicBaseUrl(env)
-  const secret = env.BEAM_JWT_SECRET ?? 'dev-secret-changeme'
+  const secret = getJwtSecret(env)
   const unsubToken = await signUnsubscribe(user.id, secret)
   const unsubUrl = `${baseUrl}/api/digest/unsubscribe?token=${unsubToken}`
   const dashUrl = `${baseUrl}/dashboard`
@@ -883,7 +884,7 @@ async function runActivationEmails(env: Env, now: Date): Promise<void> {
     }
     // One person's failure must not stop the others.
     try {
-      const unsubToken = await signUnsubscribe(user.id, unsubscribeSecret(env))
+      const unsubToken = await signUnsubscribe(user.id, getJwtSecret(env))
       const unsubUrl = `${getPublicBaseUrl(env)}/api/digest/unsubscribe?token=${unsubToken}`
       const mail = { to: user.email, ...activationEmail(env, user, unsubUrl), unsubUrl, idempotencyKey: `activation-email/${user.id}` }
       if (!live) {
@@ -953,12 +954,6 @@ async function deliverActivationEmail(env: Env, mail: Parameters<typeof deliverD
     }
   }
   return 'unknown'
-}
-
-/** The secret the unsubscribe route checks against. A link signed with a stand-in would not work. */
-function unsubscribeSecret(env: Env): string {
-  if (!env.BEAM_JWT_SECRET) throw new Error('BEAM_JWT_SECRET is not set')
-  return env.BEAM_JWT_SECRET
 }
 
 async function nexusTrace(env: Env, name: string, fn: () => Promise<void>): Promise<void> {

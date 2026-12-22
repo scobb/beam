@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { Env } from '../types'
+import { getJwtSecret } from '../lib/session'
 
 const digest = new Hono<{ Bindings: Env }>()
 
@@ -55,7 +56,7 @@ export { signUnsubscribe }
 
 digest.get('/api/digest/unsubscribe', async (c) => {
   const token = c.req.query('token') ?? ''
-  const secret = c.env.BEAM_JWT_SECRET ?? 'dev-secret-changeme'
+  const secret = getJwtSecret(c.env)
 
   const userId = await verifyUnsubscribe(token, secret)
   if (!userId) {

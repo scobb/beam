@@ -28,11 +28,18 @@ export interface Env {
   OWNER_EMAILS?: string
   /** Signups allowed per IP per hour. Set on staging so the smoke tests can run; unset: 10. */
   SIGNUP_LIMIT_PER_HOUR?: string
+  /** 'enforce' drops hits from self-declared bots. Anything else only counts them (see lib/collectBotFilter.ts). */
+  COLLECT_BOT_FILTER?: string
+  /** Analytics Engine dataset counting flagged hits. Unset: nothing is counted. */
+  COLLECT_BOTS?: AnalyticsEngineDataset
 }
 
 export type AuthUser = {
   sub: string
   email: string
+  /** Current plan, read from D1 by authMiddleware on every request. */
   plan: string
+  /** users.session_version at login; missing from tokens issued before it existed. */
+  sv?: number
   exp: number
 }
