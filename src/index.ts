@@ -37,6 +37,13 @@ app.onError((err, c) => {
   return c.text('Internal Server Error', 500)
 })
 
+// Keep staging out of search results. robots.txt must keep allowing crawlers:
+// one that cannot fetch a page never sees its noindex.
+app.use('*', async (c, next) => {
+  await next()
+  if (c.env.ENVIRONMENT === 'staging') c.header('X-Robots-Tag', 'noindex, nofollow')
+})
+
 // 301 redirect from legacy domain beam.keylightdigital.dev to beam-privacy.com
 // In Cloudflare production all requests are https://; wrangler dev uses http://.
 // Skip the redirect when running locally (http:) to keep tests and local dev usable.

@@ -1,0 +1,39 @@
+# Staging Worker. Deploy with `npm run deploy:staging`, which checks this file
+# with scripts/staging-target.ts first. It is a separate file, not an [env]
+# block in wrangler.toml, so nothing here can reach a production deploy.
+# Never put production resource ids in it.
+name = "beam-staging"
+main = "src/index.ts"
+compatibility_date = "2024-11-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "beam-db-staging"
+database_id = "121c2d4a-89ad-4237-94e0-43810eb51f76"
+migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "fc6960cc89ae497fb6040bdb55704f46"
+
+# Explicitly empty: this removes schedules already on the Worker. Leaving the
+# key out would keep them.
+[triggers]
+crons = []
+
+[vars]
+ENVIRONMENT = "staging"
+# Placeholder that resolves nowhere. deploy-staging.sh passes the real address
+# (BEAM_STAGING_URL). If this were unset, pages would load production's tracker.
+PUBLIC_BASE_URL = "https://beam-staging.invalid"
+# The seeded Beam site (migration 0004) in the staging database.
+BEAM_SELF_SITE_ID = "dfa32f6b-0775-43df-a2c4-eb23787e5f03"
+# The smoke tests' owner account. Anyone can sign in as it: test data only.
+OWNER_EMAILS = "smoke-owner@example.com"
+# One smoke run signs up about 40 accounts from one IP. Production uses 10.
+SIGNUP_LIMIT_PER_HOUR = "200"
+# Test-mode Stripe prices ($9/month, $90/year). Never put live price ids here.
+STRIPE_PRO_MONTHLY_PRICE_ID = "price_1UpJcCRhEblTFzox9t6prhNc"
+STRIPE_PRO_ANNUAL_PRICE_ID = "price_1UpJcCRhEblTFzoxxR0KhgP5"
