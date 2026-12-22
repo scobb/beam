@@ -565,7 +565,7 @@ ${nav()}
           <tr>
             <td class="px-4 py-3 text-gray-800 font-medium">Advanced workflows</td>
             <td class="px-4 py-3 text-gray-700">Both support practical conversion/event monitoring for small teams.</td>
-            <td class="px-4 py-3 text-gray-600">Plausible remains stronger for teams that require self-hosting/open-source control patterns.</td>
+            <td class="px-4 py-3 text-gray-600">Plausible remains stronger for teams that require self-hosting.</td>
           </tr>
           <tr>
             <td class="px-4 py-3 text-gray-800 font-medium">Cutover expectations</td>

@@ -157,29 +157,41 @@ test('the removed WordPress plugin page redirects to the guide and nothing point
   assert.match(guide, /Option B - Use a header\/footer snippet plugin/)
 })
 
-test('Beam itself is never called open source or self-hostable', async () => {
-  // The separate tracking script repo (github.com/scobb/beam.js, MIT) may be.
-  for (const [slug, columns] of [
-    ['google-analytics-alternatives-2026', ['Open Source', 'Self-Hosted']],
-    ['beam-analytics-shutdown-migration-guide', ['Open Source', 'Self-Host']],
+test('Beam is described as open source (MIT), with self-hosting not supported', async () => {
+  for (const [slug, open, selfHost] of [
+    ['google-analytics-alternatives-2026', 'Open Source', 'Self-Hosted'],
+    ['beam-analytics-shutdown-migration-guide', 'Open Source', 'Self-Host'],
   ] as const) {
-    const html = await page(`/blog/${slug}`)
-    const table = html.match(/<table[\s\S]*?<\/table>/)?.[0] ?? ''
+    const table = (await page(`/blog/${slug}`)).match(/<table[\s\S]*?<\/table>/)?.[0] ?? ''
     const headers = [...table.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map((m) => m[1])
     const beam = table.match(/>Beam<\/td>[\s\S]*?<\/tr>/)?.[0] ?? ''
     const cells = ['Beam', ...[...beam.matchAll(/<td[^>]*>([^<]*)<\/td>/g)].map((m) => m[1])]
     assert.equal(cells.length, headers.length, slug)
-    for (const column of columns) assert.equal(cells[headers.indexOf(column)], '—', `${slug}: ${column}`)
+    assert.equal(cells[headers.indexOf(open)], 'Yes (MIT)', slug)
+    assert.equal(cells[headers.indexOf(selfHost)], 'Not supported', slug)
   }
+
+  const beamCell = (html: string, feature: string) =>
+    html.match(new RegExp(`${feature}</td>\\s*<td[^>]*>(?:\\s*<[^/][^>]*>)*\\s*([^<]*)`))?.[1]?.trim()
+  for (const [path, selfHost] of [
+    ['/vs/plausible', 'Self-hostable'],
+    ['/vs/umami', 'Self-hostable'],
+    ['/vs/matomo', 'Self-hostable'],
+    ['/vs/rybbit', 'Self-hostable'],
+    ['/blog/plausible-alternative', 'Self-hosting'],
+  ] as const) {
+    const html = await page(path)
+    assert.match(beamCell(html, 'Open source') ?? '', /Yes \(MIT\)$/, path)
+    assert.match(beamCell(html, selfHost) ?? '', /Not supported$/, path)
+  }
+
+  const calculator = await page('/switch')
+  assert.match(calculator, /feature: 'Open source', beam: 'Yes \(MIT\)'/)
+  assert.match(calculator, /feature: 'Self-hostable', beam: 'Not supported'/)
 
   for (const path of [...(await sitemapPaths()), '/product-hunt', '/show-hn']) {
     const html = await page(path)
-    assert.doesNotMatch(html, /Beam (is|itself is) (an |fully )?(open[- ]source|self-host)/i, path)
-    assert.doesNotMatch(html, /feature: '(Open source|Self-hostable)', beam: 'Yes/i, path)
-    assert.doesNotMatch(html, /not open source yet|when self-hosted or proxied/i, path)
-    for (const [, json] of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
-      const ld = JSON.stringify(JSON.parse(json!))
-      assert.doesNotMatch(ld, /"license"|Beam is (an )?open[- ]source/i, path)
-    }
+    assert.doesNotMatch(html, /not open source|tracking script only|when self-hosted or proxied/i, path)
+    assert.doesNotMatch(html, /Beam (is|can be) self-host/i, path)
   }
 })

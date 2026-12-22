@@ -823,11 +823,11 @@ postPage('google-analytics-alternatives-2026', (c, post) => {
               <tr class="bg-indigo-50">
                 <td class="px-4 py-3 font-semibold text-indigo-700">Beam</td>
                 <td class="px-4 py-3">Free / $9/mo</td>
-                <td class="px-4 py-3 text-center text-gray-400">—</td>
+                <td class="px-4 py-3 text-center">Yes (MIT)</td>
                 <td class="px-4 py-3 text-center">✓</td>
                 <td class="px-4 py-3 text-center">✓</td>
                 <td class="px-4 py-3 text-center">✓</td>
-                <td class="px-4 py-3 text-center text-gray-400">—</td>
+                <td class="px-4 py-3 text-center text-gray-400">Not supported</td>
               </tr>
               <tr>
                 <td class="px-4 py-3 font-semibold text-gray-800">Plausible</td>
@@ -1227,8 +1227,8 @@ postPage('beam-analytics-shutdown-migration-guide', (c, post) => {
                 <td class="px-4 py-3 font-semibold text-indigo-700">Beam</td>
                 <td class="px-4 py-3">Free / $9/mo</td>
                 <td class="px-4 py-3 text-center">✓</td>
-                <td class="px-4 py-3 text-center text-gray-400">—</td>
-                <td class="px-4 py-3 text-center text-gray-400">—</td>
+                <td class="px-4 py-3 text-center">Yes (MIT)</td>
+                <td class="px-4 py-3 text-center text-gray-400">Not supported</td>
                 <td class="px-4 py-3 text-center">✓</td>
               </tr>
               <tr>
@@ -1459,7 +1459,7 @@ postPage('plausible-alternative', (c, post) => {
               </tr>
               <tr class="bg-gray-50">
                 <td class="border border-gray-200 px-4 py-3 text-gray-700">Open source</td>
-                <td class="border border-gray-200 px-4 py-3 text-center text-red-500">No</td>
+                <td class="border border-gray-200 px-4 py-3 text-center text-green-600">Yes (MIT)</td>
                 <td class="border border-gray-200 px-4 py-3 text-center text-green-600">✓ (AGPL-3.0)</td>
               </tr>
               <tr>
@@ -1499,7 +1499,7 @@ postPage('plausible-alternative', (c, post) => {
               </tr>
               <tr class="bg-gray-50">
                 <td class="border border-gray-200 px-4 py-3 text-gray-700">Self-hosting</td>
-                <td class="border border-gray-200 px-4 py-3 text-center text-red-500">No</td>
+                <td class="border border-gray-200 px-4 py-3 text-center text-red-500">Not supported</td>
                 <td class="border border-gray-200 px-4 py-3 text-center text-green-600">✓ (community)</td>
               </tr>
             </tbody>
@@ -1525,7 +1525,6 @@ postPage('plausible-alternative', (c, post) => {
         </p>
         <ul class="list-disc pl-6 space-y-2">
           <li>You need confirmed EU data residency (GDPR with explicit EU processing location)</li>
-          <li>You need open-source software you can audit or contribute to</li>
           <li>You need revenue attribution or multi-step funnels</li>
           <li>You want the option to self-host later without a platform migration</li>
           <li>Your site has more than 500K monthly pageviews (you'll hit Beam's Pro limit)</li>

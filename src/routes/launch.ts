@@ -278,7 +278,7 @@ app.get('/show-hn', (c) => {
           <ul class="mt-4 list-disc space-y-2 pl-5 text-sm text-amber-50/90 sm:text-base">
             <li>No session replay, heatmaps, or user-level journey stitching.</li>
             <li>No enterprise attribution model across ad platforms.</li>
-            <li>Beam itself is not open source; only the tracking script is.</li>
+            <li>Self-hosting is not supported.</li>
             <li>D1 write throughput is enough for current scale, but not designed for very high-volume ingestion.</li>
           </ul>
           <p class="mt-4 text-sm text-amber-50/90">
