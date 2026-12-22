@@ -185,7 +185,7 @@ app.get('/show-hn', (c) => {
   const howItWorksUrl = withCampaign(SHOW_HN_ATTRIBUTION, '/how-it-works', offerParams)
   const proSignupUrl = withCampaign(SHOW_HN_ATTRIBUTION, '/signup', { ...offerParams, intent: 'pro' })
   const proLoginUrl = withCampaign(SHOW_HN_ATTRIBUTION, '/login', { ...offerParams, intent: 'pro' })
-  const repoUrl = 'https://github.com/scobb/beam.js'
+  const repoUrl = 'https://github.com/scobb/beam'
 
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -267,7 +267,7 @@ app.get('/show-hn', (c) => {
               <ul class="mt-3 space-y-2 text-sm">
                 <li><a href="${demoUrl}" data-launch-cta="hn_eval_demo" class="text-sky-300 hover:text-sky-200">Live demo with realistic data</a></li>
                 <li><a href="${howItWorksUrl}" data-launch-cta="hn_eval_how" class="text-sky-300 hover:text-sky-200">How Beam works (data flow + privacy model)</a></li>
-                <li><a href="${repoUrl}" data-launch-cta="hn_eval_repo" class="text-sky-300 hover:text-sky-200">Open-source tracking script repo</a></li>
+                <li><a href="${repoUrl}" data-launch-cta="hn_eval_repo" class="text-sky-300 hover:text-sky-200">Open-source code on GitHub</a></li>
               </ul>
             </div>
           </div>

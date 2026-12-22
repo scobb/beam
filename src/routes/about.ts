@@ -164,7 +164,7 @@ ${nav()}
       <p><strong>Company:</strong> Keylight Digital LLC</p>
       <p><strong>Contact:</strong> <a href="mailto:support@beam-privacy.com" class="text-indigo-600 hover:underline">support@beam-privacy.com</a></p>
       <p><strong>Website:</strong> <a href="${baseUrl}" class="text-indigo-600 hover:underline">${baseHost}</a></p>
-      <p><strong>GitHub:</strong> <a href="https://github.com/scobb/beam.js" class="text-indigo-600 hover:underline">Open source tracking script</a></p>
+      <p><strong>GitHub:</strong> <a href="https://github.com/scobb/beam" class="text-indigo-600 hover:underline">Beam is open source (MIT)</a></p>
     </div>
   </section>
 

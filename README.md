@@ -125,7 +125,7 @@ curl "https://beam-privacy.com/api/v1/sites/YOUR_SITE_ID/stats?range=7d" \
 | Plan | Price | Features |
 |------|-------|---------|
 | Free | $0 | 1 site, 50K pageviews/mo |
-| Pro | $9/mo or $90/yr | Unlimited sites, 500K pageviews/mo, email reports, API access |
+| Pro | $9/mo or $90/yr | Unlimited sites, 500K pageviews/mo, API access |
 
 ## License
 
@@ -133,15 +133,7 @@ MIT — see [LICENSE](LICENSE)
 
 ## Examples
 
-Working integration examples for popular frameworks are available at **[scobb/beam-examples](https://github.com/scobb/beam-examples)**:
-
-| Framework | Example |
-|-----------|---------|
-| [Next.js](https://github.com/scobb/beam-examples/tree/main/examples/nextjs) | App Router + Pages Router with `next/script` |
-| [Astro](https://github.com/scobb/beam-examples/tree/main/examples/astro) | Layout head integration |
-| [SvelteKit](https://github.com/scobb/beam-examples/tree/main/examples/sveltekit) | `app.html` integration |
-
-Each example includes "Run in 2 minutes" instructions.
+There are step-by-step setup guides for popular frameworks and site builders at [beam-privacy.com/for](https://beam-privacy.com/for).
 
 ## Contributing
 

@@ -289,7 +289,7 @@ export function landingPage(
           <p class="text-sm font-semibold text-gray-800">Cloudflare D1</p>
         </div>
         <div class="bg-white border border-gray-200 rounded-xl p-4 text-center">
-          <a href="https://github.com/scobb/beam.js" class="text-sm font-semibold text-indigo-700 hover:underline">Open-source tracking script</a>
+          <a href="https://github.com/scobb/beam" class="text-sm font-semibold text-indigo-700 hover:underline">Open source on GitHub</a>
         </div>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto">
@@ -440,7 +440,7 @@ export function landingPage(
         <a href="/for/shopify" class="hover:text-gray-600">Shopify guide</a>
         <a href="/for/ghost" class="hover:text-gray-600">Ghost guide</a>
         <a href="/tools/stack-scanner" class="hover:text-gray-600">Stack scanner</a>
-        <a href="https://github.com/scobb/beam.js" class="hover:text-gray-600">Open source tracking script</a>
+        <a href="https://github.com/scobb/beam" class="hover:text-gray-600">Open source on GitHub</a>
         <a href="/vs/google-analytics" class="hover:text-gray-600">vs Google Analytics</a>
         <a href="/vs/vercel-analytics" class="hover:text-gray-600">vs Vercel Analytics</a>
         <a href="/vs/cloudflare-web-analytics" class="hover:text-gray-600">vs Cloudflare Web Analytics</a>
