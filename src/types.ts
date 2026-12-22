@@ -22,8 +22,6 @@ export interface Env {
   DIGEST_MODE?: string
   /** Preview mode: every digest goes here instead, unsubscribe link removed. Unset: digests are not sent. */
   DIGEST_PREVIEW_TO?: string
-  /** 'live' sends setup reminders to new signups. Anything else previews them to DIGEST_PREVIEW_TO. Separate from DIGEST_MODE so each can go live alone. */
-  ACTIVATION_EMAIL_MODE?: string
   /** Comma-separated login emails that can see Beam's own funnel pages (see lib/owner.ts). Unset: nobody can. */
   OWNER_EMAILS?: string
   /** Signups allowed per IP per hour. Set on staging so the smoke tests can run; unset: 10. */
