@@ -1,0 +1,86 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import worker, { app } from '../src/index'
+import { scrubUrlSecrets } from '../src/lib/sentry'
+
+const TOKEN = '3f1c9a52-7b1e-4c55-9d0e-aaaabbbbcccc'
+
+/** Runs the real worker with Sentry on and returns everything it would send. */
+async function sentToSentry(url: string, init: RequestInit, env: Record<string, unknown>): Promise<string> {
+  const realFetch = globalThis.fetch
+  const realRandom = Math.random
+  const sent: string[] = []
+  const pending: Promise<unknown>[] = []
+  globalThis.fetch = (async (_url: unknown, req?: RequestInit) => {
+    const body = req?.body
+    sent.push(typeof body === 'string' ? body : new TextDecoder().decode(body as Uint8Array))
+    return new Response('{}')
+  }) as typeof fetch
+  Math.random = () => 0 // sample every request
+  try {
+    const ctx = { waitUntil: (p: Promise<unknown>) => { pending.push(p) }, passThroughOnException() {}, props: {} }
+    const fullEnv = { PUBLIC_BASE_URL: 'https://beam-privacy.com', SENTRY_DSN: 'https://key@o1.ingest.sentry.io/1', ...env }
+    const handler = worker as unknown as { fetch(r: Request, e: unknown, c: unknown): Promise<Response> }
+    const res = await handler.fetch(new Request(url, init), fullEnv, ctx)
+    await res.text()
+    for (let i = 0; i < pending.length; i++) await pending[i]
+  } finally {
+    globalThis.fetch = realFetch
+    Math.random = realRandom
+  }
+  return sent.join('\n')
+}
+
+test('a sampled reset-password request reaches Sentry without its token', async () => {
+  const out = await sentToSentry(`https://beam-privacy.com/reset-password?token=${TOKEN}`, {
+    headers: { 'cf-connecting-ip': '203.0.113.9' },
+  }, { KV: { get: async () => null } })
+  assert.match(out, /"type":"transaction"/)
+  assert.match(out, /\/reset-password/)
+  assert.match(out, /token=\[Filtered\]/)
+  assert.ok(!out.includes(TOKEN), 'token was sent to Sentry')
+  // IPs stay, by decision: they are used for debugging and are in the policy.
+  assert.match(out, /203\.0\.113\.9/)
+})
+
+test('an error on the reset page, or with it as Referer, carries no token', async () => {
+  const KV = { get: async () => { throw new Error('KV down') } }
+  const page = `https://beam-privacy.com/reset-password?token=${TOKEN}`
+  const direct = await sentToSentry(page, {}, { KV })
+  const viaReferer = await sentToSentry('https://beam-privacy.com/api/auth/reset-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', referer: page },
+    body: JSON.stringify({ token: TOKEN, password: 'long-enough-password' }),
+  }, { KV })
+  for (const out of [direct, viaReferer]) {
+    assert.match(out, /KV down/)
+    assert.ok(!out.includes(TOKEN), 'token was sent to Sentry')
+  }
+})
+
+test('scrubUrlSecrets redacts secrets and leaves other parameters alone', () => {
+  const event = scrubUrlSecrets({
+    a: `?x=1&token=${TOKEN}&y=2`,
+    b: [`token=${TOKEN}`, { c: `/login?next=%2Freset-password%3Ftoken%3D${TOKEN}` }],
+    d: '/dashboard/billing?success=1&session_id=cs_live_abc',
+    e: '/pricing?utm_source=token&mytoken=keep',
+    n: 5,
+  })
+  assert.deepEqual(event, {
+    a: '?x=1&token=[Filtered]&y=2',
+    b: ['token=[Filtered]', { c: '/login?next=%2Freset-password%3Ftoken%3D[Filtered]' }],
+    d: '/dashboard/billing?success=1&session_id=[Filtered]',
+    e: '/pricing?utm_source=token&mytoken=keep',
+    n: 5,
+  })
+})
+
+test('the reset page never passes its address on as a referrer', async () => {
+  for (const query of ['', `?token=${TOKEN}`]) {
+    const res = await app.request(`https://beam-privacy.com/reset-password${query}`, {}, {
+      PUBLIC_BASE_URL: 'https://beam-privacy.com',
+      KV: { get: async () => 'user-1' },
+    })
+    assert.equal(res.headers.get('Referrer-Policy'), 'no-referrer')
+  }
+})
