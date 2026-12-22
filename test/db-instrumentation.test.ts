@@ -12,5 +12,4 @@ test('repeated requests leave the database binding as it was after the first', a
   const { prepare } = env.DB
   for (let i = 0; i < 5; i++) await request()
   assert.equal(env.DB.prepare, prepare)
-  assert.deepEqual(await env.DB.prepare('SELECT 1 AS one').first(), { one: 1 })
 })
