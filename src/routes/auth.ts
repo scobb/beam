@@ -1,9 +1,11 @@
 import { Hono } from 'hono'
-import { setCookie, deleteCookie, getCookie } from 'hono/cookie'
-import { hashPassword, verifyPassword, createJWT } from '../auth'
+import { deleteCookie, getCookie } from 'hono/cookie'
+import { hashPassword, verifyPassword } from '../auth'
 import type { Env, AuthUser } from '../types'
 import { getPublicBaseUrl, publicHost } from '../lib/publicUrl'
 import { buildSignupAttributionColumns, FIRST_TOUCH_COOKIE } from '../lib/attribution'
+import { findUsersByEmail, normalizeEmail } from '../lib/accountEmail'
+import { getJwtSecret, replacePassword, startSession, type SessionUser } from '../lib/session'
 
 const auth = new Hono<{ Bindings: Env; Variables: { user: AuthUser } }>()
 const BEAM_SITE_ID_FALLBACK = 'dfa32f6b-0775-43df-a2c4-eb23787e5f03'
@@ -19,6 +21,8 @@ auth.get('/login', (c) => {
 // ── API endpoints ────────────────────────────────────────────────────────────
 
 auth.post('/api/auth/signup', async (c) => {
+  getJwtSecret(c.env) // throws if unset, before an account is created
+
   // Rate limit: 10 signups per IP per hour (skipped when IP is unknown or localhost — local dev only)
   const signupIp = c.req.header('cf-connecting-ip') ?? c.req.header('x-forwarded-for') ?? 'unknown'
   const signupIpIsLocal = signupIp === 'unknown' || signupIp === '127.0.0.1' || signupIp === '::1'
@@ -39,7 +43,8 @@ auth.post('/api/auth/signup', async (c) => {
     return c.json({ error: 'Invalid JSON' }, 400)
   }
 
-  const { email, password } = body
+  const { password } = body
+  const email = normalizeEmail(body.email)
   if (!email || !password) {
     return c.json({ error: 'Email and password required' }, 400)
   }
@@ -54,8 +59,7 @@ auth.post('/api/auth/signup', async (c) => {
     return c.json({ error: 'Password must be at least 8 characters' }, 400)
   }
 
-  const existing = await c.env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first()
-  if (existing) {
+  if ((await findUsersByEmail(c.env.DB, email)).length > 0) {
     return c.json({ error: 'Email already registered' }, 409)
   }
 
@@ -88,18 +92,7 @@ auth.post('/api/auth/signup', async (c) => {
     attribution.firstTouchIsInternal
   ).run()
 
-  const token = await createJWT(
-    { sub: userId, email, plan: 'free', exp: Math.floor(Date.now() / 1000) + 7 * 24 * 3600 },
-    c.env.BEAM_JWT_SECRET ?? 'dev-secret-changeme'
-  )
-
-  setCookie(c, 'beam_session', token, {
-    httpOnly: true,
-    secure: c.env.ENVIRONMENT !== 'development',
-    sameSite: 'Lax',
-    maxAge: 7 * 24 * 3600,
-    path: '/',
-  })
+  const token = await startSession(c, { id: userId, email, plan: 'free' }, 7 * 24 * 3600)
 
   // Fire-and-forget welcome email
   const resendKey = c.env.RESEND_API_KEY
@@ -163,32 +156,24 @@ auth.post('/api/auth/login', async (c) => {
   }
 
   const { email, password, remember } = body
-  if (!email || !password) {
+  if (!email || typeof email !== 'string' || !password) {
     return c.json({ error: 'Email and password required' }, 400)
   }
 
-  const user = await c.env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first<{
-    id: string; email: string; password_hash: string; plan: string
-  }>()
-
-  if (!user || !(await verifyPassword(password, user.password_hash))) {
+  // More than one only when older accounts differ by letter case: the password decides.
+  let user: SessionUser | undefined
+  for (const account of await findUsersByEmail<SessionUser & { password_hash: string }>(c.env.DB, email)) {
+    if (await verifyPassword(password, account.password_hash)) {
+      user = account
+      break
+    }
+  }
+  if (!user) {
     return c.json({ error: 'Invalid credentials' }, 401)
   }
 
   const sessionTtl = remember ? 30 * 24 * 3600 : 7 * 24 * 3600
-
-  const token = await createJWT(
-    { sub: user.id, email: user.email, plan: user.plan, exp: Math.floor(Date.now() / 1000) + sessionTtl },
-    c.env.BEAM_JWT_SECRET ?? 'dev-secret-changeme'
-  )
-
-  setCookie(c, 'beam_session', token, {
-    httpOnly: true,
-    secure: c.env.ENVIRONMENT !== 'development',
-    sameSite: 'Lax',
-    maxAge: sessionTtl,
-    path: '/',
-  })
+  const token = await startSession(c, user, sessionTtl)
 
   return c.json({ token })
 })
@@ -216,7 +201,7 @@ auth.get('/reset-password', async (c) => {
 auth.post('/api/auth/reset-request', async (c) => {
   let body: { email?: string }
   try { body = await c.req.json() } catch { return c.json({ ok: true }) }
-  const email = body.email?.trim().toLowerCase() ?? ''
+  const email = normalizeEmail(body.email)
   if (!email) return c.json({ ok: true })
 
   // Rate limit: max 3 reset requests per email per hour
@@ -226,30 +211,33 @@ auth.post('/api/auth/reset-request', async (c) => {
   if (rlCount >= 3) return c.json({ ok: true }) // silently drop — no enumeration
   await c.env.KV.put(rlKey, String(rlCount + 1), { expirationTtl: 3600 })
 
-  const user = await c.env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first<{ id: string }>()
-  if (!user) return c.json({ ok: true }) // no enumeration
-
-  const token = crypto.randomUUID()
-  await c.env.KV.put(`reset:${token}`, user.id, { expirationTtl: 3600 })
-
   const baseUrl = getPublicBaseUrl(c.env)
-  const resetUrl = `${baseUrl}/reset-password?token=${token}`
   const apiKey = c.env.RESEND_API_KEY
-  if (apiKey) {
+
+  // Older accounts can differ only by letter case. Each gets its own link, sent
+  // to the address stored on that account and never to the one typed here.
+  const users = await findUsersByEmail<SessionUser>(c.env.DB, email)
+  await Promise.all(users.map(async (user) => {
+    const token = crypto.randomUUID()
+    await c.env.KV.put(`reset:${token}`, user.id, { expirationTtl: 3600 })
+    if (!apiKey) return
+
+    const resetUrl = `${baseUrl}/reset-password?token=${token}`
+    const account = users.length > 1 ? `your Beam account ${user.email}` : 'your Beam account'
     await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         from: 'Beam <beam@keylightdigital.dev>',
         reply_to: 'support@beam-privacy.com',
-        to: email,
+        to: user.email,
         subject: 'Reset your Beam password',
-        text: `You requested a password reset for your Beam account.\n\nClick the link below to reset your password (valid for 1 hour):\n\n${resetUrl}\n\nIf you didn't request this, ignore this email — your password won't change.\n\n— The Beam team`,
+        text: `You requested a password reset for ${account}.\n\nClick the link below to reset your password (valid for 1 hour):\n\n${resetUrl}\n\nIf you didn't request this, ignore this email — your password won't change.\n\n— The Beam team`,
       }),
     }).catch(() => {}) // fire-and-forget
-  }
+  }))
 
-  return c.json({ ok: true })
+  return c.json({ ok: true }) // the same answer when no account matches: no enumeration
 })
 
 auth.post('/api/auth/reset-password', async (c) => {
@@ -262,10 +250,7 @@ auth.post('/api/auth/reset-password', async (c) => {
   const userId = await c.env.KV.get(`reset:${token}`)
   if (!userId) return c.json({ error: 'Reset link has expired or is invalid' }, 400)
 
-  const passwordHash = await hashPassword(password)
-  const now = new Date().toISOString()
-  await c.env.DB.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?')
-    .bind(passwordHash, now, userId).run()
+  await replacePassword(c.env.DB, userId, await hashPassword(password))
 
   await c.env.KV.delete(`reset:${token}`)
 
