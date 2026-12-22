@@ -102,7 +102,7 @@ ${nav()}
       <h2 class="text-2xl font-bold text-gray-900 mb-4">Error and performance monitoring</h2>
       <p>To find and fix problems, we use <a href="https://sentry.io" class="text-indigo-600 hover:underline">Sentry</a>, a monitoring service. When something goes wrong, and for a sample of ordinary requests, Sentry receives technical details of the request. These can include the IP address, the browser's User-Agent and other request headers, the address requested on our servers (including anything after the <code>?</code>), the address of the page that made the request, and, on our own website, the <code>beam_first_touch</code> cookie. They do not include your login cookie or the contents of analytics events. This covers loading the Beam script and the requests it sends from your site, as well as visits to our own website.</p>
       <p class="mt-3">This information is kept in Sentry, separately from your analytics. It never appears in your dashboard, and we use it only to keep Beam working and secure, not to count, profile, or follow visitors.</p>
-      <p class="mt-3">If Beam records far fewer visits than usual, we also send Sentry the total pageviews across all sites, in all and by browser family, and the number of active sites, but no site names, addresses, or visitor details.</p>
+      <p class="mt-3">If Beam records far fewer visits than usual, we also send Sentry pageview totals across all sites, for the browsers we recognize together and for each browser family, and the number of active sites, but no site names, addresses, or visitor details.</p>
     </section>
 
     <section>

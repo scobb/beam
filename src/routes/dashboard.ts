@@ -1705,7 +1705,7 @@ dashboard.get('/dashboard/sites/:id', async (c) => {
             </button>
           </form>
         </div>
-        <p class="text-xs text-gray-500">Checked once a day. Stopped-traffic alerts need about four weeks of regular traffic, and spike alerts an average of at least 10 pageviews a day.</p>
+        <p class="text-xs text-gray-500">Checked once a day. Stopped-traffic alerts need about four weeks of regular traffic, and spike alerts an average of at least 10 pageviews a day. A spike must also be at least three standard deviations above the average.</p>
         ${site.unsubscribed ? '<p class="text-xs text-amber-700 mt-2">You unsubscribed from Beam emails, so alerts are not sent. To get them again, email <a href="mailto:support@beam-privacy.com" class="underline">support@beam-privacy.com</a>.</p>' : ''}
       </div>
 

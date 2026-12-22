@@ -4,10 +4,9 @@ import { createSqliteD1 } from './helpers/sqliteD1'
 import { findCollectionProblems, HEALTH_SQL, HISTORY_DAYS, isBrowserLost, isTotalLow, problemAge } from '../src/lib/collectionHealth'
 
 /**
- * Synthetic traffic like Beam's: about 150 pageviews a day, quieter weekends,
- * day-to-day swings, and bot bursts of 50-400 pageviews. The asserted rates are
- * the reason for the thresholds in lib/collectionHealth.ts; print them all with
- * PRINT_RATES=1.
+ * Synthetic low-volume traffic with quieter weekends, day-to-day swings and bot
+ * bursts. The asserted rates are the reason for the thresholds in
+ * lib/collectionHealth.ts; print them all with PRINT_RATES=1.
  */
 const MIX = { Chrome: 0.55, Safari: 0.22, Edge: 0.08, Firefox: 0.06, Other: 0.09 }
 type Browser = keyof typeof MIX
@@ -32,7 +31,7 @@ function traffic(days: number, seed: number, shape: Shape, kept: (browser: Brows
   const total: number[] = []
   const byBrowser = new Map<string, number[]>(Object.keys(MIX).map(b => [b, []]))
   for (let day = 0; day < days; day++) {
-    const mean = 150 * (day % 7 > 4 ? shape.weekend : 1) * Math.exp(shape.swing * normal() - shape.swing ** 2 / 2)
+    const mean = 200 * (day % 7 > 4 ? shape.weekend : 1) * Math.exp(shape.swing * normal() - shape.swing ** 2 / 2)
     const burst = rand() < shape.burstChance ? 50 + rand() * 350 : 0
     let sum = 0
     for (const browser of Object.keys(MIX) as Browser[]) {
@@ -47,15 +46,16 @@ function traffic(days: number, seed: number, shape: Shape, kept: (browser: Brows
 }
 
 const RUNS = 200
-const START = 49
+const HISTORY = 55 // days before the first that can be judged
+const START = 56
 
 /** Separate false alarms per year of normal traffic. */
 function falseAlarmsPerYear(shape: Shape, pick: (t: ReturnType<typeof traffic>) => number[], isLow: typeof isTotalLow): number {
   let alarms = 0
   for (let seed = 1; seed <= RUNS; seed++) {
-    const daily = pick(traffic(365 + 41, seed, shape))
+    const daily = pick(traffic(365 + HISTORY, seed, shape))
     let last = -99
-    for (let i = 41; i < daily.length; i++) {
+    for (let i = HISTORY; i < daily.length; i++) {
       if (!isLow(daily, i)) continue
       if (i - last > 4) alarms++
       last = i
@@ -79,23 +79,47 @@ const all = (t: ReturnType<typeof traffic>) => t.total
 const only = (browser: Browser) => (t: ReturnType<typeof traffic>) => t.byBrowser.get(browser)!
 const report = (label: string, value: number) => { if (process.env.PRINT_RATES) console.log(`${label}: ${value}`); return value }
 
-test('normal spiky traffic raises at most about one false alarm a year', () => {
-  assert.ok(report('false alarms a year, calm', falseAlarmsPerYear(CALM, all, isTotalLow)) <= 0.1)
-  assert.ok(report('false alarms a year, spiky', falseAlarmsPerYear(SPIKY, all, isTotalLow)) <= 1.2)
+test('normal spiky traffic hardly ever raises a false alarm', () => {
+  assert.ok(report('false alarms a year, calm', falseAlarmsPerYear(CALM, all, isTotalLow)) <= 0.02)
+  assert.ok(report('false alarms a year, spiky', falseAlarmsPerYear(SPIKY, all, isTotalLow)) <= 0.1)
   for (const browser of ['Chrome', 'Safari', 'Edge', 'Firefox'] as const) {
     assert.ok(report(`false alarms a year, ${browser} spiky`, falseAlarmsPerYear(SPIKY, only(browser), isBrowserLost)) <= 0.02)
   }
 })
 
-test('a full stop is caught by the next run, and losing half usually within two weeks', () => {
+test('a full stop is caught by the first run after a whole day of it; partial losses take weeks', () => {
   for (const [name, shape] of [['calm', CALM], ['spiky', SPIKY]] as const) {
-    assert.equal(report(`full stop in 1 day, ${name}`, caughtWithin(1, shape, () => 0, all, isTotalLow)), 1)
-    report(`60% lost in 7 days, ${name}`, caughtWithin(7, shape, () => 0.4, all, isTotalLow))
-    report(`half lost in 7 days, ${name}`, caughtWithin(7, shape, () => 0.5, all, isTotalLow))
-    assert.ok(report(`60% lost in 14 days, ${name}`, caughtWithin(14, shape, () => 0.4, all, isTotalLow)) >= 0.97)
-    assert.ok(report(`half lost in 14 days, ${name}`, caughtWithin(14, shape, () => 0.5, all, isTotalLow)) >= 0.85)
-    report(`half lost in 28 days, ${name}`, caughtWithin(28, shape, () => 0.5, all, isTotalLow))
+    const caught = (days: number, lost: number) =>
+      report(`${lost * 100}% lost in ${days} days, ${name}`, caughtWithin(days, shape, () => 1 - lost, all, isTotalLow))
+    assert.equal(caught(1, 1), 1)
+    caught(7, 0.75)
+    assert.ok(caught(14, 0.75) >= 0.97)
+    caught(14, 0.6)
+    assert.ok(caught(21, 0.6) >= 0.85)
+    caught(21, 0.5)
+    assert.ok(caught(28, 0.5) >= 0.7)
+    caught(42, 0.5)
   }
+})
+
+test('two quiet holiday weeks at 55% of normal rarely raise an alert', () => {
+  for (const [name, shape, most] of [['calm', CALM, 0.05], ['spiky', SPIKY, 0.2]] as const) {
+    let alarms = 0
+    for (let run = 0; run < RUNS; run++) {
+      const start = START + run % 7
+      const daily = traffic(start + 42, 5000 + run, shape, (_, day) => day >= start && day < start + 14 ? 0.55 : 1).total
+      for (let i = start; i < daily.length; i++) if (isTotalLow(daily, i)) { alarms++; break }
+    }
+    assert.ok(report(`holiday false alarms, ${name}`, alarms / RUNS) <= most)
+  }
+})
+
+test('a stop is caught again soon after an earlier one', () => {
+  const daily = Array.from({ length: 80 }, () => 200)
+  daily[40] = 0
+  daily[79] = 0
+  assert.equal(isTotalLow(daily, 78), false)
+  assert.equal(isTotalLow(daily, 79), true)
 })
 
 test('one browser disappearing is caught in a week; half of one is not judged', () => {
@@ -109,14 +133,14 @@ test('one browser disappearing is caught in a week; half of one is not judged', 
 })
 
 test('a bot burst that ends is not a drop', () => {
-  const daily = Array.from({ length: 77 }, () => 150)
-  daily.fill(900, 60, 70) // ten days of bots, then back to normal
-  for (let i = 41; i < daily.length; i++) assert.equal(isTotalLow(daily, i), false, `day ${i}`)
+  const daily = Array.from({ length: 90 }, () => 200)
+  daily.fill(1200, 60, 70) // ten days of bots, then back to normal
+  for (let i = HISTORY; i < daily.length; i++) assert.equal(isTotalLow(daily, i), false, `day ${i}`)
 })
 
 test('a problem keeps one start date while it lasts, through short recoveries', () => {
-  const daily = Array.from({ length: HISTORY_DAYS + 40 }, (_, day) => day >= HISTORY_DAYS ? 0 : 150)
-  daily[HISTORY_DAYS + 3] = 150
+  const daily = Array.from({ length: HISTORY_DAYS + 40 }, (_, day) => day >= HISTORY_DAYS ? 0 : 200)
+  daily[HISTORY_DAYS + 3] = 200
   for (let age = 0; age < 28; age++) {
     if (age === 3) continue
     const window = daily.slice(age + 1, age + 1 + HISTORY_DAYS)

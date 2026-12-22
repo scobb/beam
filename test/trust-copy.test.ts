@@ -138,5 +138,5 @@ test('privacy policy says weekly summaries are off, and what alerts and the visi
   const html = await page('/privacy')
   assert.match(html, /We do not send weekly summaries\. In December 2026 we tested them by sending them to ourselves/)
   assert.match(html, /Traffic alerts contain your site's name, pageview totals, dates, and top referrer, but not individual visitor records/)
-  assert.match(html, /we also send Sentry the total pageviews across all sites[^<]*no site names, addresses, or visitor details/)
+  assert.match(html, /we also send Sentry pageview totals across all sites, for the browsers we recognize together[^<]*no site names, addresses, or visitor details/)
 })

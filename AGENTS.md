@@ -79,7 +79,7 @@ npm run test:smoke    # Playwright against a local server, desktop and mobile
 
 ## Self-Monitoring
 
-- The daily cron (`src/scheduled.ts`) reports to one Sentry cron monitor, `beam-daily-jobs`, which the code creates and keeps up to date (`src/lib/jobMonitor.ts`). Add a job to the list passed to `runJobs` and let it throw on failure; the alert follows. A second cron trigger would need its own monitor, and Cloudflare fires only one of two triggers that share a minute.
+- The daily cron (`src/scheduled.ts`) reports to one Sentry cron monitor, `beam-daily-jobs`, which the code creates and keeps up to date (`src/lib/jobMonitor.ts`). Add a job to the `jobs` list in `handleScheduled` as `[name, run]` and let it throw on failure; the alert follows. A job is given up on after 2 minutes, or the number of minutes in an optional third element. All limits together must stay under 14 minutes, because Cloudflare ends the run at 15. Give every `fetch` a timeout. A second cron trigger would need its own monitor, and Cloudflare fires only one of two triggers that share a minute.
 - `src/lib/collectionHealth.ts` alerts when recorded visits fall far below normal. After changing a threshold, run `PRINT_RATES=1 npx tsx --test test/collection-health.test.ts` and weigh false alarms against detection. `scripts/test-visits-alert.sh` sends a real alert to Sentry from a throwaway local database.
 - Never log customer names, addresses or domains in a scheduled job: console output is attached to Sentry events.
 - Weekly digests are switched off (`DIGEST_MODE` and `DIGEST_PREVIEW_TO` unset). To bring them back, change the public copy, `/privacy` and `test/trust-copy.test.ts` in the same PR.
