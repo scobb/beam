@@ -15,8 +15,7 @@ box with a full troubleshooting checklist:
 2. **Installed and working, just quiet** — data has arrived historically, but
    nothing in the last 15 minutes. Common for low-traffic sites.
 
-This surfaced as a real support ticket from our first paying customer
-(`endorphin.tours`, `guidokroeger@me.com`). Their tracking was working perfectly
+This surfaced as a real support ticket from a customer. Their tracking was working perfectly
 — roughly one visit per day — but the verify panel said "Still waiting…", which
 read as a malfunction and prompted a worried support email. Low-traffic sites are
 exactly the customers most likely to hit this and most likely to churn over a
