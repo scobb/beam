@@ -54,7 +54,7 @@ const CHANGELOG: ChangelogGroup[] = [
     entries: [
       {
         title: 'Custom event tracking',
-        description: 'Track specific user actions — button clicks, form submissions, purchases, signups — with a single <code>beam(\'event\', \'name\', props)</code> call. View event counts, trends, and property breakdowns right in your dashboard.',
+        description: 'Track specific user actions — button clicks, form submissions, purchases, signups — with a single <code>beam.track(\'name\', props)</code> call. View event counts, trends, and property breakdowns right in your dashboard.',
         tag: 'New',
       },
       {
@@ -74,7 +74,7 @@ const CHANGELOG: ChangelogGroup[] = [
       },
       {
         title: 'Privacy analytics guide for Next.js',
-        description: 'New in-depth tutorial covering App Router and Pages Router integration, CSP headers, and dynamic route tracking — including support for Vercel and self-hosted deployments.',
+        description: 'New in-depth tutorial covering App Router and Pages Router integration, CSP headers, and dynamic routes — including support for Vercel and self-hosted deployments.',
         tag: 'Blog',
       },
     ],

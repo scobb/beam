@@ -1,3 +1,4 @@
+import { FREE_DAILY_PAGEVIEWS, FREE_EVENT_NAMES, FREE_GOALS, FREE_LIMITS_SENTENCE } from './lib/trackingFacts'
 import { PRO_ANNUAL_USD, PRO_MONTHLY_USD } from './lib/pricing'
 import { DEFAULT_PUBLIC_BASE_URL, publicHost, publicUrl } from './lib/publicUrl'
 
@@ -157,7 +158,7 @@ export function landingPage(
         <div class="text-center">
           <div class="w-14 h-14 bg-indigo-100 text-indigo-600 rounded-2xl flex items-center justify-center text-2xl font-extrabold mx-auto mb-5">1</div>
           <h3 class="font-semibold text-lg mb-2">Add our script tag</h3>
-          <p class="text-gray-500 text-sm">Paste one line of HTML into your site's <code class="bg-gray-100 px-1 rounded text-xs">&lt;head&gt;</code>. That's it — or install via <a href="https://www.npmjs.com/package/@keylightdigital/beam" class="text-indigo-600 hover:underline">npm</a> for build-tool workflows.</p>
+          <p class="text-gray-500 text-sm">Paste one line of HTML into your site's <code class="bg-gray-100 px-1 rounded text-xs">&lt;head&gt;</code>. That's it.</p>
           <p class="text-gray-400 text-xs mt-2">Browse all setup guides at <a href="/for" class="text-indigo-500 hover:underline">/for</a>, including <a href="/for/nextjs" class="text-indigo-500 hover:underline">Next.js</a>, <a href="/for/wordpress" class="text-indigo-500 hover:underline">WordPress</a>, <a href="/for/hugo" class="text-indigo-500 hover:underline">Hugo</a>, <a href="/for/webflow" class="text-indigo-500 hover:underline">Webflow</a>, <a href="/for/shopify" class="text-indigo-500 hover:underline">Shopify</a>, <a href="/for/ghost" class="text-indigo-500 hover:underline">Ghost</a>, <a href="/for/framer" class="text-indigo-500 hover:underline">Framer</a>, and <a href="/for/carrd" class="text-indigo-500 hover:underline">Carrd</a>.</p>
         </div>
 
@@ -325,7 +326,8 @@ export function landingPage(
           <p class="text-4xl font-extrabold mt-4 mb-6">$0<span class="text-base font-normal text-gray-400">/mo</span></p>
           <ul class="space-y-3 text-sm text-gray-600 mb-8">
             <li class="flex items-center gap-2"><span class="text-green-500">✓</span> 1 website</li>
-            <li class="flex items-center gap-2"><span class="text-green-500">✓</span> 50,000 pageviews / month</li>
+            <li class="flex items-center gap-2"><span class="text-green-500">✓</span> 50,000 pageviews / month, up to ${FREE_DAILY_PAGEVIEWS.toLocaleString('en-US')} a day</li>
+            <li class="flex items-center gap-2"><span class="text-green-500">✓</span> ${FREE_EVENT_NAMES} custom event names and ${FREE_GOALS} goals</li>
             <li class="flex items-center gap-2"><span class="text-green-500">✓</span> All core features</li>
             <li class="flex items-center gap-2"><span class="text-green-500">✓</span> No credit card required</li>
           </ul>
@@ -344,6 +346,7 @@ export function landingPage(
           <ul class="space-y-3 text-sm text-gray-600 mb-8">
             <li class="flex items-center gap-2"><span class="text-green-500">✓</span> Unlimited websites</li>
             <li class="flex items-center gap-2"><span class="text-green-500">✓</span> 500,000 pageviews / month</li>
+            <li class="flex items-center gap-2"><span class="text-green-500">✓</span> Unlimited event names and goals</li>
             <li class="flex items-center gap-2"><span class="text-green-500">✓</span> All core features</li>
             <li class="flex items-center gap-2"><span class="text-green-500">✓</span> Priority support</li>
           </ul>
@@ -398,7 +401,7 @@ export function landingPage(
             <span class="text-gray-400 group-open:rotate-180 transition-transform">&#9660;</span>
           </summary>
           <p class="mt-4 text-gray-500 text-sm leading-relaxed">
-            Yes. The free plan includes 1 website and up to 50,000 pageviews per month — no credit card required. If you need more, the Pro plan is $${PRO_MONTHLY_USD}/month (or $${PRO_ANNUAL_USD}/year) for unlimited sites and 500,000 pageviews. You can upgrade anytime from your dashboard.
+            Yes. The free plan includes 1 website and up to 50,000 pageviews per month — no credit card required. ${FREE_LIMITS_SENTENCE} If you need more, the Pro plan is $${PRO_MONTHLY_USD}/month (or $${PRO_ANNUAL_USD}/year) for unlimited sites and 500,000 pageviews. You can upgrade anytime from your dashboard.
           </p>
         </details>
 
@@ -438,7 +441,6 @@ export function landingPage(
         <a href="/for/ghost" class="hover:text-gray-600">Ghost guide</a>
         <a href="/tools/stack-scanner" class="hover:text-gray-600">Stack scanner</a>
         <a href="https://github.com/scobb/beam.js" class="hover:text-gray-600">Open source tracking script</a>
-        <a href="https://www.npmjs.com/package/@keylightdigital/beam" class="hover:text-gray-600">npm</a>
         <a href="/vs/google-analytics" class="hover:text-gray-600">vs Google Analytics</a>
         <a href="/vs/vercel-analytics" class="hover:text-gray-600">vs Vercel Analytics</a>
         <a href="/vs/cloudflare-web-analytics" class="hover:text-gray-600">vs Cloudflare Web Analytics</a>

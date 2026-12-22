@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { Env, AuthUser } from '../types'
 import { DEFAULT_PUBLIC_BASE_URL, getPublicBaseUrl } from '../lib/publicUrl'
+import { FREE_LIMITS_SENTENCE, PAGE_COUNTING_PLAIN_SITES, PAGE_COUNTING_RULE } from '../lib/trackingFacts'
 
 const BEAM_SITE_ID_FALLBACK = 'dfa32f6b-0775-43df-a2c4-eb23787e5f03'
 
@@ -15,6 +16,8 @@ interface GuideConfig {
   description: string
   metaDescription: string
   installSteps: { title: string; code: string; lang: string; explanation: string }[]
+  /** Follows PAGE_COUNTING_RULE. Defaults to PAGE_COUNTING_PLAIN_SITES. */
+  pageCounting?: string
   verificationChecklist: string[]
   whyPoints: { icon: string; title: string; body: string }[]
   others: { slug: string; name: string }[]
@@ -67,30 +70,47 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         explanation: 'Use <code>strategy="afterInteractive"</code> so Beam loads after hydration with minimal performance impact.',
       },
       {
-        title: 'Option B - npm package (any Router)',
-        code: `# Install the package
-npm install @keylightdigital/beam
+        title: 'Option B - Script tag in pages/_app.tsx (Pages Router)',
+        code: `// pages/_app.tsx
+import type { AppProps } from 'next/app'
+import Script from 'next/script'
 
-# In app/layout.tsx or pages/_app.tsx
-import { useBeam } from '@keylightdigital/beam/react'
-
-export default function RootLayout({ children }) {
-  useBeam('YOUR_SITE_ID')
-  return <>{children}</>
+export default function App({ Component, pageProps }: AppProps) {
+  return (
+    <>
+      <Script
+        src="${DEFAULT_PUBLIC_BASE_URL}/js/beam.js"
+        data-site-id="YOUR_SITE_ID"
+        strategy="afterInteractive"
+      />
+      <Component {...pageProps} />
+    </>
+  )
 }`,
-        lang: 'bash',
-        explanation: 'The React hook auto-tracks page navigations in both App Router and Pages Router with no custom router events.',
+        lang: 'tsx',
+        explanation: 'Use this if your pages live in <code>pages/</code>. If your project has both routers, add Beam to both files.',
+      },
+      {
+        title: 'Optional: count visits through a link',
+        code: `// Not counted: next/link changes the page without a reload
+<Link href="/pricing">Pricing</Link>
+
+// Counted: a plain link loads the page in full
+<a href="/pricing">Pricing</a>`,
+        lang: 'tsx',
+        explanation: 'Use a plain link for the pages you most need to measure. The trade-off is a slower page change, and the Next.js lint rules may flag it.',
       },
     ],
+    pageCounting: 'Links made with <code>next/link</code> or <code>router.push()</code> change the page without a reload, so Beam counts the page a visitor lands on but not the pages they open that way.',
     verificationChecklist: [
-      'Deploy your Next.js build, then load two different routes in a new browser session.',
+      'Deploy your Next.js build, then open two routes by typing each address in the browser, or by reloading after a link click.',
       'Open Beam dashboard and select Today; confirm both routes appear in Top Pages.',
       'Check Referrers and Devices cards to confirm non-page metrics are also arriving.',
     ],
     whyPoints: [
       { icon: '🍪', title: 'No cookies, no consent banner', body: 'Beam never sets cookies or stores IP addresses. Your Next.js app stays GDPR and CCPA compliant with no legal pop-up work.' },
       { icon: '⚡', title: 'Core Web Vitals safe', body: 'The script is under 2KB and loads asynchronously, keeping LCP and CLS unaffected in normal production conditions.' },
-      { icon: '▲', title: 'App Router and Pages Router', body: 'Works with Next.js 13+ App Router, Pages Router, and static exports without server-side refactors.' },
+      { icon: '▲', title: 'App Router and Pages Router', body: 'The same script tag works in the App Router and the Pages Router, with no server-side changes.' },
       { icon: '📊', title: 'Readable, decision-ready metrics', body: 'Track top routes, channels, referrers, and devices in one dashboard instead of GA-style report sprawl.' },
     ],
     others: [
@@ -198,14 +218,16 @@ add_action( 'wp_head', 'beam_analytics_script' );`,
         explanation: 'Use <code>is:inline</code> so Astro does not transform the script and it is emitted exactly once per page.',
       },
       {
-        title: 'Astro View Transitions setup',
+        title: 'If you use view transitions (ClientRouter)',
         code: `---
 // src/layouts/BaseLayout.astro
-import { ViewTransitions } from 'astro:transitions'
+import { ClientRouter } from 'astro:transitions'
 ---
-<html>
+<!DOCTYPE html>
+<html lang="en">
   <head>
-    <ViewTransitions />
+    <meta charset="UTF-8" />
+    <ClientRouter />
     <script
       is:inline
       defer
@@ -213,21 +235,27 @@ import { ViewTransitions } from 'astro:transitions'
       data-site-id="YOUR_SITE_ID">
     </script>
   </head>
-  <body><slot /></body>
-</html>`,
+  <body>
+    <slot />
+  </body>
+</html>
+
+<!-- In your pages: add data-astro-reload to count the next page -->
+<a href="/pricing" data-astro-reload>Pricing</a>`,
         lang: 'astro',
-        explanation: 'Beam handles SPA-like transitions so route-level pageview coverage stays accurate without extra client hooks.',
+        explanation: '<code>data-astro-reload</code> makes a link load the next page in full, so Beam counts it. That link skips the transition. On Astro 4 and earlier, <code>ClientRouter</code> was called <code>ViewTransitions</code>.',
       },
     ],
+    pageCounting: `${PAGE_COUNTING_PLAIN_SITES} That is how Astro works by default. If you add <code>&lt;ClientRouter /&gt;</code>, links change the page without a reload, and only the first page of a visit is counted.`,
     verificationChecklist: [
-      'Start or deploy your Astro site, then load two different URLs including a transition link if enabled.',
+      'Start or deploy your Astro site, then load two different URLs. If you use <code>ClientRouter</code>, type each address or reload the page.',
       'Confirm Today range in Beam dashboard shows both paths.',
       'Check Channels/Referrers to verify metadata collection beyond raw pageview count.',
     ],
     whyPoints: [
       { icon: '🍪', title: 'No consent UI needed', body: 'Astro sites focused on simplicity can keep privacy messaging clean with no analytics cookie banners.' },
       { icon: '⚡', title: 'Under 2KB, no build overhead', body: 'Beam is a plain script include with minimal runtime footprint and zero bundling cost.' },
-      { icon: '🔄', title: 'View Transitions aware', body: 'Beam tracks route changes in Astro navigation flows so your dashboards do not undercount.' },
+      { icon: '🔄', title: 'Fits how Astro works', body: 'Astro loads each page in full by default, so Beam counts every page with one script tag.' },
       { icon: '📊', title: 'Fast answers for content teams', body: 'See what pages, channels, and devices are performing without exporting data to ad platforms.' },
     ],
     others: [
@@ -303,8 +331,8 @@ import { ViewTransitions } from 'astro:transitions'
     name: 'Remix',
     icon: 'R',
     tagline: 'Privacy-first analytics for Remix apps',
-    hubDescription: 'Add Beam in app/root.tsx with client-navigation coverage and no server-side changes.',
-    description: 'Add cookie-free analytics to your Remix app with one script include in your root document. Beam keeps routing analytics clean without introducing consent-banner overhead.',
+    hubDescription: 'Add Beam in app/root.tsx with one script tag and no server-side changes.',
+    description: 'Add cookie-free analytics to your Remix app with one script include in your root document. See where visitors come from and which pages they land on, with no consent banner.',
     metaDescription: 'Privacy-first analytics for Remix. Cookie-free and GDPR-compliant with a script include in app/root.tsx. No consent banner required.',
     installSteps: [
       {
@@ -335,32 +363,28 @@ export default function App() {
         explanation: 'Placing Beam after <code>&lt;Scripts /&gt;</code> keeps hydration order clean and avoids render blocking.',
       },
       {
-        title: 'Optional explicit route-change tracking',
-        code: `import { useEffect } from 'react'
-import { useLocation } from '@remix-run/react'
+        title: 'Optional: count visits through a link',
+        code: `import { Link } from '@remix-run/react'
 
-function BeamPageTracker() {
-  const location = useLocation()
-  useEffect(() => {
-    window.beam?.track?.('route_change', { path: location.pathname })
-  }, [location.pathname])
-  return null
-}
+// Not counted: changes the page without a reload
+<Link to="/pricing">Pricing</Link>
 
-// Mount <BeamPageTracker /> in app/root.tsx body`,
+// Counted: reloadDocument loads the page in full
+<Link to="/pricing" reloadDocument>Pricing</Link>`,
         lang: 'tsx',
-        explanation: 'Beam auto-captures standard pageviews; this optional hook helps if your app has advanced transition patterns.',
+        explanation: 'Use <code>reloadDocument</code> on links to the pages you most need to measure. The trade-off is a slower page change.',
       },
     ],
+    pageCounting: 'Remix <code>&lt;Link&gt;</code> and <code>navigate()</code> change the page without a reload, so Beam counts the page a visitor lands on but not the pages they open that way.',
     verificationChecklist: [
-      'Deploy, then open the app and navigate between two Remix routes without full reloads.',
-      'Confirm path-level traffic appears in Beam Top Pages.',
+      'Deploy, then open two Remix routes by typing each address in the browser, or by reloading after a link click.',
+      'Confirm both paths appear in Beam Top Pages.',
       'Use an external referrer click (for example from search/social) to validate source attribution.',
     ],
     whyPoints: [
       { icon: '🍪', title: 'No consent banner project', body: 'Beam keeps Remix builds cookie-free and avoids legal UI work tied to traditional analytics tools.' },
       { icon: '⚡', title: 'Light client footprint', body: 'Async script loading keeps server-rendered response performance strong.' },
-      { icon: '🧭', title: 'Route-level visibility', body: 'Track which Remix paths and funnels are performing without wiring heavy analytics SDKs.' },
+      { icon: '🧭', title: 'See what brings people in', body: 'Find out which Remix pages visitors land on and which sites send them, without a heavy analytics SDK.' },
       { icon: '🔒', title: 'Privacy by design', body: 'No stored IP addresses and no ad-tech integration means lower compliance risk.' },
     ],
     others: [
@@ -539,7 +563,7 @@ function BeamPageTracker() {
     name: 'Framer',
     icon: 'F',
     tagline: 'Privacy analytics for Framer marketing sites',
-    hubDescription: 'Install in Framer Site Settings custom code and verify route-level page tracking.',
+    hubDescription: 'Install in Framer Site Settings custom code and check which pages visitors land on.',
     description: 'Beam gives Framer teams clear traffic analytics without cookie prompts. Add one script in Site Settings and see channels, pages, and devices immediately.',
     metaDescription: 'Beam for Framer: privacy-first, cookie-free analytics with a single custom-code snippet in Framer Site Settings.',
     installSteps: [
@@ -552,7 +576,7 @@ function BeamPageTracker() {
   data-site-id="YOUR_SITE_ID">
 </script>`,
         lang: 'html',
-        explanation: 'Placing Beam in the head applies tracking across your Framer pages and published route changes.',
+        explanation: 'Placing Beam in the head adds it to every page of your published Framer site.',
       },
       {
         title: 'Ensure the script is on your production domain',
@@ -564,13 +588,14 @@ function BeamPageTracker() {
     ],
     verificationChecklist: [
       'Publish changes in Framer, then open the live site (not preview) in an incognito tab.',
-      'Navigate between at least two routes to verify page-level tracking continuity.',
+      'Open two pages by typing each address in the browser. Clicking a link between them only counts the first.',
       'Confirm Beam dashboard shows new hits under Today with the expected domain/path values.',
     ],
+    pageCounting: 'Framer sites usually change pages without a reload when a visitor clicks an internal link, so Beam counts the page a visitor lands on but not the pages they click through to.',
     whyPoints: [
       { icon: '🍪', title: 'No consent-banner friction', body: 'Beam avoids cookie collection, helping Framer landing pages keep conversion-focused UX.' },
       { icon: '⚡', title: 'Performance-safe snippet', body: 'The script is tiny and deferred, so it does not block Framer page rendering.' },
-      { icon: '🧭', title: 'Built for marketing decisions', body: 'See which routes and channels drive outcomes without heavyweight enterprise analytics tooling.' },
+      { icon: '🧭', title: 'Built for marketing decisions', body: 'See which landing pages and channels bring visitors without heavyweight enterprise analytics tooling.' },
       { icon: '🔒', title: 'Privacy-first by default', body: 'No stored IP addresses and no ad-network sharing keeps compliance overhead low.' },
     ],
     others: [
@@ -615,6 +640,7 @@ Data-site-id: YOUR_SITE_ID`,
       'Open the live page in a private tab and refresh once to generate a first hit.',
       'In Beam dashboard, confirm Today shows at least one pageview and one visitor from your test session.',
     ],
+    pageCounting: 'Moving between sections of a Carrd site does not reload the page, so a visit counts as one pageview however many sections someone opens.',
     whyPoints: [
       { icon: '🍪', title: 'No cookies on one-page funnels', body: 'Carrd sites can stay conversion-focused without cookie prompts interrupting first impressions.' },
       { icon: '⚡', title: 'Tiny script for fast load', body: 'Beam stays lightweight, which matters most on one-page mobile-first sites.' },
@@ -884,6 +910,11 @@ function guidePage(guide: GuideConfig, baseUrl: string, selfSiteId?: string): st
       <h2 class="text-2xl sm:text-3xl font-bold text-center mb-2">Install Beam on ${guide.name}</h2>
       <p class="text-center text-gray-500 mb-10">Replace <code class="bg-gray-100 px-1 rounded text-sm">YOUR_SITE_ID</code> with your Beam site ID from the dashboard.</p>
       ${codeBlocks}
+      <div id="what-beam-counts" class="rounded-2xl border border-amber-200 bg-amber-50 p-6">
+        <h3 class="font-semibold text-gray-900">What Beam counts</h3>
+        <p class="mt-2 text-sm text-gray-700">${PAGE_COUNTING_RULE} ${guide.pageCounting ?? PAGE_COUNTING_PLAIN_SITES}</p>
+        <p class="mt-3 text-sm text-gray-700">${FREE_LIMITS_SENTENCE}</p>
+      </div>
     </div>
   </section>
 

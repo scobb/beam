@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import type { Env, AuthUser } from '../types'
 import { getPublicBaseUrl } from '../lib/publicUrl'
 import { PRO_MONTHLY_USD } from '../lib/pricing'
+import { PAGE_COUNTING_RULE } from '../lib/trackingFacts'
 
 const BEAM_SITE_ID_FALLBACK = 'dfa32f6b-0775-43df-a2c4-eb23787e5f03'
 
@@ -433,8 +434,8 @@ ${nav()}
     { feature: 'Privacy posture', beam: 'Cookieless, no stored IPs, no consent banner', competitor: 'Cookieless, privacy-focused', beamWins: false },
     { feature: 'Goals and custom events', beam: 'Yes', competitor: 'No goals/events workflow', beamWins: true },
     { feature: 'Traffic channels', beam: 'Organic, direct, referral, paid, social, email', competitor: 'High-level source views', beamWins: true },
-    { feature: 'Change alerts and insights', beam: 'Daily anomaly alerts + weekly digest insights', competitor: 'No built-in alerting workflow', beamWins: true },
-    { feature: 'API access', beam: 'REST API for pageviews, events, and goals', competitor: 'No public analytics API', beamWins: true },
+    { feature: 'Change alerts and insights', beam: 'Daily anomaly alerts + weekly digest insights', competitor: 'Weekly summary email; traffic alerts on Enterprise plans', beamWins: true },
+    { feature: 'API access', beam: 'REST API for pageviews, events, and goals', competitor: 'GraphQL API', beamWins: false },
     { feature: 'Embeddable badges', beam: 'Public share links + embeddable stat badges', competitor: 'No share or embed support', beamWins: true },
     { feature: 'Pricing', beam: 'Free tier + $9/mo Pro (500K pv)', competitor: 'Included with Cloudflare', beamWins: false },
     { feature: 'Best fit', beam: 'Teams needing decision-ready analytics', competitor: 'Teams wanting the lightest free baseline', beamWins: false },
@@ -502,7 +503,7 @@ app.get('/vs/vercel-analytics', (c) => {
     '@type': 'FAQPage',
     mainEntity: [
       { '@type': 'Question', name: 'Is Vercel Analytics the best option for every Next.js app?', acceptedAnswer: { '@type': 'Answer', text: 'It is often the easiest default for teams fully committed to Vercel hosting. If you need analytics portability across multiple stacks or providers, Beam is usually the better fit.' } },
-      { '@type': 'Question', name: 'Does Beam still work well for Next.js?', acceptedAnswer: { '@type': 'Answer', text: 'Yes. Beam has a dedicated Next.js setup guide, supports both App Router and Pages Router, and keeps a cookie-free privacy posture with a lightweight script.' } },
+      { '@type': 'Question', name: 'Does Beam still work well for Next.js?', acceptedAnswer: { '@type': 'Answer', text: 'Yes. Beam has a dedicated Next.js setup guide, supports both App Router and Pages Router, and keeps a cookie-free privacy posture with a lightweight script. ' + PAGE_COUNTING_RULE + ' That includes pages opened with next/link.' } },
       { '@type': 'Question', name: 'What is the core trade-off between Beam and Vercel Analytics?', acceptedAnswer: { '@type': 'Answer', text: 'Vercel Analytics wins on native Vercel integration speed. Beam wins on cross-platform flexibility, privacy-first positioning, and decision-ready traffic interpretation across stacks.' } },
     ]
   })}</script>
@@ -542,6 +543,7 @@ ${nav()}
       For Next.js teams specifically, Beam includes a dedicated setup path at
       <a href="/for/nextjs" class="text-indigo-700 hover:underline">/for/nextjs</a> and a
       <a href="/demo" class="text-indigo-700 hover:underline">live demo</a> so you can validate fit quickly before committing.
+      ${PAGE_COUNTING_RULE} That includes pages opened with <code class="text-sm bg-gray-100 px-1 rounded">next/link</code>.
     </p>
   </div>
 
@@ -600,7 +602,7 @@ app.get('/vs/plausible', (c) => {
     "mainEntity": [
       { "@type": "Question", "name": "How is Beam different from Plausible Analytics?", "acceptedAnswer": { "@type": "Answer", "text": "Both are privacy-first and cookieless. The main difference is pricing: Beam has a free tier and a $9/mo Pro plan covering 500,000 pageviews, while Plausible has no free tier and its $9/mo plan covers 10,000." } },
       { "@type": "Question", "name": "Is Beam as privacy-friendly as Plausible?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Like Plausible, Beam uses no cookies, never stores IP addresses, and requires no consent banner." } },
-      { "@type": "Question", "name": "Can Beam replace Plausible for my site?", "acceptedAnswer": { "@type": "Answer", "text": "For most use cases, yes. Beam covers pageviews, referrers, countries, browsers, and devices. Plausible has advanced features like custom events and funnels if you need them." } }
+      { "@type": "Question", "name": "Can Beam replace Plausible for my site?", "acceptedAnswer": { "@type": "Answer", "text": "For most use cases, yes. Beam covers pageviews, referrers, countries, browsers, and devices. It also has goals and custom events. Plausible adds funnels and revenue tracking on its Business plan." } }
     ]
   })}</script>
 </head>
@@ -643,7 +645,7 @@ ${nav()}
     </p>
     <p>
       Plausible has some advantages worth acknowledging: it's open source (you can self-host), has a
-      more mature feature set (funnels, goals, custom events), and a larger community. If you need
+      more mature feature set (including funnels and revenue tracking), and a larger community. If you need
       those features, Plausible is worth its price. But if you want clean, private, cookie-free
       analytics without a bill that grows with your traffic, Beam is the more affordable path.
     </p>
@@ -1461,7 +1463,7 @@ ${footer()}
       { feature: 'Custom events', beam: 'Yes', competitor: 'Yes', beamWins: false },
       { feature: 'Goals & conversions', beam: 'Yes', competitor: 'Yes', beamWins: false },
       { feature: 'Weekly digest emails', beam: 'Yes', competitor: 'Yes', beamWins: false },
-      { feature: 'Anomaly alerts', beam: 'Yes', competitor: 'No', beamWins: true },
+      { feature: 'Traffic alerts', beam: 'Yes, compared with your usual traffic', competitor: 'Yes, with thresholds you set', beamWins: false },
       { feature: 'API access', beam: 'Yes', competitor: 'Yes', beamWins: false },
     ],
     'fathom': [
@@ -1470,7 +1472,7 @@ ${footer()}
       { feature: 'Cookies', beam: 'None', competitor: 'None', beamWins: false },
       { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
       { feature: 'Custom events', beam: 'Yes', competitor: 'Yes', beamWins: false },
-      { feature: 'Traffic channels', beam: 'Yes', competitor: 'No', beamWins: true },
+      { feature: 'Traffic channels', beam: 'Yes', competitor: 'Yes (four source types)', beamWins: false },
       { feature: 'Anomaly alerts', beam: 'Yes', competitor: 'No', beamWins: true },
       { feature: 'Embeddable badge', beam: 'Yes', competitor: 'No', beamWins: true },
       { feature: 'Uptime SLA', beam: "None (best effort, on Cloudflare's edge)", competitor: 'Yes', beamWins: false },
@@ -1492,7 +1494,7 @@ ${footer()}
       { feature: 'Cookies', beam: 'None', competitor: 'None', beamWins: false },
       { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
       { feature: 'Custom events', beam: 'Yes', competitor: 'Yes', beamWins: false },
-      { feature: 'Goals & conversions', beam: 'Yes', competitor: 'No', beamWins: true },
+      { feature: 'Goals & conversions', beam: 'Yes', competitor: 'Yes, with funnels (plan-dependent)', beamWins: false },
       { feature: 'Anomaly alerts', beam: 'Yes', competitor: 'No', beamWins: true },
       { feature: 'API access', beam: 'Yes', competitor: 'Yes', beamWins: false },
       { feature: 'Migration from SA', beam: 'Yes (migration guide)', competitor: '—', beamWins: true },

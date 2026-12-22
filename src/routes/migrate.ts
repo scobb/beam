@@ -1317,7 +1317,7 @@ ${nav()}
           <tr>
             <td class="px-4 py-3 text-gray-800 font-medium">Custom events</td>
             <td class="px-4 py-3 text-gray-600">Event tracking was available in beamanalytics.io.</td>
-            <td class="px-4 py-3 text-gray-600">Beam supports custom events with property breakdowns via <code class="text-xs bg-gray-100 px-1 rounded">window.beam('event', ...)</code>.</td>
+            <td class="px-4 py-3 text-gray-600">Beam supports custom events with property breakdowns via <code class="text-xs bg-gray-100 px-1 rounded">window.beam.track('event_name')</code>.</td>
           </tr>
           <tr>
             <td class="px-4 py-3 text-gray-800 font-medium">Pricing</td>

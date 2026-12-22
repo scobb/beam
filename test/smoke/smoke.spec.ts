@@ -122,6 +122,12 @@ test.describe('Desktop smoke', () => {
     await expect(page.getByRole('heading', { name: 'Beam for Ghost' })).toBeVisible()
     await expect(page.getByRole('heading', { name: /verify your ghost integration/i })).toBeVisible()
 
+    for (const [slug, name] of [['nextjs', 'Next.js'], ['framer', 'Framer'], ['carrd', 'Carrd']]) {
+      await page.goto(`/for/${slug}`)
+      await expect(page.getByRole('heading', { name: `Beam for ${name}` })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'What Beam counts' })).toBeVisible()
+    }
+
     await page.goto('/for/astro')
     await expect(page.getByRole('heading', { name: 'Beam for Astro' })).toBeVisible()
     await expect(page.getByRole('heading', { name: /verify your astro integration/i })).toBeVisible()
@@ -725,6 +731,12 @@ test.describe('Mobile smoke', () => {
     await expect(page.getByRole('heading', { name: /integration guides/i })).toBeVisible()
     await assertNoHorizontalOverflow(page, 'integration hub page')
 
+    for (const [slug, name] of [['nextjs', 'Next.js'], ['framer', 'Framer'], ['carrd', 'Carrd']]) {
+      await page.goto(`/for/${slug}`)
+      await expect(page.getByRole('heading', { name: `Beam for ${name}` })).toBeVisible()
+      await assertNoHorizontalOverflow(page, `${slug} guide page`)
+    }
+
     await page.goto('/for/hugo')
     await expect(page.getByRole('heading', { name: 'Beam for Hugo' })).toBeVisible()
     await assertNoHorizontalOverflow(page, 'hugo guide page')
@@ -749,6 +761,14 @@ test.describe('Mobile smoke', () => {
     await expect(page.getByRole('heading', { name: 'Beam for Remix' })).toBeVisible()
     await assertNoHorizontalOverflow(page, 'remix guide page')
     await page.screenshot({ path: 'screenshots/smoke/mobile-for-remix.png' })
+  })
+
+  test('setup articles and about page are mobile-safe at 375px', async ({ page }) => {
+    for (const path of ['/blog/add-analytics-in-5-minutes', '/blog/nextjs-privacy-analytics', '/blog/plausible-alternative', '/about']) {
+      await page.goto(path)
+      await expect(page.locator('h1').first()).toBeVisible()
+      await assertNoHorizontalOverflow(page, path)
+    }
   })
 
   test('wordpress guide is mobile-safe with plugin install instructions', async ({ page }) => {
