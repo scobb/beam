@@ -36,7 +36,9 @@ export const PAGEVIEW_VISITOR_KEY_SQL =
 
 /**
  * Visitor key for rows in `custom_events`. It matches the pageview key, so an
- * event goal doesn't convert more visitors than visited.
+ * event and a pageview from one visitor normally count as the same visitor. An
+ * event can still have a key no pageview has, for example when the visitor's IP
+ * address changes between the two, so converters can exceed visitors.
  *
  * Rows written before migration 0017 have NULL browser and keep the legacy
  * date|country|referrer key, so historical event counts do not change.
@@ -54,6 +56,11 @@ export const EVENT_VISITOR_KEY_SQL =
 export function visitorCountsComparable(startISO: string, endISO: string): boolean {
   const from = Date.parse(VISITOR_ID_FROM)
   return Date.parse(startISO) >= from || Date.parse(endISO) <= from
+}
+
+/** Whether a range ending at `endISO` (exclusive) has any day counted by visitor hash. */
+export function includesVisitorIds(endISO: string): boolean {
+  return Date.parse(endISO) > Date.parse(VISITOR_ID_FROM)
 }
 
 /** Shown next to visitor numbers while a range or its comparison spans the switch. */

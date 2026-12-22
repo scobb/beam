@@ -124,8 +124,8 @@ test('pages that explain visitor counting describe the hash, its limits, and whe
     assert.ok(html.includes(`From ${VISITOR_ID_FROM_LABEL}`) || html.includes(`from ${VISITOR_ID_FROM_LABEL}`), `${path}: start date`)
     assert.match(html, /IP address/, path)
     assert.match(html, /User-Agent/, path)
-    assert.match(html, /same network with identical browsers|share a network[^.]*identical browsers/, `${path}: undercount`)
-    assert.match(html, /IP address or browser changes during the day[^.]*counts twice/, `${path}: overcount`)
+    assert.match(html, /sharing one public IP address with identical browsers/, `${path}: undercount`)
+    assert.match(html, /IP address or browser changes during the day[^.]*can count more than once/, `${path}: overcount`)
     assert.match(html, /[Ee]arlier dates/, `${path}: history`)
     // Backups can hold a day's random value for 30 days, and no estimate is exact.
     assert.doesNotMatch(html, /nobody can be followed|we plan to use|counts stay exact|non-PII/i, path)

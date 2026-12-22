@@ -1,4 +1,4 @@
-import { EVENT_VISITOR_KEY_SQL, visitorCountsComparable, VISITOR_TREND_HIDDEN_TEXT } from './visitorKey'
+import { EVENT_VISITOR_KEY_SQL, includesVisitorIds, visitorCountsComparable, VISITOR_TREND_HIDDEN_TEXT } from './visitorKey'
 
 export interface GoalRecord {
   id: string
@@ -112,6 +112,17 @@ export function goalTrendText(summary: Pick<GoalSummary, 'conversionTrendPct' | 
   return `${trend > 0 ? '+' : ''}${trend.toFixed(1)}% vs previous period`
 }
 
+/**
+ * Share of visitors who converted. Someone whose IP address changes after their
+ * pageview can be two converters but one visitor, so ranges counted by visitor
+ * hash stop at 100%. Earlier ranges are left as they were always shown.
+ */
+function conversionRate(converted: number, visitors: number, endISO: string): number {
+  if (visitors <= 0) return 0
+  const pct = (converted / visitors) * 100
+  return includesVisitorIds(endISO) ? Math.min(pct, 100) : pct
+}
+
 export async function computeGoalSummaries(params: ComputeGoalSummariesParams): Promise<GoalSummary[]> {
   const {
     db,
@@ -185,8 +196,8 @@ export async function computeGoalSummaries(params: ComputeGoalSummariesParams): 
 
     const conversions = currentConverters?.count ?? 0
     const previous = previousConverters?.count ?? 0
-    const conversionRatePct = totalVisitors > 0 ? (conversions / totalVisitors) * 100 : 0
-    const previousConversionRatePct = previousTotalVisitors > 0 ? (previous / previousTotalVisitors) * 100 : 0
+    const conversionRatePct = conversionRate(conversions, totalVisitors, endISO)
+    const previousConversionRatePct = conversionRate(previous, previousTotalVisitors, previousEndISO)
 
     const convertedBySource = new Map<string, number>()
     for (const row of sourceConverters.results ?? []) {
@@ -200,7 +211,7 @@ export async function computeGoalSummaries(params: ComputeGoalSummariesParams): 
           rawSource: row.source,
           visitors: row.visitors,
           convertedVisitors,
-          conversionRatePct: row.visitors > 0 ? (convertedVisitors / row.visitors) * 100 : 0,
+          conversionRatePct: conversionRate(convertedVisitors, row.visitors, endISO),
         }
       })
       .filter((row) => row.visitors > 0)

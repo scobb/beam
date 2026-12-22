@@ -186,8 +186,8 @@ ${nav()}
       </p>
       <ul class="mt-4 space-y-2 text-gray-700">
         <li><span class="font-semibold">Daily reset:</span> the random value changes every UTC day, so someone who comes back tomorrow counts again, and your analytics don't link the two visits.</li>
-        <li><span class="font-semibold">Can count too few:</span> people who share a network (one public IP address) and have identical browsers count as one visitor.</li>
-        <li><span class="font-semibold">Can count too many:</span> someone whose IP address or browser changes during the day, such as a phone moving from Wi-Fi to mobile data, counts twice.</li>
+        <li><span class="font-semibold">Can count too few:</span> people sharing one public IP address with identical browsers count as one visitor.</li>
+        <li><span class="font-semibold">Can count too many:</span> someone whose IP address or browser changes during the day, such as a phone moving from Wi-Fi to mobile data, can count more than once.</li>
         <li><span class="font-semibold">Not counted:</span> visits where the script is blocked or Do Not Track is on.</li>
         <li><span class="font-semibold">Earlier dates:</span> before ${VISITOR_ID_FROM_LABEL}, Beam counted distinct combinations of date, country, browser, and screen width. That merged more people together, so counts were usually lower. Those dates are not recalculated. The rare visit without a hash is still counted the older way.</li>
       </ul>

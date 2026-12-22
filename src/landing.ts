@@ -379,7 +379,7 @@ export function landingPage(
             <span class="text-gray-400 group-open:rotate-180 transition-transform">&#9660;</span>
           </summary>
           <p class="mt-4 text-gray-500 text-sm leading-relaxed">
-            From ${VISITOR_ID_FROM_LABEL}, Beam counts daily visitor hashes. Each one is made from the visitor's IP address, browser User-Agent, your site's ID, and a random value that changes every day. Only the one-way hash is kept in your analytics, not the IP address, and it changes daily, so your analytics don't link a visitor from one day to the next. It's a close estimate, not an exact count: people on the same network with identical browsers count as one, and someone whose IP address or browser changes during the day counts twice. Earlier dates use a rougher estimate based on country, browser, and screen width. <a href="/how-it-works#unique-visitors" class="text-indigo-600 hover:underline">More detail</a>.
+            From ${VISITOR_ID_FROM_LABEL}, Beam counts daily visitor hashes. Each one is made from the visitor's IP address, browser User-Agent, your site's ID, and a random value that changes every day. Only the one-way hash is kept in your analytics, not the IP address, and it changes daily, so your analytics don't link a visitor from one day to the next. It's a close estimate, not an exact count: people sharing one public IP address with identical browsers count as one, and someone whose IP address or browser changes during the day can count more than once. Earlier dates use a rougher estimate based on country, browser, and screen width. <a href="/how-it-works#unique-visitors" class="text-indigo-600 hover:underline">More detail</a>.
           </p>
         </details>
 

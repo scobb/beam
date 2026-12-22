@@ -1,5 +1,6 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { app } from '../src/index'
 import { createJWT } from '../src/auth'
@@ -53,6 +54,22 @@ test('the switch date is one whole UTC day and is set in one place', () => {
     const text = readFileSync(new URL(file, src), 'utf8')
     assert.ok(!text.includes(VISITOR_ID_FROM) && !text.includes(VISITOR_ID_FROM_LABEL), `${file} hard-codes the switch date`)
   }
+})
+
+// Shipping the switch late would rewrite numbers customers have already seen.
+// This asks when the current date reached this branch (on main, the merge), so
+// it passes for good once merged in time, and fails until the date is moved if not.
+test('the switch date was merged before that day began', (t) => {
+  const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  let shallow: string
+  try { shallow = git('rev-parse', '--is-shallow-repository') } catch { return t.skip('not a git checkout') }
+  if (shallow === 'true') {
+    assert.ok(!process.env.CI, 'CI must check out full history (fetch-depth: 0) for this check')
+    return t.skip('shallow clone')
+  }
+  const mergedAt = git('log', '-1', '-s', '--first-parent', '--diff-merges=first-parent', '-M', '--format=%cI', `-SVISITOR_ID_FROM = '${VISITOR_ID_FROM}'`, '--', 'src')
+  const when = mergedAt ? Date.parse(mergedAt) : Date.now() // not committed yet
+  assert.ok(when < SWITCH, `VISITOR_ID_FROM (${VISITOR_ID_FROM}) had already begun when it was merged (${mergedAt || 'now'}). Move it to a later UTC day.`)
 })
 
 test('two people with the same browser and screen: one visitor the day before, two on the day', () => {
@@ -116,19 +133,38 @@ function goals(d1: D1Database, start: number, end: number, totalVisitors: number
   })
 }
 
-test('goals match events to pageviews by the same hash, so conversion stays at or below 100%', async () => {
+test('goals match events to pageviews by the same hash', async () => {
   const { d1, pv, ev, count } = setup()
   for (const id of ['a', 'b', 'c']) for (const path of ['/', '/thanks']) {
     if (id === 'c' && path === '/thanks') continue
     pv({ visitorId: id, path, timestamp: at(0) })
   }
-  // Two buyers, each firing twice from different pages. One comes from a cached
-  // script that sends no screen width, which the old key would split.
-  for (const id of ['a', 'b']) for (const path of ['/', '/thanks']) ev({ visitorId: id, path, referrer: path, width: id === 'b' ? null : 1920, timestamp: at(0) })
+  // Two buyers who look the same to the old key, each firing twice from
+  // different pages. Only the hash tells them apart.
+  for (const id of ['a', 'b']) for (const path of ['/', '/thanks']) ev({ visitorId: id, path, referrer: path, timestamp: at(0) })
   for (const summary of await goals(d1, 0, 1, count(midnight(0), midnight(1)))) {
     assert.equal(summary.conversions, 2, summary.goal.name)
     assert.equal(Math.round(summary.conversionRatePct), 67, summary.goal.name)
   }
+})
+
+test('a visitor whose IP changes before the event is one visitor, and the rate stops at 100%', async () => {
+  const { d1, pv, ev, count } = setup()
+  pv({ visitorId: 'wifi', timestamp: at(0) })
+  for (const visitorId of ['wifi', 'mobile']) ev({ visitorId, timestamp: at(0) })
+  const [summary] = await goals(d1, 0, 1, count(midnight(0), midnight(1)))
+  assert.equal(summary.conversions, 2)
+  assert.equal(summary.conversionRatePct, 100)
+  assert.equal(summary.referrerBreakdown[0].conversionRatePct, 100)
+})
+
+test('goal rates before the switch are not capped, so nothing already shown changes', async () => {
+  const { d1, pv, ev } = setup()
+  pv({ timestamp: at(-1) })
+  for (const country of ['US', 'DE']) ev({ country, timestamp: at(-1) })
+  const [summary] = await goals(d1, -1, 0, 1)
+  assert.equal(summary.conversionRatePct, 200)
+  assert.equal(summary.referrerBreakdown[0].conversionRatePct, 200)
 })
 
 test('visitorCountsComparable is false only when a range has days on both sides', () => {
@@ -204,6 +240,19 @@ test('pages show the note and no trend while a comparison spans the switch', asy
     assert.match(html, /No trend: counting changed/, path)
     assert.doesNotMatch(html, /% vs previous period/, path)
   }
+})
+
+test('pages show the note when only the previous period reaches back before the switch', async (t) => {
+  // 7-day pages on day 10 show days 4-10 against -3 to 3; the 30-day goals page
+  // on day 40 shows days 11-40 against -19 to 10.
+  for (const [day, paths] of [[10, PAGES.slice(0, 2)], [40, PAGES.slice(2)]] as const) await t.test(`day ${day}`, async (t2) => {
+    const { get } = await site(t2, day)
+    for (const path of paths) {
+      const html = await get(path)
+      assert.match(html, /data-visitor-count-note/, path)
+      assert.match(html, /No trend: counting changed/, path)
+    }
+  })
 })
 
 test('pages show no note before the switch, or after both periods are past it', async (t) => {
