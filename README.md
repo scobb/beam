@@ -17,7 +17,7 @@ Beam is a lightweight, cookie-free, GDPR-compliant web analytics service built o
 - **Tiny script** — < 2KB gzipped, no dependencies
 - **Real-time dashboard** — pageviews, referrers, countries, devices
 - **Custom domains** — track as many sites as you want
-- **Email reports** — weekly digests sent automatically
+- **Traffic alerts** — email when a site stops sending pageviews or spikes
 - **Stripe billing** — $9/month or $90/year, cancel anytime
 - **API access** — query your analytics programmatically
 

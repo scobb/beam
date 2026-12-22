@@ -433,7 +433,7 @@ ${nav()}
     { feature: 'Privacy posture', beam: 'Cookieless, no stored IPs, no consent banner', competitor: 'Cookieless, privacy-focused', beamWins: false },
     { feature: 'Goals and custom events', beam: 'Yes', competitor: 'No goals/events workflow', beamWins: true },
     { feature: 'Traffic channels', beam: 'Organic, direct, referral, paid, social, email', competitor: 'High-level source views', beamWins: true },
-    { feature: 'Change alerts and insights', beam: 'Daily anomaly alerts + weekly digest insights', competitor: 'No built-in alerting workflow', beamWins: true },
+    { feature: 'Change alerts and insights', beam: 'Daily anomaly alerts + dashboard insights', competitor: 'No built-in alerting workflow', beamWins: true },
     { feature: 'API access', beam: 'REST API for pageviews, events, and goals', competitor: 'No public analytics API', beamWins: true },
     { feature: 'Embeddable badges', beam: 'Public share links + embeddable stat badges', competitor: 'No share or embed support', beamWins: true },
     { feature: 'Pricing', beam: 'Free tier + $9/mo Pro (500K pv)', competitor: 'Included with Cloudflare', beamWins: false },
@@ -1210,7 +1210,7 @@ ${nav()}
     { feature: 'Custom events', beam: 'Yes, with property breakdowns', competitor: 'Yes', beamWins: false },
     { feature: 'Goals and conversion tracking', beam: 'Yes', competitor: 'Not documented', beamWins: false },
     { feature: 'Traffic channel classification', beam: 'Yes', competitor: 'Not documented', beamWins: false },
-    { feature: 'Digest emails and anomaly alerts', beam: 'Yes', competitor: 'Not documented', beamWins: false },
+    { feature: 'Anomaly alerts', beam: 'Yes', competitor: 'Not documented', beamWins: false },
     { feature: 'REST API access', beam: 'Yes', competitor: 'Not documented', beamWins: true },
     { feature: 'Public shareable dashboard', beam: 'Yes', competitor: 'Not documented', beamWins: true },
     { feature: 'Historical data import', beam: 'Plausible and Fathom CSV only', competitor: 'Export from dashboard before access ends', beamWins: false },
@@ -1231,7 +1231,7 @@ ${nav()}
       The decisive one is that Beam is still here. beamanalytics.io stopped collecting on September 1, 2026, so every day the old script stays in your templates is a day of traffic recorded nowhere at all. If you have not swapped it out yet, that gap is already running.
     </p>
     <p>
-      Beyond that, Beam covers the same cookieless, no-consent-banner ground and adds the analysis layer: goals and conversion tracking, traffic channel classification, rule-based insight summaries, weekly digest emails, anomaly alerts, a REST API, and an optional public dashboard you can share. The whole stack runs on Cloudflare's edge network, so there is no server to operate and the script stays under 2 KB.
+      Beyond that, Beam covers the same cookieless, no-consent-banner ground and adds the analysis layer: goals and conversion tracking, traffic channel classification, rule-based insight summaries, anomaly alerts, a REST API, and an optional public dashboard you can share. The whole stack runs on Cloudflare's edge network, so there is no server to operate and the script stays under 2 KB.
     </p>
     <p>
       Pricing is flat and predictable: free for one site up to 50K pageviews per month, or $9/month for unlimited sites and 500K pageviews per month.
@@ -1460,7 +1460,7 @@ ${footer()}
       { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
       { feature: 'Custom events', beam: 'Yes', competitor: 'Yes', beamWins: false },
       { feature: 'Goals & conversions', beam: 'Yes', competitor: 'Yes', beamWins: false },
-      { feature: 'Weekly digest emails', beam: 'Yes', competitor: 'Yes', beamWins: false },
+      { feature: 'Weekly digest emails', beam: 'No', competitor: 'Yes', beamWins: false },
       { feature: 'Anomaly alerts', beam: 'Yes', competitor: 'No', beamWins: true },
       { feature: 'API access', beam: 'Yes', competitor: 'Yes', beamWins: false },
     ],

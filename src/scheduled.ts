@@ -1,5 +1,7 @@
 import type { Env } from './types'
 import { ALERT_HISTORY_DAYS, detectSpike, detectTrackingStopped, type TrackingStopped, type TrafficSpike } from './lib/alerts'
+import { checkCollectionHealth } from './lib/collectionHealth'
+import { DAILY_CRON, runJobs } from './lib/jobMonitor'
 import { generateSiteInsights, SMALL_BASELINE, type SiteInsights } from './lib/insights'
 import { getPublicBaseUrl } from './lib/publicUrl'
 import { signUnsubscribe } from './routes/digest'
@@ -10,13 +12,12 @@ import { PAGEVIEW_VISITOR_KEY_SQL } from './lib/visitorKey'
 const FROM_EMAIL = 'Beam <beam@keylightdigital.dev>'
 const RESEND_URL = 'https://api.resend.com/emails'
 /**
- * The only trigger. There used to be a second, '0 9 * * 1', for the weekly
+ * DAILY_CRON is the only trigger. There used to be a second, '0 9 * * 1', for the weekly
  * digest, but when two triggers fall on the same minute Cloudflare fires just
  * one of them: on every Monday checked (2026-09-14 through 10-12) only the
  * daily one ran, so no digest was ever sent. Digests now go out from the daily
  * run on Mondays.
  */
-const DAILY_CRON = '0 9 * * *'
 const DIGEST_DAY_UTC = 1 // Monday
 
 interface DigestUser {
@@ -300,7 +301,7 @@ async function deliverDigest(
   }
   const previewTo = env.DIGEST_PREVIEW_TO?.trim()
   if (!previewTo) {
-    console.log(`[digest] preview mode with no DIGEST_PREVIEW_TO; not sending "${mail.subject}"`)
+    console.log('[digest] preview mode with no DIGEST_PREVIEW_TO; not sent')
     return
   }
   const disabled = '#unsubscribe-disabled-in-preview'
@@ -440,10 +441,11 @@ function escapeEmailHtml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
-async function sendAlertEmail(env: Env, to: string, subject: string, html: string, text: string): Promise<void> {
+/** Returns whether Resend accepted the email. */
+async function sendAlertEmail(env: Env, to: string, subject: string, html: string, text: string): Promise<boolean> {
   const resendKey = env.RESEND_API_KEY
-  if (!resendKey) return
-  await fetch(RESEND_URL, {
+  if (!resendKey) return false
+  const res = await fetch(RESEND_URL, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${resendKey}`,
@@ -458,9 +460,10 @@ async function sendAlertEmail(env: Env, to: string, subject: string, html: strin
       text,
     }),
   })
+  return res.ok
 }
 
-async function sendTrackingStoppedEmail(env: Env, target: AlertTarget, stopped: TrackingStopped, lastSeenLabel: string): Promise<void> {
+async function sendTrackingStoppedEmail(env: Env, target: AlertTarget, stopped: TrackingStopped, lastSeenLabel: string): Promise<boolean> {
   const siteUrl = `${getPublicBaseUrl(env)}/dashboard/sites/${target.siteId}`
   const days = stopped.quietDays === 1 ? '1 day' : `${stopped.quietDays} days`
   const normalGap = stopped.longestNormalGap === 0
@@ -493,10 +496,10 @@ Check your installation: ${siteUrl}`
     ctaLabel: 'Check installation',
   })
 
-  await sendAlertEmail(env, target.email, subject, html, text)
+  return sendAlertEmail(env, target.email, subject, html, text)
 }
 
-async function sendSpikeEmail(env: Env, target: AlertTarget, spike: TrafficSpike, dayLabel: string, topReferrer: string): Promise<void> {
+async function sendSpikeEmail(env: Env, target: AlertTarget, spike: TrafficSpike, dayLabel: string, topReferrer: string): Promise<boolean> {
   const dashUrl = `${getPublicBaseUrl(env)}/dashboard/sites/${target.siteId}/analytics?range=7d`
   const subject = `Traffic spike: ${target.siteName} up ${spike.percent}%`
 
@@ -523,7 +526,7 @@ View dashboard: ${dashUrl}`
     ctaLabel: 'View Dashboard',
   })
 
-  await sendAlertEmail(env, target.email, subject, html, text)
+  return sendAlertEmail(env, target.email, subject, html, text)
 }
 
 async function runWeeklyDigests(env: Env, now: Date): Promise<void> {
@@ -684,7 +687,25 @@ async function runTrafficAlerts(env: Env, now: Date): Promise<void> {
       AND COALESCE(s.alerts_enabled, 1) = 1
   `).all<AlertTarget>()
 
-  for (const target of targetsResult.results ?? []) {
+  // One site's failure must not cost the others their alert.
+  const targets = targetsResult.results ?? []
+  const failures: unknown[] = []
+  for (const target of targets) {
+    try {
+      const accepted = await alertForSite(target)
+      // Resend refuses reserved addresses, which only test accounts have.
+      if (!accepted && !isReservedEmail(target.email)) failures.push(new Error('the email provider did not accept the alert'))
+    } catch (err) {
+      failures.push(err)
+    }
+  }
+  if (failures.length > 0) {
+    const first = failures[0] instanceof Error ? failures[0].message : String(failures[0])
+    throw new Error(`failed for ${failures.length} of ${targets.length} sites; first: ${first}`, { cause: failures[0] })
+  }
+
+  /** False only if an alert was due and the email was not accepted. */
+  async function alertForSite(target: AlertTarget): Promise<boolean> {
     // One bounded scan per site replaces three, one of which read the site's
     // entire history every day.
     const rows = await env.DB.prepare(`
@@ -701,8 +722,7 @@ async function runTrafficAlerts(env: Env, now: Date): Promise<void> {
     const stopped = detectTrackingStopped(daily)
     if (stopped) {
       const lastSeen = days[days.length - 1 - stopped.quietDays] ?? 'unknown'
-      await sendTrackingStoppedEmail(env, target, stopped, lastSeen)
-      continue
+      return sendTrackingStoppedEmail(env, target, stopped, lastSeen)
     }
 
     const spike = detectSpike(daily)
@@ -717,8 +737,9 @@ async function runTrafficAlerts(env: Env, now: Date): Promise<void> {
         ORDER BY count DESC
         LIMIT 1
       `).bind(target.siteId, `${lastDay}T00:00:00.000Z`, historyEndISO).first<TopReferrer>()
-      await sendSpikeEmail(env, target, spike, lastDay, displayReferrer(referrerRow?.referrer))
+      return sendSpikeEmail(env, target, spike, lastDay, displayReferrer(referrerRow?.referrer))
     }
+    return true
   }
 }
 
@@ -765,29 +786,21 @@ export async function handleScheduled(env: Env, cronExpression?: string): Promis
   const cron = cronExpression?.trim()
   const now = new Date()
 
-  // Backward-compatible: when no cron string is provided (tests/manual calls), run both jobs.
-  const shouldRunWeeklyDigests = !cron || (cron === DAILY_CRON && now.getUTCDay() === DIGEST_DAY_UTC)
-  const shouldRunTrafficAlerts = !cron || cron === DAILY_CRON
+  // Doing nothing quietly is how the weekly digest was lost for months.
+  if (cron && cron !== DAILY_CRON) throw new Error(`No jobs for cron trigger ${cron}`)
 
-  if (shouldRunTrafficAlerts) {
+  const jobs: Parameters<typeof runJobs>[0] = [
     // Backstop for visitor-hash salts: collection deletes old salts when a new
     // day's salt is created, but a quiet day would otherwise leave one behind.
-    // Runs before the alerts, which rethrow on failure and would skip it.
-    try {
-      await deleteExpiredSalts(env.DB, now)
-    } catch (err) {
-      console.error('[scheduled] deleting expired visitor salts failed', err)
-    }
+    ['expired-salts', () => deleteExpiredSalts(env.DB, now)],
+    ['traffic-alerts', () => nexusTrace(env, 'traffic-alerts', () => runTrafficAlerts(env, now))],
+    ['collection-health', () => checkCollectionHealth(env.DB, now)],
+  ]
+  // Switched off (neither setting present) means no database reads either.
+  // Without a cron string (tests, manual calls) the day doesn't matter.
+  const digestsOn = env.DIGEST_MODE === 'live' || Boolean(env.DIGEST_PREVIEW_TO?.trim())
+  if (digestsOn && (!cron || now.getUTCDay() === DIGEST_DAY_UTC)) {
+    jobs.push(['weekly-digest', () => nexusTrace(env, 'weekly-digest', () => runWeeklyDigests(env, now))])
   }
-
-  // Each job runs even if the other fails; the first failure is rethrown at the
-  // end so the cron invocation still reports it.
-  const failures: unknown[] = []
-  if (shouldRunTrafficAlerts) {
-    await nexusTrace(env, 'traffic-alerts', () => runTrafficAlerts(env, now)).catch(err => { failures.push(err) })
-  }
-  if (shouldRunWeeklyDigests) {
-    await nexusTrace(env, 'weekly-digest', () => runWeeklyDigests(env, now)).catch(err => { failures.push(err) })
-  }
-  if (failures.length > 0) throw failures[0]
+  await runJobs(jobs)
 }

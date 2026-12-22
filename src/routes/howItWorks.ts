@@ -215,7 +215,7 @@ ${nav()}
           <tr>
             <td class="px-4 py-3 font-medium text-gray-900">Storage/query</td>
             <td class="px-4 py-3 text-gray-700">D1 + indexed UTC time windows</td>
-            <td class="px-4 py-3 text-gray-600">Predictable aggregate queries for dashboards and digests.</td>
+            <td class="px-4 py-3 text-gray-600">Predictable aggregate queries for dashboards and alerts.</td>
           </tr>
           <tr>
             <td class="px-4 py-3 font-medium text-gray-900">Protection</td>

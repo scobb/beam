@@ -1472,8 +1472,8 @@ app.get('/blog/plausible-alternative', (c) => {
               </tr>
               <tr>
                 <td class="border border-gray-200 px-4 py-3 text-gray-700">Weekly digest emails</td>
-                <td class="border border-gray-200 px-4 py-3 text-center text-green-600">✓</td>
                 <td class="border border-gray-200 px-4 py-3 text-center text-red-500">No</td>
+                <td class="border border-gray-200 px-4 py-3 text-center text-green-600">✓</td>
               </tr>
               <tr class="bg-gray-50">
                 <td class="border border-gray-200 px-4 py-3 text-gray-700">Self-hosting</td>

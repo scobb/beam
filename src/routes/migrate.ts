@@ -286,7 +286,7 @@ app.get('/migrate/google-analytics', (c) => {
       { '@type': 'HowToStep', name: 'Remove GA scripts', text: 'Remove gtag.js, GTM GA tags, and GA4 config snippets from templates or tag managers once your cutover window is scheduled.' },
       { '@type': 'HowToStep', name: 'Install Beam', text: 'Create a Beam site, add the Beam script tag with your site ID, and publish.' },
       { '@type': 'HowToStep', name: 'Verify first pageviews and events', text: 'Open your site, confirm pageviews in Beam, and trigger one custom event to validate your core instrumentation path.' },
-      { '@type': 'HowToStep', name: 'Align GA-era priorities to Beam', text: 'Map key reporting questions to Beam dashboards, goals, channels, and weekly alerts. Keep GA export archives for unsupported enterprise workflows.' },
+      { '@type': 'HowToStep', name: 'Align GA-era priorities to Beam', text: 'Map key reporting questions to Beam dashboards, goals, channels, and traffic alerts. Keep GA export archives for unsupported enterprise workflows.' },
     ],
     totalTime: 'PT30M',
   })
@@ -397,7 +397,7 @@ ${nav()}
         <tbody class="divide-y divide-gray-100 bg-white">
           <tr>
             <td class="px-4 py-3 text-gray-700">What pages and sources are moving this week?</td>
-            <td class="px-4 py-3 text-gray-700">Dashboard analytics, referrer/source channels, and weekly digests.</td>
+            <td class="px-4 py-3 text-gray-700">Dashboard analytics, referrer/source channels, and week-over-week insights.</td>
             <td class="px-4 py-3 text-gray-600">Beam optimizes for action-oriented trend detection, not deep enterprise attribution models.</td>
           </tr>
           <tr>
@@ -1202,7 +1202,7 @@ app.get('/migrate/beam-analytics', (c) => {
         name: 'What does Beam offer that beamanalytics.io did not?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Beam adds goals and conversion tracking, custom events, traffic channel classification, rule-based insight summaries, weekly digest emails, and anomaly alerts — all without cookies or stored IP addresses.',
+          text: 'Beam adds goals and conversion tracking, custom events, traffic channel classification, rule-based insight summaries, and anomaly alerts — all without cookies or stored IP addresses.',
         },
       },
     ],
@@ -1356,7 +1356,7 @@ ${nav()}
       </div>
       <div class="rounded-xl border border-gray-200 p-5">
         <p class="font-semibold text-gray-900">What does Beam add that beamanalytics.io did not have?</p>
-        <p class="mt-2 text-gray-700">Goals and conversion tracking, traffic channel classification, rule-based insight summaries, weekly digest emails, anomaly alerts, and a public dashboard option.</p>
+        <p class="mt-2 text-gray-700">Goals and conversion tracking, traffic channel classification, rule-based insight summaries, anomaly alerts, and a public dashboard option.</p>
       </div>
     </div>
   </section>

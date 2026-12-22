@@ -1476,8 +1476,8 @@ dashboard.get('/dashboard/sites/:id', async (c) => {
   const siteId = c.req.param('id')
 
   const site = await c.env.DB.prepare(
-    'SELECT id, name, domain, created_at, public, COALESCE(alerts_enabled, 1) as alerts_enabled FROM sites WHERE id = ? AND user_id = ?'
-  ).bind(siteId, user.sub).first<{ id: string; name: string; domain: string; created_at: string; public: number; alerts_enabled: number }>()
+    'SELECT id, name, domain, created_at, public, COALESCE(alerts_enabled, 1) as alerts_enabled, (SELECT digest_opt_out FROM users WHERE id = sites.user_id) as unsubscribed FROM sites WHERE id = ? AND user_id = ?'
+  ).bind(siteId, user.sub).first<{ id: string; name: string; domain: string; created_at: string; public: number; alerts_enabled: number; unsubscribed: number }>()
 
   if (!site) {
     return c.redirect('/dashboard/sites')
@@ -1647,7 +1647,7 @@ dashboard.get('/dashboard/sites/:id', async (c) => {
         <div class="flex items-center justify-between mb-2">
           <div>
             <h2 class="text-base font-semibold text-gray-900">Traffic Alerts</h2>
-            <p class="text-sm text-gray-500 mt-0.5">Email alerts when daily traffic drops by more than 40% or spikes by more than 100% versus your 28-day baseline.</p>
+            <p class="text-sm text-gray-500 mt-0.5">Email alerts when a site with regular traffic stops sending pageviews, or when a day gets more than double its 28-day average.</p>
           </div>
           <form method="POST" action="/dashboard/sites/${site.id}/alerts">
             <button type="submit" class="${alertsEnabled ? 'bg-green-600 hover:bg-green-700' : 'bg-gray-200 hover:bg-gray-300'} text-${alertsEnabled ? 'white' : 'gray-700'} px-4 py-2 rounded-lg text-sm font-medium transition">
@@ -1655,7 +1655,8 @@ dashboard.get('/dashboard/sites/:id', async (c) => {
             </button>
           </form>
         </div>
-        <p class="text-xs text-gray-400">Alerts only send when the site has at least 7 days of analytics data.</p>
+        <p class="text-xs text-gray-500">Checked once a day. Stopped-traffic alerts need about four weeks of regular traffic, and spike alerts an average of at least 10 pageviews a day.</p>
+        ${site.unsubscribed ? '<p class="text-xs text-amber-700 mt-2">You unsubscribed from Beam emails, so alerts are not sent. To get them again, email <a href="mailto:support@beam-privacy.com" class="underline">support@beam-privacy.com</a>.</p>' : ''}
       </div>
 
       <div class="bg-white rounded-xl border border-red-100 p-6">

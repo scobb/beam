@@ -102,6 +102,7 @@ ${nav()}
       <h2 class="text-2xl font-bold text-gray-900 mb-4">Error and performance monitoring</h2>
       <p>To find and fix problems, we use <a href="https://sentry.io" class="text-indigo-600 hover:underline">Sentry</a>, a monitoring service. When something goes wrong, and for a sample of ordinary requests, Sentry receives technical details of the request. These can include the IP address, the browser's User-Agent and other request headers, the address requested on our servers (including anything after the <code>?</code>), the address of the page that made the request, and, on our own website, the <code>beam_first_touch</code> cookie. They do not include your login cookie or the contents of analytics events. This covers loading the Beam script and the requests it sends from your site, as well as visits to our own website.</p>
       <p class="mt-3">This information is kept in Sentry, separately from your analytics. It never appears in your dashboard, and we use it only to keep Beam working and secure, not to count, profile, or follow visitors.</p>
+      <p class="mt-3">If Beam records far fewer visits than usual, we also send Sentry the total pageviews across all sites, in all and by browser family, and the number of active sites, but no site names, addresses, or visitor details.</p>
     </section>
 
     <section>
@@ -130,7 +131,7 @@ ${nav()}
       <ul class="mt-4 space-y-2 list-disc list-inside">
         <li><strong>Cloudflare</strong> — hosting, network, and storage</li>
         <li><strong>Sentry</strong> — <a href="#monitoring" class="text-indigo-600 hover:underline">error and performance monitoring</a></li>
-        <li><strong>Resend</strong> — email delivery, including traffic alerts and summaries</li>
+        <li><strong>Resend</strong> — email delivery, including traffic alerts</li>
         <li><strong>Stripe</strong> — payments for Pro subscriptions; receives your email address and account ID</li>
       </ul>
       <p class="mt-4">Pages on our own website also load scripts from the Tailwind and jsDelivr content delivery networks, which receive the IP address of anyone viewing those pages. The Beam snippet on your site does not load them.</p>
@@ -167,7 +168,7 @@ ${nav()}
         <li>How you first reached our website: the referring site, any referral, campaign, and offer codes in the link, the landing page, and the time of that visit</li>
         <li>Your IP address when you sign up or log in, for up to one hour after your last attempt, to limit repeated attempts</li>
       </ul>
-      <p class="mt-4">We use <a href="https://stripe.com" class="text-indigo-600 hover:underline">Stripe</a> to process payments for Pro subscriptions. Stripe does not receive your visitors' analytics data. Resend delivers our emails, and traffic alerts and summaries contain totals, top page paths, top referrers, and short insights such as goal conversion rates, but not individual visitor records. While we test weekly summaries, they may be sent to us instead of you. We are also emailed when you sign up, add your first site, and record your first pageview or event.</p>
+      <p class="mt-4">We use <a href="https://stripe.com" class="text-indigo-600 hover:underline">Stripe</a> to process payments for Pro subscriptions. Stripe does not receive your visitors' analytics data. Resend delivers our emails. Traffic alerts contain your site's name, pageview totals, dates, and top referrer, but not individual visitor records. We do not send weekly summaries. In December 2026 we tested them by sending them to ourselves instead of you; they contained your email address, site names, totals, top page paths, top referrers, and short insights such as goal conversion rates, but not individual visitor records. We are also emailed when you sign up, add your first site, and record your first pageview or event.</p>
     </section>
 
     <section id="cookies">

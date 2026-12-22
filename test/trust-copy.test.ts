@@ -121,3 +121,22 @@ test('privacy policy discloses the record of automated requests', async () => {
   const html = await page('/privacy')
   assert.match(html, /looks automated[^<]*three months even if the site is deleted[^<]*no IP address, User-Agent, page address, or visitor hash/)
 })
+
+test('nothing offers weekly digests while they are switched off', async () => {
+  const sitemap = await page('/sitemap.xml')
+  const paths = [...sitemap.matchAll(/<loc>https:\/\/beam-privacy\.com([^<]*)<\/loc>/g)].map(m => m[1] || '/')
+  for (const path of [...paths, '/product-hunt', '/show-hn']) {
+    // The two comparisons with Plausible say that Beam does not have them.
+    const html = (await page(path))
+      .replace(/Weekly digest emails<\/td>\s*<td[^>]*>No<\/td>/g, '')
+      .replace(/feature: 'Weekly digest emails', beam: 'No'|"feature":"Weekly digest emails","beam":"No"/g, '')
+    assert.doesNotMatch(html, /digests?\b|weekly (summar(y|ies) emails?|emails?|reports?|alerts?)\b/i, path)
+  }
+})
+
+test('privacy policy says weekly summaries are off, and what alerts and the visit check share', async () => {
+  const html = await page('/privacy')
+  assert.match(html, /We do not send weekly summaries\. In December 2026 we tested them by sending them to ourselves/)
+  assert.match(html, /Traffic alerts contain your site's name, pageview totals, dates, and top referrer, but not individual visitor records/)
+  assert.match(html, /we also send Sentry the total pageviews across all sites[^<]*no site names, addresses, or visitor details/)
+})
