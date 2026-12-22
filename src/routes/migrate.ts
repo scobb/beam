@@ -1263,7 +1263,7 @@ ${nav()}
       </li>
       <li class="rounded-xl border border-gray-200 p-5">
         <p class="font-semibold text-gray-900">2. Sign up for Beam</p>
-        <p class="mt-2 text-gray-700"><a href="/signup" class="text-indigo-700 hover:underline">Create a free Beam account</a>. The free plan covers one site with up to 50K pageviews per month. The Pro plan ($5/mo) adds unlimited sites and 500K pageviews per month.</p>
+        <p class="mt-2 text-gray-700"><a href="/signup" class="text-indigo-700 hover:underline">Create a free Beam account</a>. The free plan covers one site with up to 50K pageviews per month. The Pro plan ($9/mo) adds unlimited sites and 500K pageviews per month.</p>
       </li>
       <li class="rounded-xl border border-gray-200 p-5">
         <p class="font-semibold text-gray-900">3. Add your site in Beam</p>
@@ -1322,7 +1322,7 @@ ${nav()}
           <tr>
             <td class="px-4 py-3 text-gray-800 font-medium">Pricing</td>
             <td class="px-4 py-3 text-gray-600">beamanalytics.io offered 100K free pageviews/month (launched January 2023 by JR and Leng Lee).</td>
-            <td class="px-4 py-3 text-gray-600">Beam free tier: 1 site, 50K pageviews/mo. Pro: $5/mo unlimited sites + 500K pageviews.</td>
+            <td class="px-4 py-3 text-gray-600">Beam free tier: 1 site, 50K pageviews/mo. Pro: $9/mo unlimited sites + 500K pageviews.</td>
           </tr>
         </tbody>
       </table>

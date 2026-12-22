@@ -5,14 +5,13 @@ import { dashboardPage, escHtml } from './dashboard'
 import { createApiKey, hashApiKey } from '../lib/apiKeys'
 import { getPublicBaseUrl } from '../lib/publicUrl'
 import { normalizeLaunchOfferCode, resolveLaunchOffer } from '../lib/launchOffers'
-
-const STRIPE_PRICE_ID = 'price_1THbwZRhEblTFzoxXxvNnnEH'
+import { describeSubscriptionPrice, parseBillingInterval, proPriceId, PRO_ANNUAL_USD, PRO_MONTHLY_USD, type StripePrice } from '../lib/pricing'
 
 const billing = new Hono<{ Bindings: Env; Variables: { user: AuthUser } }>()
 
 function offerErrorMessage(error: string): string {
   if (error === 'invalid') return 'This launch offer code is not recognized. Please review the offer details and try again.'
-  if (error === 'expired') return 'This launch offer has expired. You can still upgrade to Pro at the standard $5/month price.'
+  if (error === 'expired') return `This launch offer has expired. You can still upgrade to Pro at the standard $${PRO_MONTHLY_USD}/month price.`
   return ''
 }
 
@@ -28,6 +27,8 @@ function portalErrorMessage(error: string): string {
 // get a fixed sentence and the detail goes to the logs and Sentry.
 function checkoutErrorMessage(error: string): string {
   if (error === 'stripe') return 'We could not start checkout just now. Please try again in a moment, or contact support if the problem continues.'
+  if (error === 'already_pro') return 'This account is already on Pro, so there is nothing to upgrade.'
+  if (error === 'interval') return 'Please choose monthly or yearly billing to upgrade.'
   return ''
 }
 
@@ -75,6 +76,7 @@ billing.get('/dashboard/billing', async (c) => {
   }
 
   // Sync plan from Stripe if user has a customer ID (handles stale DB state when webhook is not configured)
+  let subscriptionPrice: string | null = null
   if (stripeCustomerId && stripeKey) {
     try {
       // No status filter: Stripe then returns every non-canceled subscription,
@@ -84,9 +86,10 @@ billing.get('/dashboard/billing', async (c) => {
         { headers: { 'Authorization': `Bearer ${stripeKey}` } }
       )
       if (subRes.ok) {
-        const subData = await subRes.json() as { data?: Array<{ id: string; status: string }> }
+        const subData = await subRes.json() as { data?: Array<{ id: string; status: string; items?: { data?: Array<{ price?: StripePrice }> } }> }
         const activeSub = subData.data?.find(sub => subscriptionKeepsPro(sub.status))
         const stripeIsActive = activeSub !== undefined
+        subscriptionPrice = describeSubscriptionPrice(activeSub?.items?.data?.[0]?.price)
         const dbIsPro = plan === 'pro'
         if (stripeIsActive && !dbIsPro) {
           // Stripe says active but DB says free — sync up
@@ -134,7 +137,8 @@ billing.get('/dashboard/billing', async (c) => {
   const pct = Math.min(100, Math.round((monthlyPageviews / limit) * 100))
   const barColor = pct >= 95 ? 'bg-red-500' : pct >= 80 ? 'bg-yellow-400' : 'bg-green-500'
   const storedOfferCode = normalizeLaunchOfferCode(dbUser?.first_touch_offer_code)
-  const activeOffer = resolveLaunchOffer(requestedOfferCode ?? storedOfferCode).offer
+  const resolvedOffer = resolveLaunchOffer(requestedOfferCode ?? storedOfferCode)
+  const activeOffer = resolvedOffer.status === 'valid' ? resolvedOffer.offer : null
   const offerHiddenInput = activeOffer
     ? `<input type="hidden" name="offer" value="${escHtml(activeOffer.code)}" />`
     : ''
@@ -171,7 +175,7 @@ billing.get('/dashboard/billing', async (c) => {
             <p class="text-sm text-gray-500">Current Plan</p>
             <p class="text-xl font-bold text-gray-900 mt-0.5">${isPro ? 'Pro' : 'Free'}</p>
             ${isPro
-              ? '<p class="text-sm text-gray-500">$5/month · Unlimited sites · 500K pageviews/mo</p>'
+              ? `<p class="text-sm text-gray-500">${subscriptionPrice ? `${escHtml(subscriptionPrice)} · ` : ''}Unlimited sites · 500K pageviews/mo</p>`
               : '<p class="text-sm text-gray-500">1 site · 50,000 pageviews/mo</p>'}
           </div>
           ${isPro ? `
@@ -181,12 +185,9 @@ billing.get('/dashboard/billing', async (c) => {
               </button>
             </form>
           ` : `
-            <form method="POST" action="/dashboard/billing/checkout">
-              ${offerHiddenInput}
-              <button type="submit" class="bg-indigo-600 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition">
-                Upgrade to Pro
-              </button>
-            </form>
+            <a href="#upgrade" class="bg-indigo-600 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition text-center">
+              Upgrade to Pro
+            </a>
           `}
         </div>
 
@@ -256,22 +257,32 @@ billing.get('/dashboard/billing', async (c) => {
 
       <!-- Upgrade CTA (free users only) -->
       ${!isPro ? `
-        <div class="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-xl border border-indigo-100 p-6">
+        <div id="upgrade" class="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-xl border border-indigo-100 p-6">
           <h2 class="text-lg font-semibold text-gray-900 mb-1">Upgrade to Pro</h2>
-          <p class="text-sm text-gray-500 mb-4">Unlock unlimited sites and 500K pageviews/month for just $5/month.</p>
+          <p class="text-sm text-gray-500 mb-4">Unlock unlimited sites and 500K pageviews/month for $${PRO_MONTHLY_USD}/month, or $${PRO_ANNUAL_USD}/year (2 months free).</p>
           <ul class="text-sm text-gray-700 space-y-1.5 mb-5">
             <li>&#10003; Unlimited sites</li>
             <li>&#10003; 500,000 pageviews / month</li>
             <li>&#10003; Priority support</li>
             <li>&#10003; Cancel anytime</li>
           </ul>
-          <form method="POST" action="/dashboard/billing/checkout">
-            ${offerHiddenInput}
-            <button type="submit" class="bg-indigo-600 text-white px-6 py-2.5 rounded-lg text-sm font-semibold hover:bg-indigo-700 transition">
-              Upgrade for $5/month
-            </button>
-            <p class="text-xs text-gray-500 mt-2">Cancel anytime — no long-term commitment.</p>
-          </form>
+          <div class="flex flex-col sm:flex-row gap-3">
+            <form method="POST" action="/dashboard/billing/checkout">
+              ${offerHiddenInput}
+              <input type="hidden" name="interval" value="month" />
+              <button type="submit" class="w-full bg-indigo-600 text-white hover:bg-indigo-700 px-6 py-2.5 rounded-lg text-sm font-semibold transition">
+                Pay monthly: $${PRO_MONTHLY_USD}/month
+              </button>
+            </form>
+            <form method="POST" action="/dashboard/billing/checkout">
+              ${offerHiddenInput}
+              <input type="hidden" name="interval" value="year" />
+              <button type="submit" class="w-full bg-white border border-indigo-600 text-indigo-700 hover:bg-indigo-50 px-6 py-2.5 rounded-lg text-sm font-semibold transition">
+                Pay yearly: $${PRO_ANNUAL_USD}/year
+              </button>
+            </form>
+          </div>
+          <p class="text-xs text-gray-500 mt-2">Cancel anytime. You keep Pro until the end of the month or year you paid for.</p>
         </div>
       ` : ''}
     </div>`
@@ -321,15 +332,23 @@ billing.post('/dashboard/billing/checkout', async (c) => {
   const baseUrl = getPublicBaseUrl(c.env)
   const nowIso = new Date().toISOString()
   const dbUser = await c.env.DB.prepare(
-    'SELECT first_touch_offer_code FROM users WHERE id = ?'
-  ).bind(user.sub).first<{ first_touch_offer_code: string | null }>()
+    'SELECT plan, first_touch_offer_code FROM users WHERE id = ?'
+  ).bind(user.sub).first<{ plan: string; first_touch_offer_code: string | null }>()
+
+  // A second checkout would start a second subscription and lose track of the first.
+  if (dbUser?.plan === 'pro') return c.redirect('/dashboard/billing?checkout_error=already_pro', 303)
 
   const body = await c.req.parseBody()
+  const interval = parseBillingInterval(body.interval)
+  if (!interval) return c.redirect('/dashboard/billing?checkout_error=interval', 303)
+
   const requestedOfferCode = normalizeLaunchOfferCode(typeof body.offer === 'string' ? body.offer : null)
   const fallbackOfferCode = normalizeLaunchOfferCode(dbUser?.first_touch_offer_code)
   const offer = resolveLaunchOffer(requestedOfferCode ?? fallbackOfferCode)
 
-  if (offer.status === 'invalid' || offer.status === 'expired') {
+  // Only an offer sent with this request can stop checkout. One remembered from
+  // signup that has since ended is ignored, or that account could never upgrade.
+  if (requestedOfferCode && (offer.status === 'invalid' || offer.status === 'expired')) {
     await c.env.DB.prepare(
       'UPDATE users SET checkout_offer_code = ?, checkout_offer_status = ?, checkout_offer_applied_at = ?, updated_at = ? WHERE id = ?'
     ).bind(offer.code, offer.status, nowIso, nowIso, user.sub).run()
@@ -338,12 +357,14 @@ billing.post('/dashboard/billing/checkout', async (c) => {
 
   const params = new URLSearchParams({
     'mode': 'subscription',
-    'line_items[0][price]': STRIPE_PRICE_ID,
+    'line_items[0][price]': proPriceId(c.env, interval),
     'line_items[0][quantity]': '1',
     'customer_email': user.email,
     'client_reference_id': user.sub,
     'success_url': `${baseUrl}/dashboard/billing/success?session_id={CHECKOUT_SESSION_ID}`,
     'cancel_url': `${baseUrl}/dashboard/billing`,
+    // The Stripe account is shared with other products and has another name.
+    'branding_settings[display_name]': 'Beam',
   })
 
   let checkoutOfferStatus: string | null = null

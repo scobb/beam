@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { Env, AuthUser } from '../types'
+import { PRO_MONTHLY_USD } from '../lib/pricing'
 import { getPublicBaseUrl } from '../lib/publicUrl'
 import { getDefaultLaunchOffer } from '../lib/launchOffers'
 
@@ -141,7 +142,7 @@ app.get('/product-hunt', (c) => {
           </article>
           <article class="rounded-xl border border-slate-700 bg-slate-900/70 p-4">
             <p class="text-xs uppercase tracking-wide text-slate-400">Pricing</p>
-            <p class="mt-2 text-sm text-slate-200">Free up to 50K pageviews/month. Pro is $5/month for 500K across unlimited sites.</p>
+            <p class="mt-2 text-sm text-slate-200">Free up to 50K pageviews/month. Pro is $${PRO_MONTHLY_USD}/month for 500K across unlimited sites.</p>
           </article>
           <article class="rounded-xl border border-slate-700 bg-slate-900/70 p-4">
             <p class="text-xs uppercase tracking-wide text-slate-400">Fast setup</p>
@@ -296,7 +297,7 @@ app.get('/show-hn', (c) => {
           </article>
           <article class="rounded-xl border border-zinc-700 bg-zinc-900/70 p-4">
             <p class="text-xs uppercase tracking-wide text-zinc-400">Pricing</p>
-            <p class="mt-2 text-sm text-zinc-200">Free: 1 site / 50K pageviews. Pro: $5/month / 500K across unlimited sites.</p>
+            <p class="mt-2 text-sm text-zinc-200">Free: 1 site / 50K pageviews. Pro: $${PRO_MONTHLY_USD}/month / 500K across unlimited sites.</p>
           </article>
           <article class="rounded-xl border border-zinc-700 bg-zinc-900/70 p-4">
             <p class="text-xs uppercase tracking-wide text-zinc-400">Decision support</p>

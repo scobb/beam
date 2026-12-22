@@ -5,6 +5,9 @@ export interface Env {
   STRIPE_SECRET_KEY?: string
   STRIPE_WEBHOOK_SECRET?: string
   STRIPE_LAUNCH_PROMOTION_CODE_ID?: string
+  // Test-mode price ids for staging/local; production uses the ones in lib/pricing.ts
+  STRIPE_PRO_MONTHLY_PRICE_ID?: string
+  STRIPE_PRO_ANNUAL_PRICE_ID?: string
   RESEND_API_KEY?: string
   ENVIRONMENT?: string
   GOOGLE_SITE_VERIFICATION?: string
@@ -21,6 +24,8 @@ export interface Env {
   DIGEST_PREVIEW_TO?: string
   /** Comma-separated login emails that can see Beam's own funnel pages (see lib/owner.ts). Unset: nobody can. */
   OWNER_EMAILS?: string
+  /** Signups allowed per IP per hour. Set on staging so the smoke tests can run; unset: 10. */
+  SIGNUP_LIMIT_PER_HOUR?: string
 }
 
 export type AuthUser = {

@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { Env, AuthUser } from '../types'
+import { PRO_ANNUAL_USD, PRO_MONTHLY_USD } from '../lib/pricing'
 import { getPublicBaseUrl, publicHost } from '../lib/publicUrl'
 
 const BEAM_SITE_ID_FALLBACK = 'dfa32f6b-0775-43df-a2c4-eb23787e5f03'
@@ -249,10 +250,10 @@ ${nav()}
     <section>
       <h2 class="text-2xl font-bold text-gray-900 mb-4">4. Payment terms</h2>
       <p><strong>Free plan:</strong> No payment required. Limited to 1 site and 50,000 pageviews per month. Free plan features may change with reasonable notice.</p>
-      <p class="mt-3"><strong>Pro plan ($5/month):</strong> Billed monthly via Stripe. Includes unlimited sites and up to 500,000 pageviews per month.</p>
+      <p class="mt-3"><strong>Pro plan ($${PRO_MONTHLY_USD}/month or $${PRO_ANNUAL_USD}/year for new subscriptions):</strong> Billed monthly or yearly via Stripe. Includes unlimited sites and up to 500,000 pageviews per month.</p>
       <ul class="mt-4 space-y-2 list-disc list-inside">
         <li>Payments are processed by Stripe. Keylight Digital LLC never stores your card details.</li>
-        <li>Subscriptions renew automatically each month until cancelled.</li>
+        <li>Subscriptions renew automatically each month or year, depending on the billing you chose, until cancelled.</li>
         <li>You may cancel at any time from your dashboard. Access continues until the end of the billing period.</li>
         <li>Refunds are handled on a case-by-case basis. Contact us within 30 days of a charge if you believe there was an error.</li>
         <li>We reserve the right to change pricing with 30 days' notice to existing subscribers.</li>

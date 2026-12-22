@@ -7,13 +7,15 @@
     "build": "tsc",
     "deploy": "bash deploy.sh",
     "deploy:raw": "wrangler deploy",
+    "deploy:staging": "bash deploy-staging.sh",
     "ping": "bash ping-sitemap.sh",
     "deploy:ping": "npm run deploy && npm run ping",
     "typecheck": "tsc --noEmit",
     "migrations:local": "wrangler d1 migrations apply beam-db --local",
     "test": "tsx --test test/*.test.ts",
     "test:smoke": "playwright test",
-    "smoke:prod": "BASE_URL=https://beam-privacy.com playwright test test/smoke/prod.spec.ts --project=desktop"
+    "smoke:prod": "BASE_URL=https://beam-privacy.com playwright test test/smoke/prod.spec.ts --project=desktop",
+    "smoke:staging": "BASE_URL=$(tsx scripts/staging-target.ts) && BASE_URL=$BASE_URL playwright test"
   },
   "dependencies": {
     "@sentry/cloudflare": "^10.47.0",

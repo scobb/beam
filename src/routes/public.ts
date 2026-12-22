@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono'
 import type { Env } from '../types'
+import { PRO_MONTHLY_USD } from '../lib/pricing'
 import {
   EVENT_PROPERTIES_JS,
   escHtml,
@@ -807,7 +808,7 @@ async function renderPublicDashboardHtml(
     <div class="max-w-6xl mx-auto px-6 py-6 flex items-center justify-between">
       <p class="text-sm text-gray-400">
         Analytics powered by <a href="/" class="text-indigo-600 font-medium hover:underline">Beam</a>
-        — Privacy-first web analytics for $5/mo
+        — Privacy-first web analytics for $${PRO_MONTHLY_USD}/mo
       </p>
       <div class="flex items-center gap-5 text-sm">
         <a href="/privacy" class="text-gray-500 hover:text-gray-700">Privacy</a>
