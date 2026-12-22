@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { app } from '../src/index'
 import { createJWT, hashPassword, verifyJWT } from '../src/auth'
 import { getJwtSecret } from '../src/lib/session'
+import { signUnsubscribe } from '../src/routes/digest'
 import type { Env } from '../src/types'
 import { createSqliteD1 } from './helpers/sqliteD1'
 
@@ -42,12 +43,19 @@ function setup(options: { migrated?: boolean; env?: Record<string, unknown> } = 
     return res.status === 200
   }
   const resetTokens = () => [...store].filter(([key]) => key.startsWith('reset:'))
-    .map(([key, userId]) => ({ token: key.slice('reset:'.length), userId }))
-  const reset = async (userId: string, password: string) => {
-    store.set('reset:t', userId)
-    assert.equal((await post('/api/auth/reset-password', { token: 't', password })).status, 200)
+    .map(([key, value]) => ({ token: key.slice('reset:'.length), userId: value.split(':')[0] }))
+  /** Asks for a reset link the way a user does, and returns its token. */
+  const requestLink = async (userId: string) => {
+    const known = new Set(resetTokens().map(r => r.token))
+    const { email } = db.prepare('SELECT email FROM users WHERE id = ?').get(userId) as { email: string }
+    await post('/api/auth/reset-request', { email })
+    const link = resetTokens().find(r => r.userId === userId && !known.has(r.token))
+    assert.ok(link, 'a link was made')
+    return link.token
   }
-  return { db, env, queries, post, addUser, login, signedIn, resetTokens, reset }
+  const useLink = async (token: string, password: string) => (await post('/api/auth/reset-password', { token, password })).status
+  const reset = async (userId: string, password: string) => assert.equal(await useLink(await requestLink(userId), password), 200)
+  return { db, env, queries, post, addUser, login, signedIn, store, resetTokens, requestLink, useLink, reset }
 }
 
 test('a password reset ends every earlier session of that user only', async () => {
@@ -64,7 +72,77 @@ test('a password reset ends every earlier session of that user only', async () =
   assert.equal(await t.signedIn(legacy), false, 'token from before session versions')
   assert.equal(await t.signedIn(laptop), false)
   assert.equal(await t.signedIn(other), true)
-  assert.equal(await t.signedIn((await t.login('one@gmail.com', 'new-password')).token), true)
+  const second = (await t.login('one@gmail.com', 'new-password')).token
+  assert.equal(await t.signedIn(second), true)
+
+  await t.reset('u1', 'newer-password')
+  assert.equal(await t.signedIn(second), false, 'the next reset ends sessions too')
+  assert.equal(await t.signedIn(laptop), false, 'and revives none')
+  assert.equal(await t.signedIn((await t.login('one@gmail.com', 'newer-password')).token), true)
+})
+
+test('a reset uses up its link and every other link for that account', async () => {
+  const t = setup()
+  await t.addUser('u1', 'one@gmail.com', 'old-password')
+  await t.addUser('u2', 'two@gmail.com', 'other-password')
+  const [first, second, other] = [await t.requestLink('u1'), await t.requestLink('u1'), await t.requestLink('u2')]
+
+  assert.equal(await t.useLink(second, 'new-password'), 200)
+  assert.equal(t.store.has(`reset:${second}`), false, 'the used link is deleted')
+  assert.equal(await t.useLink(second, 'evil-password'), 400)
+  assert.equal(await t.useLink(first, 'evil-password'), 400)
+  assert.equal((await t.login('one@gmail.com', 'new-password')).status, 200)
+  assert.equal(await t.useLink(other, 'newer-password'), 200, "another account's link still works")
+
+  assert.equal(await t.useLink(await t.requestLink('u1'), 'third-password'), 200, 'a new link works')
+})
+
+test('a link made before versions were stored works until the first reset', async () => {
+  const t = setup()
+  await t.addUser('u1', 'one@gmail.com', 'old-password')
+  t.store.set('reset:a', 'u1')
+  t.store.set('reset:b', 'u1')
+  assert.equal(await t.useLink('a', 'new-password'), 200)
+  assert.equal(await t.useLink('b', 'evil-password'), 400)
+})
+
+test('a reset hit by any other D1 error fails and changes nothing', async () => {
+  const t = setup()
+  await t.addUser('u1', 'one@gmail.com', 'old-password')
+  const token = await t.requestLink('u1')
+  const realPrepare = t.env.DB.prepare
+  t.env.DB.prepare = ((sql: string) => {
+    if (/^UPDATE users SET password_hash = \?, session_version/.test(sql)) throw new Error('D1_ERROR: overloaded')
+    return realPrepare(sql)
+  }) as typeof realPrepare
+  assert.equal(await t.useLink(token, 'new-password'), 500)
+  t.env.DB.prepare = realPrepare
+  assert.equal((await t.login('one@gmail.com', 'old-password')).status, 200)
+  assert.equal(await t.useLink(token, 'new-password'), 200, 'the link can be tried again')
+})
+
+test('without its script, no account form can put its fields in the address', async () => {
+  const t = setup()
+  await t.addUser('u1', 'one@gmail.com', 'old-password')
+  const resetPath = `/reset-password?token=${await t.requestLink('u1')}`
+  for (const path of ['/signup?intent=pro&offer=x', '/login', '/forgot-password', resetPath]) {
+    const page = await (await app.request(ORIGIN + path, {}, t.env)).text()
+    const forms = page.match(/<form\b[^>]*>/g) ?? []
+    assert.equal(forms.length, 1, path)
+    assert.match(forms[0], / method="post"/, path)
+    assert.doesNotMatch(forms[0], / action=/, path)
+
+    const res = await app.request(ORIGIN + path, {
+      method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'email=a%40b.co&password=hunter2-secret',
+    }, t.env)
+    const html = await res.text()
+    assert.equal(res.status, 400, path)
+    assert.match(html, /needs JavaScript/, path)
+    assert.ok(html.includes(`href="${path.replace('&', '&amp;')}"`), 'links back to the same form')
+    assert.ok(!html.includes('hunter2'), path)
+  }
+  const odd = await (await app.request(`${ORIGIN}/login?a="><script>x</script>`, { method: 'POST' }, t.env)).text()
+  assert.ok(!odd.includes('<script>'))
 })
 
 test('a signup session works, and ends when the account is gone', async () => {
@@ -192,4 +270,8 @@ test('without a secret, production signs nobody in or up and accepts no token', 
   assert.equal((await t.post('/api/auth/signup', { email: 'x@gmail.com', password: 'a-password' })).status, 500)
   assert.equal(t.db.prepare("SELECT 1 FROM users WHERE email = 'x@gmail.com'").get(), undefined)
   assert.equal((await app.request(`${ORIGIN}/login`, {}, t.env)).status, 200)
+
+  const unsubscribe = await signUnsubscribe('u1', getJwtSecret({ ENVIRONMENT: 'development' } as Env))
+  assert.equal((await app.request(`${ORIGIN}/api/digest/unsubscribe?token=${unsubscribe}`, {}, t.env)).status, 500)
+  assert.equal((t.db.prepare("SELECT digest_opt_out AS o FROM users WHERE id = 'u1'").get() as { o: number }).o, 0)
 })

@@ -55,17 +55,33 @@ export async function startSession(c: Context<AppEnv>, user: SessionUser, ttlSec
   return token
 }
 
-/** Stores a new password hash and ends every session the user has. */
-export async function replacePassword(db: D1Database, userId: string, passwordHash: string): Promise<void> {
+/**
+ * What a reset link's KV entry holds: the account, and its session version when
+ * the link was made. A reset raises the version, so older links stop matching.
+ */
+export function resetLinkValue(user: Pick<SessionUser, 'id' | 'session_version'>): string {
+  return `${user.id}:${user.session_version ?? 0}`
+}
+
+/**
+ * Stores a new password hash and ends every session and other reset link the
+ * account has. False if the link was overtaken by another reset, or the account
+ * is gone.
+ */
+export async function resetPassword(db: D1Database, linkValue: string, passwordHash: string): Promise<boolean> {
+  // Links made before versions were stored hold only the user id: version 0.
+  const [userId, version = '0'] = linkValue.split(':')
   const now = new Date().toISOString()
   try {
-    await db.prepare(
-      'UPDATE users SET password_hash = ?, session_version = session_version + 1, updated_at = ? WHERE id = ?'
-    ).bind(passwordHash, now, userId).run()
+    const { meta } = await db.prepare(
+      'UPDATE users SET password_hash = ?, session_version = session_version + 1, updated_at = ? WHERE id = ? AND session_version = ?'
+    ).bind(passwordHash, now, userId, Number(version)).run()
+    return meta.changes > 0
   } catch (err) {
-    // Before migration 0021 a reset must still work, though it ends no sessions.
+    // Before migration 0021 a reset must still work, though it ends nothing.
     if (!/no such column: session_version/i.test(String(err))) throw err
-    await db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?')
+    const { meta } = await db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?')
       .bind(passwordHash, now, userId).run()
+    return meta.changes > 0
   }
 }

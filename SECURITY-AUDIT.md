@@ -74,21 +74,17 @@ Collect endpoint:
 spawn multiple isolates). This is documented and accepted — the limits are cost-protection
 mechanisms, not security gates. KV-backed limits in auth routes are global.
 
-### JWT Handling — PASS (minor note)
+### JWT Handling — PASS
 
 JWT verification in `src/auth.ts` uses `crypto.subtle.verify('HMAC', ...)` which is performed
 by the platform's cryptographic subsystem — timing-safe.
 
 JWT expiration (`exp` claim) is validated on every request via `authMiddleware`.
 
-**Minor note:** The fallback `BEAM_JWT_SECRET ?? 'dev-secret-changeme'` in `auth.ts` means if
-the `BEAM_JWT_SECRET` environment variable is missing in production, JWTs are signed with a
-well-known string. This is a misconfiguration risk. The secret is deployed as a Wrangler
-secret and verified during deploy, but the runtime fallback should be documented.
-
-**Recommendation (non-blocking):** Add a startup check that logs a warning when `BEAM_JWT_SECRET`
-is missing, so misconfiguration is visible in worker logs rather than silently degrading to a
-known secret.
+**Signing secret (updated 2026-12-22):** The audit found a built-in fallback used when
+`BEAM_JWT_SECRET` was missing. `getJwtSecret()` in `src/lib/session.ts` now throws instead, so
+sign-in fails and the error is logged. Only local development, identified by configuration and
+never by the request, may run without the secret.
 
 ### Password Comparison Timing — ACCEPTABLE
 
