@@ -799,8 +799,8 @@ app.get('/vs/umami', (c) => {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
     mainEntity: [
-      { '@type': 'Question', name: 'Is Umami free?', acceptedAnswer: { '@type': 'Answer', text: 'Yes. Umami is open source and can be self-hosted for free, but you still pay for your own server, database, maintenance, and backups.' } },
-      { '@type': 'Question', name: 'Why choose Beam over Umami?', acceptedAnswer: { '@type': 'Answer', text: 'Choose Beam if you want a hosted setup with no server maintenance, no Docker stack, and pricing that starts free. Choose Umami if open source control and self-hosting matter more than convenience.' } },
+      { '@type': 'Question', name: 'Is Umami free?', acceptedAnswer: { '@type': 'Answer', text: 'Yes. Umami is open source and can be self-hosted for free, though you still pay for your own server, database, maintenance, and backups. Umami Cloud also has a free hosted plan for 1 website and 100K events per month.' } },
+      { '@type': 'Question', name: 'Why choose Beam over Umami?', acceptedAnswer: { '@type': 'Answer', text: 'Choose Beam if you want a simple hosted tool with no server maintenance, and one paid plan with unlimited sites. Choose Umami if open source control and self-hosting matter more than convenience.' } },
       { '@type': 'Question', name: 'Does Umami support more advanced analytics than Beam?', acceptedAnswer: { '@type': 'Answer', text: 'Yes. Umami supports custom events, funnels, retention, and more advanced product analytics features. Beam is intentionally simpler and focused on fast website analytics.' } }
     ]
   })}</script>
@@ -815,16 +815,16 @@ ${nav()}
   <p class="text-xl text-gray-500 mb-12">Umami is one of the strongest open-source privacy analytics tools available. If you want to run your own stack, it's excellent. Beam is for the opposite buyer: someone who wants privacy-first analytics without touching infrastructure.</p>
 
   ${comparisonTable([
-    { feature: 'Entry price', beam: 'Free (1 site, 50K pv/mo)', competitor: 'Software is free; hosting costs extra', beamWins: true },
+    { feature: 'Entry price', beam: 'Free (1 site, 50K pv/mo)', competitor: 'Free to self-host; free cloud plan (1 site, 100K events/mo)', beamWins: false },
     { feature: 'Hosting model', beam: 'Fully hosted SaaS', competitor: 'Self-hosted by default; cloud available', beamWins: true },
-    { feature: 'Setup complexity', beam: 'Create account + paste script', competitor: 'Deploy app + database + updates', beamWins: true },
+    { feature: 'Setup complexity', beam: 'Create account + paste script', competitor: 'Self-hosted: deploy app + database; cloud: paste script', beamWins: false },
     { feature: 'Open source', beam: 'No', competitor: 'Yes', beamWins: false },
     { feature: 'Self-hostable', beam: 'No', competitor: 'Yes', beamWins: false },
     { feature: 'Cookies used', beam: 'None', competitor: 'None', beamWins: false },
     { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
     { feature: 'Tracking script', beam: '< 2 KB', competitor: '< 2 KB', beamWins: false },
     { feature: 'Advanced product analytics', beam: 'Not the focus', competitor: 'Funnels, retention, events', beamWins: false },
-    { feature: 'Ongoing maintenance', beam: 'None for customers', competitor: 'You handle infra, updates, backups', beamWins: true },
+    { feature: 'Ongoing maintenance', beam: 'None for customers', competitor: 'Self-hosted: you handle infra, updates, backups; cloud: none', beamWins: false },
     { feature: 'Best fit', beam: 'Simple hosted website analytics', competitor: 'Teams wanting open-source control', beamWins: true },
   ])}
 
@@ -835,10 +835,10 @@ ${nav()}
       deployment and are comfortable running your own application plus database, Umami is a serious option.
     </p>
     <p>
-      The trade-off is operational cost, not just subscription cost. Even if the software itself is free,
-      you still need somewhere to run it. Umami's own docs point users toward self-hosting on providers
+      If you self-host, the trade-off is operational cost, not just subscription cost. Even if the software
+      itself is free, you still need somewhere to run it. Umami's own docs point users toward self-hosting on providers
       like DigitalOcean, where a starter server begins around $5/month before database, backups, and your
-      own time. For a developer who enjoys owning the stack, that is fine. For everyone else, it is work.
+      own time. For a developer who enjoys owning the stack, that is fine. For everyone else, it is work. Umami Cloud avoids that, with a free plan for 1 website and 100K events per month.
     </p>
     <p>
       Beam is intentionally narrower. It skips the extra layers and gives you hosted, cookie-free analytics
@@ -997,7 +997,7 @@ ${nav()}
   <p class="text-xl text-gray-500 mb-12">Simple Analytics is one of the cleanest privacy analytics products on the market. It shares Beam's "less surveillance, less clutter" philosophy. The main difference is that Beam is built to be the lower-cost option for small teams and indie projects.</p>
 
   ${comparisonTable([
-    { feature: 'Entry price', beam: 'Free (1 site, 50K pv/mo)', competitor: 'Free hobby plan + $20/mo paid tier', beamWins: true },
+    { feature: 'Entry price', beam: 'Free (1 site, 50K pv/mo)', competitor: 'Free hobby plan + $20/mo paid tier', beamWins: false },
     { feature: 'Pro pricing', beam: '$9/mo (500K pv/mo)', competitor: '$20/mo at 100K pv, $40/mo at 500K', beamWins: true },
     { feature: 'Cookies used', beam: 'None', competitor: 'None', beamWins: false },
     { feature: 'GDPR compliant', beam: 'Yes', competitor: 'Yes', beamWins: false },
