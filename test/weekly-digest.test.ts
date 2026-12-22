@@ -161,6 +161,27 @@ test('a failing traffic-alert run still sends the Monday digest, then reports th
   assert.equal(digests().length, 1)
 })
 
+test('without a JWT secret digests fail loudly, after the other daily jobs have run', async (t) => {
+  for (const sites of [['s1'], ['s1', 's2']]) {
+    const { db, env, digests, runAt } = setup(t, MONDAY, { DIGEST_MODE: 'live', BEAM_JWT_SECRET: '' })
+    addUser(db, 'u1', 'owner@gmail.com')
+    for (const site of sites) {
+      addSite(db, site, 'u1', site)
+      addTraffic(db, site, 12, runAt)
+    }
+    db.exec("INSERT INTO daily_salts (day, salt, created_at) VALUES ('2020-01-01', 'x', '2020-01-01')")
+    const queries: string[] = []
+    const realPrepare = env.DB.prepare
+    env.DB.prepare = ((sql: string) => { queries.push(sql); return realPrepare(sql) }) as typeof realPrepare
+
+    await assert.rejects(handleScheduled(env as never, DAILY), /BEAM_JWT_SECRET is not set/)
+    assert.equal(digests().length, 0)
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM daily_salts').get()?.n, 0, 'expired salts were deleted')
+    assert.ok(queries.some(sql => sql.includes('alerts_enabled')), 'traffic alerts ran')
+    t.mock.timers.reset()
+  }
+})
+
 test('digest visitor counts use the same key as the dashboard', async (t) => {
   const { db, env, digests, runAt } = setup(t)
   addUser(db, 'u1', 'owner@gmail.com')

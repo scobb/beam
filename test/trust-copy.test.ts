@@ -136,3 +136,8 @@ test('pages that explain visitor counting describe the hash, its limits, and whe
     assert.match(html, /not recalculated/, path)
   }
 })
+
+test('privacy policy discloses the record of automated requests', async () => {
+  const html = await page('/privacy')
+  assert.match(html, /looks automated[^<]*three months even if the site is deleted[^<]*no IP address, User-Agent, page address, or visitor hash/)
+})

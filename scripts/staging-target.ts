@@ -11,6 +11,8 @@ import { LIVE_PRICE_IDS } from '../src/lib/pricing'
 export const STAGING_CONFIG = 'wrangler.staging.toml'
 const STAGING_D1 = '121c2d4a-89ad-4237-94e0-43810eb51f76'
 const STAGING_KV = 'fc6960cc89ae497fb6040bdb55704f46'
+// Datasets have names, not ids, and are created on first write.
+const STAGING_DATASET = 'beam_collect_bots_staging'
 const PRODUCTION_IDS = {
   "production's D1 database": '62c68903-0c63-447d-9236-c1221c1aa575',
   "production's KV namespace": 'eda926e0122f42daaec2772b2d552d04',
@@ -20,6 +22,7 @@ const PRODUCTION_IDS = {
 // would raise production alerts, and vars reach the Worker just as secrets do.
 const ALLOWED_VARS = [
   'ENVIRONMENT', 'PUBLIC_BASE_URL', 'BEAM_SELF_SITE_ID', 'OWNER_EMAILS', 'SIGNUP_LIMIT_PER_HOUR',
+  'COLLECT_BOT_FILTER',
   'STRIPE_PRO_MONTHLY_PRICE_ID', 'STRIPE_PRO_ANNUAL_PRICE_ID',
 ]
 
@@ -38,6 +41,10 @@ export function stagingProblems(path: string): string[] {
   if (d1 !== `beam-db-staging ${STAGING_D1}`) problems.push(`D1 is not the staging database: ${d1}`)
   const kv = config.kv_namespaces.map(ns => ns.id).join(', ')
   if (kv !== STAGING_KV) problems.push(`KV is not the staging namespace: ${kv}`)
+  // The whole file again; the production name is the start of the staging one.
+  if (/beam_collect_bots(?!_staging\b)/i.test(text)) problems.push("it names production's Analytics Engine dataset")
+  const datasets = config.analytics_engine_datasets.map(d => `${d.binding} ${d.dataset}`).join(', ')
+  if (datasets !== `COLLECT_BOTS ${STAGING_DATASET}`) problems.push(`Analytics Engine is not the staging dataset: ${datasets}`)
   if (config.route || config.routes?.length) problems.push('it has routes; staging uses workers.dev only')
   if (config.triggers.crons?.length !== 0) problems.push('triggers.crons must be an empty list')
   const extraVars = Object.keys(config.vars).filter(name => !ALLOWED_VARS.includes(name))

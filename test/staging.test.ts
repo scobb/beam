@@ -66,6 +66,7 @@ test('the staging guard rejects production configs and production ids', () => {
     const problems = stagingProblems(path).join('\n')
     assert.match(problems, /production's D1/, path)
     assert.match(problems, /production's KV/, path)
+    assert.match(problems, /production's Analytics Engine/, path)
   }
 
   const staging = readFileSync(STAGING_CONFIG, 'utf8')
@@ -78,6 +79,11 @@ test('the staging guard rejects production configs and production ids', () => {
   }
   assert.match(check('121c2d4a-89ad-4237-94e0-43810eb51f76', '62c68903-0c63-447d-9236-c1221c1aa575'), /production's D1/)
   assert.match(check('fc6960cc89ae497fb6040bdb55704f46', 'eda926e0122f42daaec2772b2d552d04'), /production's KV/)
+  assert.match(check('beam_collect_bots_staging', 'beam_collect_bots'), /production's Analytics Engine/)
+  assert.match(check('beam_collect_bots_staging', 'something_else'), /not the staging dataset/)
+  // In an [env] block too, which the top-level check does not see.
+  assert.match(check('[triggers]', '[[env.x.analytics_engine_datasets]]\nbinding = "B"\ndataset = "beam_collect_bots"\n\n[triggers]'), /production's Analytics Engine/)
+  assert.equal(check('ENVIRONMENT = "staging"', 'ENVIRONMENT = "staging"\nCOLLECT_BOT_FILTER = "enforce"'), '')
   assert.match(check('name = "beam-staging"', 'name = "beam"'), /Worker name/)
   assert.match(check('crons = []', 'crons = ["0 9 * * *"]'), /crons/)
   assert.match(check('crons = []', ''), /crons/)
@@ -105,6 +111,8 @@ test('production configs carry no staging settings', () => {
     assert.equal(name, 'beam', path)
     assert.equal(vars.ENVIRONMENT, 'production', path)
     assert.equal(vars.SIGNUP_LIMIT_PER_HOUR, undefined, path)
+    const { analytics_engine_datasets } = unstable_readConfig({ config: path })
+    assert.deepEqual(analytics_engine_datasets, [{ binding: 'COLLECT_BOTS', dataset: 'beam_collect_bots' }], path)
   }
 })
 

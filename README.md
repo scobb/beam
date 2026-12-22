@@ -107,7 +107,7 @@ For local development, copy `.dev.vars.example` to `.dev.vars`. For a deployment
 | `RESEND_API_KEY` | For email | Password resets, alerts and digests |
 | `SENTRY_DSN` | No | Error monitoring |
 
-**Set `BEAM_JWT_SECRET` before you deploy.** Without it, Beam signs sessions with a default value that is visible in this repo, and anyone could forge a login.
+**Set `BEAM_JWT_SECRET` before you deploy.** Without it, nobody can sign up or log in: Beam refuses to run on a default secret outside local development.
 
 ## API
 

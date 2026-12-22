@@ -139,6 +139,7 @@ ${nav()}
     <section>
       <h2 class="text-2xl font-bold text-gray-900 mb-4">Data retention</h2>
       <p>We keep your analytics data until you delete the site or close your account. If you request account closure, we will delete the associated analytics data within 30 days. Encrypted database backups may keep copies for up to 30 more days.</p>
+      <p class="mt-3">To keep automated traffic out of analytics, we record each pageview or event request that looks automated or lacks details browsers normally send, and keep that record for three months even if the site is deleted: the site's ID, the time, the reason it was flagged, whether it was a pageview or an event, whether we left it out of the analytics, the browser family, and Cloudflare's category for known bots, but no IP address, User-Agent, page address, or visitor hash.</p>
       <p class="mt-3">Pro users can export pageview data from the dashboard. If you are on the free plan and need a copy of your data, email us and we will help.</p>
     </section>
 

@@ -3,6 +3,7 @@ import type { Env } from '../types'
 import { maybeSendFirstActivityAlert, type ActivationAlertUserContext } from '../lib/activationAlerts'
 import { computeVisitorId } from '../lib/visitorHash'
 import { VISITOR_ID_FROM } from '../lib/visitorKey'
+import { shouldDropHit } from '../lib/collectBotFilter'
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -300,6 +301,17 @@ app.post('/api/collect', async (c) => {
   const isEvent = type === 'event'
   const timestamp = new Date().toISOString()
 
+  // Parse User-Agent
+  const ua = c.req.header('user-agent') ?? ''
+  const { browser, device_type } = parseUserAgent(ua)
+
+  // Before the plan limits, so a dropped bot never uses up an account's
+  // allowance. Answered like a stored hit: an error would show up in the
+  // console of the customer's site.
+  if (shouldDropHit(c.req.raw, c.env, { siteId: site.id, isEvent, browser })) {
+    return new Response(null, { status: 204, headers: corsHeaders })
+  }
+
   // --- Free-user daily pageview cap (cost protection) ---
   // Runs before monthly check to short-circuit earlier on burst abuse.
   // Only applies to pageviews (not custom events) on free plans.
@@ -384,9 +396,6 @@ app.post('/api/collect', async (c) => {
   // Extract country from Cloudflare header
   const country = c.req.header('cf-ipcountry') ?? 'XX'
 
-  // Parse User-Agent
-  const ua = c.req.header('user-agent') ?? ''
-  const { browser, device_type } = parseUserAgent(ua)
   const screenWidth = typeof screen_width === 'number' ? Math.min(Math.max(0, Math.floor(screen_width)), 9999) : null
   // Salted daily hash of IP + User-Agent (docs/visitor-hash-plan.md). Neither
   // the IP nor the User-Agent is stored; null when Cloudflare gives no IP.
