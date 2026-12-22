@@ -278,11 +278,17 @@ test.describe('Desktop smoke', () => {
     expect(setupUrl.searchParams.get('intent')).toBe('pro')
     expect(setupUrl.searchParams.get('offer')).toBe('launch-2026')
 
-    await page.fill('input[name="name"]', 'Guided Setup Site')
+    // A rejected address comes back for correction, without being put in the URL.
+    await page.fill('input[name="domain"]', 'someone@example.com')
+    await page.getByRole('button', { name: 'Create site and continue' }).click()
+    await page.waitForURL(/error=domain/)
+    expect(page.url()).not.toContain('someone')
+    await expect(page.locator('input[name="domain"]')).toHaveValue('someone@example.com')
+
     await page.fill('input[name="domain"]', 'guided-setup.example.com')
     await page.getByRole('button', { name: 'Create site and continue' }).click()
 
-    await page.waitForURL(/\/dashboard\/setup\?/)
+    await page.waitForURL(/\/dashboard\/setup\?site=/)
     const continuedUrl = new URL(page.url())
     const siteId = continuedUrl.searchParams.get('site')
     expect(siteId).toMatch(/^[0-9a-f-]+$/)
@@ -293,7 +299,28 @@ test.describe('Desktop smoke', () => {
     await expect(page.locator('#setup-snippet')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Open Pro checkout →' })).toHaveAttribute('href', '/dashboard/billing?offer=launch-2026')
     await expect(page.getByRole('link', { name: 'Verify installation →' })).toHaveAttribute('href', `/dashboard/sites/${siteId}#verify-installation`)
+
+    // The status card turns green on its own once data arrives.
+    await expect(page.locator('#setup-install-status')).toContainText('Waiting for your first pageview')
+    await page.route('**/installation-status', route => route.fulfill({ json: { hasActivity: true } }))
+    await expect(page.locator('#setup-install-status')).toContainText('First pageview received!', { timeout: 10_000 })
     await page.screenshot({ path: 'screenshots/smoke/desktop-first-session-setup.png' })
+  })
+
+  test('setup stops checking for data once logged out', async ({ page }) => {
+    await signupAndGetSession(page, uniqueEmail())
+    await page.goto('/dashboard/setup')
+    await page.fill('input[name="domain"]', 'logged-out-setup.example.com')
+    await page.getByRole('button', { name: 'Create site and continue' }).click()
+    const status = page.getByRole('status')
+    await expect(status).toContainText('Waiting for your first pageview')
+
+    await page.context().clearCookies()
+    await expect(status).toContainText('You are logged out', { timeout: 10_000 })
+    let checks = 0
+    page.on('request', r => { if (r.url().endsWith('/installation-status')) checks++ })
+    await page.waitForTimeout(6_000)
+    expect(checks).toBe(0)
   })
 
   test('dashboard shell renders after signup', async ({ page }) => {
@@ -886,6 +913,8 @@ test.describe('Mobile smoke', () => {
     await expect(menuButton).toBeVisible()
 
     // Tapping the hamburger opens the sidebar
+    await expect(page.getByRole('heading', { name: 'Welcome to Beam' })).toBeVisible()
+    await assertNoHorizontalOverflow(page, 'welcome page')
     await menuButton.click()
     const sidebar = page.locator('#sidebar')
     await expect(sidebar).toBeVisible()
@@ -906,7 +935,6 @@ test.describe('Mobile smoke', () => {
     await expect(page.getByRole('button', { name: 'Create site and continue' })).toBeVisible()
     await assertNoHorizontalOverflow(page, 'first-session setup page')
 
-    await page.fill('input[name="name"]', 'Mobile Setup Site')
     await page.fill('input[name="domain"]', 'mobile-guided-setup.example.com')
     await page.getByRole('button', { name: 'Create site and continue' }).click()
     await page.waitForURL(/\/dashboard\/setup\?/)
