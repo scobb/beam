@@ -46,6 +46,12 @@ test('checkout charges the price for the billing the customer picked', async (t)
   assert.deepEqual(checkouts.map(c => c.get('line_items[0][price]')), [MONTHLY, ANNUAL])
 })
 
+test('checkout is titled Beam, not the name of the shared Stripe account', async (t) => {
+  const { checkout, checkouts } = await setup(t, { plan: 'free', customer: null })
+  await checkout({ interval: 'month' })
+  assert.equal(checkouts[0].get('branding_settings[display_name]'), 'Beam')
+})
+
 test('a missing or unknown billing choice never reaches Stripe and is explained', async (t) => {
   const { checkout, page, checkouts } = await setup(t, { plan: 'free', customer: null })
   // The page open before this price change sends no interval and said $5/month.
