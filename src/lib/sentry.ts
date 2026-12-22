@@ -1,4 +1,6 @@
-import type { ErrorEvent } from '@sentry/cloudflare'
+import type { CloudflareOptions, ErrorEvent } from '@sentry/cloudflare'
+
+type TransactionEvent = Parameters<NonNullable<CloudflareOptions['beforeSendTransaction']>>[0]
 
 /**
  * Query parameters that grant access on their own: `token` (password reset,
@@ -8,8 +10,13 @@ import type { ErrorEvent } from '@sentry/cloudflare'
  */
 const SECRET_QUERY_PARAMS = /((?:^|[?&]|%3F|%26)(?:token|session_id)(?:=|%3D))[^&#\s"']+/gi
 
+/** Beam API keys (64 hex characters, see createApiKey) and Stripe checkout session IDs, wherever they appear (the latter in paths we fetch). */
+const SECRET_VALUES = /\b[0-9a-f]{64}\b|\bcs_(?:live|test)_[A-Za-z0-9]+/g
+
 function redactStrings(value: unknown): unknown {
-  if (typeof value === 'string') return value.replace(SECRET_QUERY_PARAMS, '$1[Filtered]')
+  if (typeof value === 'string') {
+    return value.replace(SECRET_QUERY_PARAMS, '$1[Filtered]').replace(SECRET_VALUES, '[Filtered]')
+  }
   if (Array.isArray(value)) return value.map(redactStrings)
   if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
     return Object.fromEntries(Object.entries(value).map(([key, v]) => [key, redactStrings(v)]))
@@ -33,13 +40,14 @@ export function scrubUrlSecrets<T extends object>(event: T): T {
 }
 
 /**
- * Strips PII from Sentry events before they are sent.
+ * Strips credentials and account details from a Sentry event, error or transaction.
  *
  * - Removes Authorization and Cookie header values
  * - Removes user email (only user.id is kept)
- * - Removes IP addresses
+ * - Removes the IP address fields Sentry sets itself. Request headers keep the
+ *   visitor's IP and User-Agent on purpose, for debugging: see /privacy#monitoring
  */
-export function scrubEventPII(event: ErrorEvent): ErrorEvent | null {
+export function scrubEventPII<T extends ErrorEvent | TransactionEvent>(event: T): T {
   // Strip sensitive request headers
   if (event.request?.headers) {
     const headers = { ...event.request.headers }
@@ -83,5 +91,10 @@ export function scrubEventPII(event: ErrorEvent): ErrorEvent | null {
 
 /** beforeSend: everything an error event must lose before it leaves the Worker. */
 export function scrubErrorEvent(event: ErrorEvent): ErrorEvent | null {
+  return scrubEventPII(scrubUrlSecrets(event))
+}
+
+/** beforeSendTransaction: the same, for performance transactions. */
+export function scrubTransactionEvent(event: TransactionEvent): TransactionEvent | null {
   return scrubEventPII(scrubUrlSecrets(event))
 }

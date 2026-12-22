@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { withSentry, honoIntegration, captureException, instrumentD1WithSentry } from '@sentry/cloudflare'
-import { scrubErrorEvent, scrubUrlSecrets } from './lib/sentry'
+import { scrubErrorEvent, scrubTransactionEvent } from './lib/sentry'
 import { landingPage } from './landing'
 import { auth } from './routes/auth'
 import { tracking } from './routes/tracking'
@@ -326,7 +326,7 @@ export default withSentry(
       sendDefaultPii: false,
       integrations: [honoIntegration()],
       beforeSend: scrubErrorEvent,
-      beforeSendTransaction: scrubUrlSecrets,
+      beforeSendTransaction: scrubTransactionEvent,
     }
   },
   {

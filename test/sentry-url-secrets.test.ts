@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import worker, { app } from '../src/index'
+import { createApiKey } from '../src/lib/apiKeys'
 import { scrubUrlSecrets } from '../src/lib/sentry'
 
 const TOKEN = '3f1c9a52-7b1e-4c55-9d0e-aaaabbbbcccc'
@@ -83,4 +84,32 @@ test('the reset page never passes its address on as a referrer', async () => {
     })
     assert.equal(res.headers.get('Referrer-Policy'), 'no-referrer')
   }
+})
+
+test('API keys and login cookies never reach Sentry, in transactions or errors', async () => {
+  const key = createApiKey()
+  const init = { headers: { Authorization: `Bearer ${key}`, Cookie: 'beam_session=session-jwt-value', 'cf-connecting-ip': '203.0.113.9' } }
+  const url = 'https://beam-privacy.com/api/v1/sites'
+  const ok = await sentToSentry(url, init, { DB: { prepare: () => ({ bind: () => ({ first: async () => null }) }) } })
+  const failing = await sentToSentry(url, init, { DB: { prepare: () => { throw new Error('DB down') } } })
+  assert.match(ok, /"type":"transaction"/)
+  assert.match(failing, /DB down/)
+  for (const out of [ok, failing]) {
+    assert.ok(!out.includes(key), 'API key was sent to Sentry')
+    assert.ok(!out.includes('session-jwt-value'), 'login cookie was sent to Sentry')
+    assert.match(out, /203\.0\.113\.9/)
+  }
+})
+
+test('scrubUrlSecrets redacts checkout IDs in paths and API keys in text', () => {
+  const key = createApiKey()
+  assert.deepEqual(scrubUrlSecrets({
+    url: 'https://api.stripe.com/v1/checkout/sessions/cs_live_a1B2c3',
+    text: `bad key ${key}`,
+    keep: 'beam_session beam_first_touch /js/beam.js',
+  }), {
+    url: 'https://api.stripe.com/v1/checkout/sessions/[Filtered]',
+    text: 'bad key [Filtered]',
+    keep: 'beam_session beam_first_touch /js/beam.js',
+  })
 })
