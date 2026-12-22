@@ -94,6 +94,7 @@ ${nav()}
         <li><strong>Visitor hash</strong> — a one-way hash used to count unique visitors; see "How unique visitors are counted" below</li>
         <li><strong>Custom events</strong> — only if you add them to your site: the event name and any properties you choose to send, along with the page path, referrer, country, browser family, screen width, timestamp, and visitor hash. Please don't send personal information in event properties.</li>
       </ul>
+      <p class="mt-4">Some sites change pages without a full reload. If the site owner turns on counting for those, the same data is sent again each time the page path changes, or when the browser restores the page with its back or forward button. The referrer and campaign tags then stay those of the page the visitor first loaded.</p>
       <p class="mt-4">The snippet reads the screen width, language, time zone, and Do Not Track setting from the browser, and sends no analytics if Do Not Track is on. The time zone is sent with each request but is not stored in your analytics.</p>
       <p class="mt-4">IP addresses are never stored in your analytics. Country is extracted by Cloudflare's infrastructure before the request reaches our application code.</p>
     </section>
