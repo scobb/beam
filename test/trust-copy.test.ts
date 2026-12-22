@@ -116,3 +116,8 @@ test('IP claims are about analytics, and Sentry is disclosed as the exception', 
     assert.doesNotMatch(other, /never shared with third parties|sends no data to third parties/i, path)
   }
 })
+
+test('privacy policy discloses the record of automated requests', async () => {
+  const html = await page('/privacy')
+  assert.match(html, /looks automated[^<]*three months even if the site is deleted[^<]*no IP address, User-Agent, page address, or visitor hash/)
+})
