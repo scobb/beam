@@ -14,7 +14,7 @@ Thanks for your interest in contributing to Beam!
 git clone https://github.com/scobb/beam.git
 cd beam
 npm install
-cp .env.example .env   # fill in your credentials
+cp .dev.vars.example .dev.vars   # then set BEAM_JWT_SECRET
 npm run migrations:local
 npm run dev
 ```
