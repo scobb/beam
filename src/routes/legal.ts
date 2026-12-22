@@ -130,7 +130,7 @@ ${nav()}
       <ul class="mt-4 space-y-2 list-disc list-inside">
         <li><strong>Cloudflare</strong> — hosting, network, and storage</li>
         <li><strong>Sentry</strong> — <a href="#monitoring" class="text-indigo-600 hover:underline">error and performance monitoring</a></li>
-        <li><strong>Resend</strong> — email delivery, including traffic alerts and summaries</li>
+        <li><strong>Resend</strong> — email delivery, including traffic alerts, summaries, and setup reminders</li>
         <li><strong>Stripe</strong> — payments for Pro subscriptions; receives your email address and account ID</li>
       </ul>
       <p class="mt-4">Pages on our own website also load scripts from the Tailwind and jsDelivr content delivery networks, which receive the IP address of anyone viewing those pages. The Beam snippet on your site does not load them.</p>
@@ -162,11 +162,12 @@ ${nav()}
         <li>A hashed password (we never store plaintext passwords)</li>
         <li>Your sites, goals, settings, API key (hashed), and any historical traffic totals you import, with the file name</li>
         <li>Your Stripe customer and subscription IDs (if you subscribe to Pro; Stripe handles payment data)</li>
+        <li>When we sent you a setup reminder, if we did</li>
         <li>Your subscription status, plan, and any offer used at checkout</li>
         <li>How you first reached our website: the referring site, any referral, campaign, and offer codes in the link, the landing page, and the time of that visit</li>
         <li>Your IP address when you sign up or log in, for up to one hour after your last attempt, to limit repeated attempts</li>
       </ul>
-      <p class="mt-4">We use <a href="https://stripe.com" class="text-indigo-600 hover:underline">Stripe</a> to process payments for Pro subscriptions. Stripe does not receive your visitors' analytics data. Resend delivers our emails, and traffic alerts and summaries contain totals, top page paths, top referrers, and short insights such as goal conversion rates, but not individual visitor records. While we test weekly summaries, they may be sent to us instead of you. We are also emailed when you sign up, add your first site, and record your first pageview or event.</p>
+      <p class="mt-4">We use <a href="https://stripe.com" class="text-indigo-600 hover:underline">Stripe</a> to process payments for Pro subscriptions. Stripe does not receive your visitors' analytics data. Resend delivers our emails, and traffic alerts and summaries contain totals, top page paths, top referrers, and short insights such as goal conversion rates, but not individual visitor records. If you have no data a day or so after signing up, we may send you one setup reminder, which contains your site's name, address, and tracking snippet. While we test weekly summaries and setup reminders, they may be sent to us, marked with your email address, instead of you. We are also emailed when you sign up, add your first site, and record your first pageview or event.</p>
     </section>
 
     <section id="cookies">

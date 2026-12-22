@@ -256,7 +256,6 @@ test.describe('Desktop smoke', () => {
     expect(setupUrl.searchParams.get('intent')).toBe('pro')
     expect(setupUrl.searchParams.get('offer')).toBe('launch-2026')
 
-    await page.fill('input[name="name"]', 'Guided Setup Site')
     await page.fill('input[name="domain"]', 'guided-setup.example.com')
     await page.getByRole('button', { name: 'Create site and continue' }).click()
 
@@ -271,6 +270,11 @@ test.describe('Desktop smoke', () => {
     await expect(page.locator('#setup-snippet')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Open Pro checkout →' })).toHaveAttribute('href', '/dashboard/billing?offer=launch-2026')
     await expect(page.getByRole('link', { name: 'Verify installation →' })).toHaveAttribute('href', `/dashboard/sites/${siteId}#verify-installation`)
+
+    // The status card turns green on its own once data arrives.
+    await expect(page.locator('#setup-install-status')).toContainText('Waiting for your first pageview')
+    await page.route('**/installation-status', route => route.fulfill({ json: { hasActivity: true } }))
+    await expect(page.locator('#setup-install-status')).toContainText('First pageview received!', { timeout: 10_000 })
     await page.screenshot({ path: 'screenshots/smoke/desktop-first-session-setup.png' })
   })
 
@@ -850,6 +854,8 @@ test.describe('Mobile smoke', () => {
     await expect(menuButton).toBeVisible()
 
     // Tapping the hamburger opens the sidebar
+    await expect(page.getByRole('heading', { name: 'Welcome to Beam' })).toBeVisible()
+    await assertNoHorizontalOverflow(page, 'welcome page')
     await menuButton.click()
     const sidebar = page.locator('#sidebar')
     await expect(sidebar).toBeVisible()
@@ -870,7 +876,6 @@ test.describe('Mobile smoke', () => {
     await expect(page.getByRole('button', { name: 'Create site and continue' })).toBeVisible()
     await assertNoHorizontalOverflow(page, 'first-session setup page')
 
-    await page.fill('input[name="name"]', 'Mobile Setup Site')
     await page.fill('input[name="domain"]', 'mobile-guided-setup.example.com')
     await page.getByRole('button', { name: 'Create site and continue' }).click()
     await page.waitForURL(/\/dashboard\/setup\?/)

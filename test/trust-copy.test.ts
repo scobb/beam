@@ -116,3 +116,10 @@ test('IP claims are about analytics, and Sentry is disclosed as the exception', 
     assert.doesNotMatch(other, /never shared with third parties|sends no data to third parties/i, path)
   }
 })
+
+test('privacy policy discloses the setup reminder and that previews reach us', async () => {
+  const html = await page('/privacy')
+  assert.match(html, /email delivery, including traffic alerts, summaries, and setup reminders/)
+  assert.match(html, /While we test weekly summaries and setup reminders, they may be sent to us, marked with your email address, instead of you/)
+  assert.match(html, /When we sent you a setup reminder/)
+})
