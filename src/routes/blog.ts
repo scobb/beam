@@ -237,7 +237,7 @@ app.get('/blog/cookie-free-analytics-guide', (c) => {
           That same trade-off shows up in other privacy analytics tools too. <a href="/vs/umami" class="text-indigo-600 hover:text-indigo-700">Umami is compelling if you want open-source self-hosting</a>, <a href="/vs/matomo" class="text-indigo-600 hover:text-indigo-700">Matomo is the heavyweight option for teams that want a larger suite</a>, and <a href="/vs/simple-analytics" class="text-indigo-600 hover:text-indigo-700">Simple Analytics is a polished hosted product with higher pricing</a>. Beam exists for the buyer who wants the privacy benefits without the hosting work or premium bill.
         </p>
         <p>
-          Beam is built on Cloudflare's edge network — Workers, D1, and KV — which gives us a dramatically lower cost basis. We pass those savings to users: a free tier that covers most small sites (1 site, 50,000 pageviews/month), and a Pro plan at $5/month that covers unlimited sites up to 500,000 pageviews/month.
+          Beam is built on Cloudflare's edge network — Workers, D1, and KV — which gives us a dramatically lower cost basis. We pass those savings to users: a free tier that covers most small sites (1 site, 50,000 pageviews/month), and a Pro plan at $9/month that covers unlimited sites up to 500,000 pageviews/month.
         </p>
         <p>
           The tracking script is under 2KB. There are no cookies, no consent banners, no data sold to advertisers, and no tracking of users across sites. It works with ad blockers (when self-hosted or proxied) and is fully GDPR compliant.
@@ -454,7 +454,7 @@ add_action('wp_head', 'beam_analytics_script');</code></pre>
           The immediate value is clarity. You can see whether your launch post is working, which docs page attracts attention, which referrers actually send traffic, and whether your free-to-paid funnel is improving over time. You do not need a warehouse project to get that signal. For most teams, a focused dashboard is a better operational tool than a sprawling analytics suite.
         </p>
         <p>
-          Beam's free tier covers one site and up to 50,000 pageviews per month, which is enough for many small products, blogs, and portfolios. If you outgrow that, Pro is $5 per month. That keeps the tool accessible for developers who care about privacy but do not want to self-host or justify a much higher SaaS bill.
+          Beam's free tier covers one site and up to 50,000 pageviews per month, which is enough for many small products, blogs, and portfolios. If you outgrow that, Pro is $9 per month. That keeps the tool accessible for developers who care about privacy but do not want to self-host or justify a much higher SaaS bill.
         </p>
 
         <div class="bg-indigo-50 rounded-xl p-6 mt-10">
@@ -695,7 +695,7 @@ module.exports = {
         </p>
         <ul class="list-disc pl-6 space-y-2">
           <li><a href="/vs/google-analytics" class="text-indigo-600 hover:text-indigo-700">Beam vs Google Analytics</a> — the full comparison on privacy, GDPR compliance, and Next.js integration complexity.</li>
-          <li>Beam vs Plausible — both are cookie-free; Beam costs $5/mo vs Plausible's $9/mo starting price.</li>
+          <li>Beam vs Plausible — both are cookie-free; Beam has a free tier, and its $9/mo Pro plan covers 500K pageviews; Plausible's $9/mo plan covers 10K.</li>
           <li>For a general overview of all options, see our <a href="/blog/add-analytics-in-5-minutes" class="text-indigo-600 hover:text-indigo-700">5-minute setup guide</a> covering HTML, React, WordPress, and static site generators.</li>
         </ul>
 
@@ -798,7 +798,7 @@ app.get('/blog/google-analytics-alternatives-2026', (c) => {
             <tbody class="divide-y divide-gray-100">
               <tr class="bg-indigo-50">
                 <td class="px-4 py-3 font-semibold text-indigo-700">Beam</td>
-                <td class="px-4 py-3">Free / $5/mo</td>
+                <td class="px-4 py-3">Free / $9/mo</td>
                 <td class="px-4 py-3 text-center">✓</td>
                 <td class="px-4 py-3 text-center">✓</td>
                 <td class="px-4 py-3 text-center">✓</td>
@@ -825,7 +825,7 @@ app.get('/blog/google-analytics-alternatives-2026', (c) => {
               </tr>
               <tr>
                 <td class="px-4 py-3 font-semibold text-gray-800">Simple Analytics</td>
-                <td class="px-4 py-3">$19/mo</td>
+                <td class="px-4 py-3">Free (hobby) / $20/mo</td>
                 <td class="px-4 py-3 text-center text-gray-400">—</td>
                 <td class="px-4 py-3 text-center">✓</td>
                 <td class="px-4 py-3 text-center">✓</td>
@@ -834,7 +834,7 @@ app.get('/blog/google-analytics-alternatives-2026', (c) => {
               </tr>
               <tr>
                 <td class="px-4 py-3 font-semibold text-gray-800">Umami</td>
-                <td class="px-4 py-3">Free (self-host) / $9/mo cloud</td>
+                <td class="px-4 py-3">Free (self-host or 100K events) / $20/mo cloud</td>
                 <td class="px-4 py-3 text-center">✓</td>
                 <td class="px-4 py-3 text-center">✓</td>
                 <td class="px-4 py-3 text-center">✓</td>
@@ -874,10 +874,10 @@ app.get('/blog/google-analytics-alternatives-2026', (c) => {
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">1. Beam — Best for Simplicity and Price</h2>
         <p>
-          <a href="/signup" class="text-indigo-600 hover:text-indigo-700">Beam</a> is a privacy-first analytics tool built on Cloudflare's edge network (Workers, D1, KV). The tracking script is under 2KB, there are no cookies, and the free tier covers one site with up to 50,000 pageviews per month. Pro is $5/month — the most affordable hosted option in this list.
+          <a href="/signup" class="text-indigo-600 hover:text-indigo-700">Beam</a> is a privacy-first analytics tool built on Cloudflare's edge network (Workers, D1, KV). The tracking script is under 2KB, there are no cookies, and the free tier covers one site with up to 50,000 pageviews per month. Pro is $9/month for unlimited sites and up to 500,000 pageviews.
         </p>
         <p>
-          <strong>Strengths:</strong> Lowest price, cookieless by design, open-source tracking script, custom event support, runs at the edge for low latency worldwide.
+          <strong>Strengths:</strong> One flat low price, cookieless by design, open-source tracking script, custom event support, runs at the edge for low latency worldwide.
         </p>
         <p>
           <strong>Weaknesses:</strong> Newer product with a smaller ecosystem, no funnel analysis or user journey tracking, fewer third-party integrations.
@@ -916,7 +916,7 @@ app.get('/blog/google-analytics-alternatives-2026', (c) => {
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">4. Simple Analytics — Best for Clean Data and Importers</h2>
         <p>
-          <a href="/vs/simple-analytics" class="text-indigo-600 hover:text-indigo-700">Simple Analytics</a> is a Dutch analytics company focused on privacy and simplicity. It has a clean dashboard, strong data export features, and useful tools for importing historical data. Plans start at $19/month.
+          <a href="/vs/simple-analytics" class="text-indigo-600 hover:text-indigo-700">Simple Analytics</a> is a Dutch analytics company focused on privacy and simplicity. It has a clean dashboard, strong data export features, and useful tools for importing historical data. Paid plans start at $20/month, with a free plan for hobby sites.
         </p>
         <p>
           <strong>Strengths:</strong> Great data ownership, EU-based and privacy-friendly, good import tools, clean design.
@@ -930,7 +930,7 @@ app.get('/blog/google-analytics-alternatives-2026', (c) => {
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">5. Umami — Best Free Self-Hosted Option</h2>
         <p>
-          <a href="/vs/umami" class="text-indigo-600 hover:text-indigo-700">Umami</a> is an open-source analytics tool you can self-host for free. The dashboard is clean, it supports custom events, and it handles multiple sites. There's also a cloud-hosted version starting at $9/month if you don't want to manage infrastructure.
+          <a href="/vs/umami" class="text-indigo-600 hover:text-indigo-700">Umami</a> is an open-source analytics tool you can self-host for free. The dashboard is clean, it supports custom events, and it handles multiple sites. There's also a cloud-hosted version, free up to 100K events per month and $20/month beyond that, if you don't want to manage infrastructure.
         </p>
         <p>
           <strong>Strengths:</strong> Free when self-hosted, fully open-source, clean UI, active community, custom events, supports unlimited sites.
@@ -994,7 +994,7 @@ app.get('/blog/google-analytics-alternatives-2026', (c) => {
           <li><strong>GA4 feature parity — heatmaps, recordings, e-commerce?</strong> Matomo is the only real option here.</li>
           <li><strong>Strict EU data residency?</strong> Plausible (EU infrastructure) or Simple Analytics (Netherlands-based) are strong choices.</li>
           <li><strong>Zero hosting cost?</strong> Umami or Matomo self-hosted. Note the operational overhead.</li>
-          <li><strong>Lowest hosted price?</strong> Beam at $5/month Pro is the most affordable paid plan in this list.</li>
+          <li><strong>One flat price as traffic grows?</strong> Beam Pro is $9/month for unlimited sites and up to 500K pageviews.</li>
         </ul>
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">Why We Built Beam</h2>
@@ -1002,7 +1002,7 @@ app.get('/blog/google-analytics-alternatives-2026', (c) => {
           The privacy analytics market had a gap: there wasn't a polished hosted option for teams watching every dollar. Plausible at $9/month and Fathom at $15/month are excellent products, but they're priced for teams — not individual developers or early-stage founders with a handful of small projects.
         </p>
         <p>
-          We built Beam on Cloudflare's infrastructure (Workers + D1) because the cost basis is dramatically lower than traditional server/database hosting. That lets us offer a genuinely competitive price — $5/month for unlimited sites and up to 500,000 pageviews — while keeping the product focused on what small teams actually use: pageviews, referrers, top pages, geography, and custom events.
+          We built Beam on Cloudflare's infrastructure (Workers + D1) because the cost basis is dramatically lower than traditional server/database hosting. That lets us offer a genuinely competitive price — $9/month for unlimited sites and up to 500,000 pageviews — while keeping the product focused on what small teams actually use: pageviews, referrers, top pages, geography, and custom events.
         </p>
         <p>
           We're honest that Beam isn't the right choice if you need PostHog-style product analytics or Matomo's feature depth. But if you want clean, accurate traffic data at the lowest possible cost with zero privacy compliance headaches, Beam is worth trying.
@@ -1010,7 +1010,7 @@ app.get('/blog/google-analytics-alternatives-2026', (c) => {
 
         <div class="bg-indigo-50 rounded-xl p-6 mt-10">
           <h3 class="text-lg font-bold text-gray-900 mb-2">Try Beam free — no credit card required</h3>
-          <p class="text-gray-600 mb-4">Free tier includes 1 site and 50,000 pageviews per month. Pro is $5/month for unlimited sites.</p>
+          <p class="text-gray-600 mb-4">Free tier includes 1 site and 50,000 pageviews per month. Pro is $9/month for unlimited sites.</p>
           <a href="/signup" class="inline-block bg-indigo-600 text-white font-semibold px-6 py-3 rounded-lg hover:bg-indigo-700 transition-colors">Get Started Free →</a>
         </div>
 
@@ -1115,7 +1115,7 @@ app.get('/blog/beam-analytics-shutdown-migration-guide', (c) => {
 
         <h3 class="text-lg font-bold text-gray-900 mt-8">1. Beam — Best Value for Indie Makers</h3>
         <p>
-          <a href="/signup" class="text-indigo-600 hover:text-indigo-700">Beam</a> is a privacy-first analytics tool with a free tier (1 site, 50K pageviews/month) and a $5/month Pro plan for unlimited sites. Like beamanalytics.io, it's cookieless, GDPR-compliant, and focused on simple traffic metrics rather than complex event pipelines.
+          <a href="/signup" class="text-indigo-600 hover:text-indigo-700">Beam</a> is a privacy-first analytics tool with a free tier (1 site, 50K pageviews/month) and a $9/month Pro plan for unlimited sites. Like beamanalytics.io, it's cookieless, GDPR-compliant, and focused on simple traffic metrics rather than complex event pipelines.
         </p>
         <p>
           <strong>Why it's a close match:</strong> The product philosophy is similar — fast, lightweight, privacy-respecting analytics without the complexity of GA4. The tracking script is under 2KB and there's no consent banner required. If you were happy with beamanalytics.io's simplicity, Beam is probably the most natural landing spot.
@@ -1124,7 +1124,7 @@ app.get('/blog/beam-analytics-shutdown-migration-guide', (c) => {
           <strong>What's different:</strong> Beam runs on Cloudflare's global edge network (Workers + D1), adds custom event support, goal/conversion tracking, and a traffic channel breakdown. The free tier is permanent, not a trial.
         </p>
         <p>
-          <strong>Pricing:</strong> Free (1 site, 50K pageviews/month) or $5/month Pro (unlimited sites, 500K pageviews/month).
+          <strong>Pricing:</strong> Free (1 site, 50K pageviews/month) or $9/month Pro (unlimited sites, 500K pageviews/month).
         </p>
         <p>
           See the full <a href="/migrate/beam-analytics" class="text-indigo-600 hover:text-indigo-700">beamanalytics.io → Beam migration checklist</a>, the <a href="/vs/beam-analytics" class="text-indigo-600 hover:text-indigo-700">Beam vs Beam Analytics comparison</a>, or the <a href="/beam-analytics-alternative" class="text-indigo-600 hover:text-indigo-700">Beam as a beamanalytics.io alternative</a> overview page.
@@ -1160,7 +1160,7 @@ app.get('/blog/beam-analytics-shutdown-migration-guide', (c) => {
 
         <h3 class="text-lg font-bold text-gray-900 mt-8">4. Umami — Best Free Self-Hosted Option</h3>
         <p>
-          <a href="https://umami.is" class="text-indigo-600 hover:text-indigo-700" rel="noopener noreferrer">Umami</a> is a free, open-source analytics tool you can host yourself. It supports custom events and multiple sites. A managed cloud version is also available for $9/month if you'd rather not manage infrastructure.
+          <a href="https://umami.is" class="text-indigo-600 hover:text-indigo-700" rel="noopener noreferrer">Umami</a> is a free, open-source analytics tool you can host yourself. It supports custom events and multiple sites. A managed cloud version is also available, free up to 100K events per month and $20/month beyond that, if you'd rather not manage infrastructure.
         </p>
         <p>
           <strong>Strengths:</strong> Free if self-hosted, clean UI, open-source, active community, no pageview limits on self-hosted.
@@ -1169,7 +1169,7 @@ app.get('/blog/beam-analytics-shutdown-migration-guide', (c) => {
           <strong>Weaknesses:</strong> Self-hosting requires a server and database — ongoing operational work. No free tier on the cloud version.
         </p>
         <p>
-          <strong>Pricing:</strong> Free (self-hosted) or $9/month (cloud).
+          <strong>Pricing:</strong> Free (self-hosted, or cloud up to 100K events/month) or $20/month (cloud).
         </p>
 
         <h3 class="text-lg font-bold text-gray-900 mt-8">5. Simple Analytics — Best for EU Data Residency</h3>
@@ -1180,10 +1180,10 @@ app.get('/blog/beam-analytics-shutdown-migration-guide', (c) => {
           <strong>Strengths:</strong> EU-based, strong privacy guarantees, good data export features, clean interface.
         </p>
         <p>
-          <strong>Weaknesses:</strong> Most expensive in this category at $19/month; no open-source or self-hosting option.
+          <strong>Weaknesses:</strong> The highest entry price for a paid plan in this list, at $20/month; no open-source or self-hosting option.
         </p>
         <p>
-          <strong>Pricing:</strong> $19/month starter.
+          <strong>Pricing:</strong> Free for hobby sites, or from $20/month.
         </p>
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">Quick Comparison</h2>
@@ -1202,7 +1202,7 @@ app.get('/blog/beam-analytics-shutdown-migration-guide', (c) => {
             <tbody class="divide-y divide-gray-100">
               <tr class="bg-indigo-50">
                 <td class="px-4 py-3 font-semibold text-indigo-700">Beam</td>
-                <td class="px-4 py-3">Free / $5/mo</td>
+                <td class="px-4 py-3">Free / $9/mo</td>
                 <td class="px-4 py-3 text-center">✓</td>
                 <td class="px-4 py-3 text-center">✓</td>
                 <td class="px-4 py-3 text-center">✓</td>
@@ -1226,7 +1226,7 @@ app.get('/blog/beam-analytics-shutdown-migration-guide', (c) => {
               </tr>
               <tr>
                 <td class="px-4 py-3 font-semibold text-gray-800">Umami</td>
-                <td class="px-4 py-3">Free (self-host) / $9/mo</td>
+                <td class="px-4 py-3">Free (self-host or 100K events) / $20/mo</td>
                 <td class="px-4 py-3 text-center">✓</td>
                 <td class="px-4 py-3 text-center">✓</td>
                 <td class="px-4 py-3 text-center">✓</td>
@@ -1234,7 +1234,7 @@ app.get('/blog/beam-analytics-shutdown-migration-guide', (c) => {
               </tr>
               <tr>
                 <td class="px-4 py-3 font-semibold text-gray-800">Simple Analytics</td>
-                <td class="px-4 py-3">$19/mo</td>
+                <td class="px-4 py-3">Free (hobby) / $20/mo</td>
                 <td class="px-4 py-3 text-center text-gray-400">—</td>
                 <td class="px-4 py-3 text-center text-gray-400">—</td>
                 <td class="px-4 py-3 text-center text-gray-400">—</td>
@@ -1246,7 +1246,7 @@ app.get('/blog/beam-analytics-shutdown-migration-guide', (c) => {
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">How to Choose</h2>
         <ul class="list-disc pl-6 space-y-2">
-          <li><strong>Want the closest match to beamanalytics.io's simplicity at the lowest cost?</strong> <a href="/signup" class="text-indigo-600 hover:text-indigo-700">Beam</a> — free tier available, $5/mo Pro.</li>
+          <li><strong>Want the closest match to beamanalytics.io's simplicity at a low flat price?</strong> <a href="/signup" class="text-indigo-600 hover:text-indigo-700">Beam</a> — free tier available, $9/mo Pro.</li>
           <li><strong>Want the most established, well-documented option?</strong> Plausible — mature product, large community.</li>
           <li><strong>Want zero hosting cost and don't mind managing a server?</strong> Umami self-hosted.</li>
           <li><strong>Want strict EU data residency?</strong> Plausible (EU infrastructure) or Simple Analytics (Netherlands).</li>
@@ -1359,7 +1359,7 @@ app.get('/blog/plausible-alternative', (c) => {
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">Where Plausible Falls Short — Especially Early On</h2>
         <p>
-          Plausible's main challenge is pricing positioning. The entry plan starts at $9/month (billed annually) or $12/month billed monthly. That covers up to 10,000 monthly pageviews across unlimited sites.
+          Plausible's main challenge is pricing positioning. The entry plan starts at $9/month, which covers up to 10,000 monthly pageviews, and the price rises with traffic: $19 at 100,000 and $49 at 500,000.
         </p>
         <p>
           For a team doing $100k+ ARR, $9/month is nothing. But that's not who hits this constraint. The people most likely to be comparing Plausible alternatives are:
@@ -1401,7 +1401,7 @@ app.get('/blog/plausible-alternative', (c) => {
         </p>
         <ul class="list-disc pl-6 space-y-2">
           <li><strong>Free tier that's actually useful.</strong> Beam's free plan covers one site and up to 50,000 pageviews per month. That covers most early-stage projects without any payment friction.</li>
-          <li><strong>$5/month when you need more.</strong> The Pro plan is $5/month for unlimited sites and up to 500,000 pageviews. It's priced for builders who want a small tool, not a subscription that scales faster than their product does.</li>
+          <li><strong>$9/month when you need more.</strong> The Pro plan is $9/month for unlimited sites and up to 500,000 pageviews. It's priced for builders who want a small tool, not a subscription that scales faster than their product does.</li>
           <li><strong>No self-hosting overhead.</strong> Beam runs on Cloudflare's infrastructure. There's nothing to maintain. Add a script tag, see your data.</li>
           <li><strong>Decision-ready output.</strong> We built around a principle that raw pageview counters are a starting point, not the finish line. Insights, anomaly detection, and channel classification are designed to surface the things that actually change what you do next.</li>
         </ul>
@@ -1427,8 +1427,8 @@ app.get('/blog/plausible-alternative', (c) => {
               </tr>
               <tr class="bg-gray-50">
                 <td class="border border-gray-200 px-4 py-3 text-gray-700">Starting price</td>
-                <td class="border border-gray-200 px-4 py-3 text-center text-green-600 font-semibold">$5/month</td>
-                <td class="border border-gray-200 px-4 py-3 text-center text-gray-600">$9/month</td>
+                <td class="border border-gray-200 px-4 py-3 text-center text-green-600 font-semibold">Free, then $9/month (500K pv)</td>
+                <td class="border border-gray-200 px-4 py-3 text-center text-gray-600">$9/month (10K pv)</td>
               </tr>
               <tr>
                 <td class="border border-gray-200 px-4 py-3 text-gray-700">Cookie-free</td>
@@ -1490,11 +1490,11 @@ app.get('/blog/plausible-alternative', (c) => {
         </p>
         <ul class="list-disc pl-6 space-y-2">
           <li><strong>Under 50K pageviews/month:</strong> Beam is free. Plausible costs $9/month ($108/year).</li>
-          <li><strong>50K–500K pageviews/month:</strong> Beam Pro is $5/month ($60/year). Plausible's 100K plan is $9/month; their 200K plan is $19/month.</li>
+          <li><strong>50K–500K pageviews/month:</strong> Beam Pro is $9/month ($108/year), or $90 if you pay yearly. Plausible's entry-level plan is $19/month at 100K pageviews, $29 at 200K and $49 at 500K.</li>
           <li><strong>Above 500K pageviews/month:</strong> You'll likely outgrow both tools. At that scale, evaluate Plausible, Fathom, or self-hosted Matomo based on your specific requirements.</li>
         </ul>
         <p>
-          The $5/month vs $9/month difference sounds small in isolation. Across a year, it's $108 vs $60 — a 44% difference. That matters when you're running multiple projects or watching early-stage costs closely.
+          Both tools start their paid plans at $9/month, so the difference is what that buys. At 100K pageviews a month, billed monthly, a year costs $108 on Beam and $228 on Plausible. That matters when you're running multiple projects or watching early-stage costs closely.
         </p>
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">Who Should Use Plausible Instead of Beam</h2>
@@ -1515,12 +1515,12 @@ app.get('/blog/plausible-alternative', (c) => {
           <li>Indie developers tracking multiple small sites without paying per-site fees</li>
           <li>Founders who want proactive traffic alerts without checking a dashboard constantly</li>
           <li>Teams who want the simplest possible setup: script tag, no configuration, data in 60 seconds</li>
-          <li>Anyone who finds $9/month hard to justify for traffic that's still ramping up</li>
+          <li>Anyone who wants to start free while traffic is still ramping up</li>
         </ul>
 
         <div class="bg-indigo-50 rounded-xl p-6 mt-10">
           <h3 class="text-lg font-bold text-gray-900 mb-2">Try Beam free — no credit card required</h3>
-          <p class="text-gray-600 mb-4">Free plan includes one site, up to 50,000 pageviews/month, and full dashboard access. Upgrade to Pro ($5/month) if you need more.</p>
+          <p class="text-gray-600 mb-4">Free plan includes one site, up to 50,000 pageviews/month, and full dashboard access. Upgrade to Pro ($9/month) if you need more.</p>
           <div class="flex flex-col sm:flex-row gap-3">
             <a href="/signup" class="inline-block bg-indigo-600 text-white font-semibold px-6 py-3 rounded-lg hover:bg-indigo-700 transition-colors text-center">Get Started Free →</a>
             <a href="/vs/plausible" class="inline-block border border-indigo-600 text-indigo-600 font-semibold px-6 py-3 rounded-lg hover:bg-indigo-50 transition-colors text-center">Full Plausible Comparison</a>

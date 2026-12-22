@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { csvCell } from '../lib/csv'
 import type { Env, AuthUser } from '../types'
+import { PRO_MONTHLY_USD } from '../lib/pricing'
 import { isOwner } from '../lib/owner'
 import {
   buildAnalyticsWindow,
@@ -4011,7 +4012,7 @@ dashboard.get('/dashboard/sites/:id/export', async (c) => {
           <div class="text-4xl mb-3">📊</div>
           <h2 class="text-lg font-semibold text-gray-900 mb-2">Pro Feature</h2>
           <p class="text-sm text-gray-500 mb-4">CSV export is available on the Pro plan. Upgrade to download your raw pageview data for analysis in spreadsheets or other tools.</p>
-          <a href="/dashboard/billing" class="bg-indigo-600 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition">Upgrade to Pro — $5/mo</a>
+          <a href="/dashboard/billing" class="bg-indigo-600 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition">Upgrade to Pro — $${PRO_MONTHLY_USD}/mo</a>
         </div>
       ` : `
         <div class="bg-white rounded-xl border border-gray-200 p-6">

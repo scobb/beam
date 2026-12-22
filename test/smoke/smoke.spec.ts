@@ -546,6 +546,15 @@ test.describe('Desktop smoke', () => {
     await expect(page.locator('#current-cost')).not.toHaveText('—')
     await expect(page.locator('#annual-savings')).not.toHaveText('—')
 
+    // Beam's price and each vendor's price at 500K pageviews
+    await page.locator('#pageviews').selectOption('500000')
+    await expect(page.locator('#beam-cost')).toHaveText('$9')
+    for (const [provider, cost, savings] of [['plausible', '$49', '$480'], ['fathom', '$45', '$432'], ['simple-analytics', '$40', '$372'], ['rybbit', '$33', '$288']]) {
+      await page.locator('#provider').selectOption(provider)
+      await expect(page.locator('#current-cost')).toHaveText(cost)
+      await expect(page.locator('#annual-savings')).toHaveText(savings)
+    }
+
     // Comparison table should be rendered
     await expect(page.locator('#comparison-table table')).toBeVisible()
 

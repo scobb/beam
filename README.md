@@ -7,7 +7,7 @@
 
 Beam is a lightweight, cookie-free, GDPR-compliant web analytics service built on Cloudflare's edge network. Add a tiny JS snippet to collect pageviews — no cookies, no stored IP addresses, no consent banner.
 
-**$5/month** — cheaper than Plausible ($9/mo) and Fathom ($15/mo).
+**Free for one site, $9/month (or $90/year) for unlimited sites** and up to 500,000 pageviews a month.
 
 ## Features
 
@@ -18,7 +18,7 @@ Beam is a lightweight, cookie-free, GDPR-compliant web analytics service built o
 - **Real-time dashboard** — pageviews, referrers, countries, devices
 - **Custom domains** — track as many sites as you want
 - **Email reports** — weekly digests sent automatically
-- **Stripe billing** — $5/month, cancel anytime
+- **Stripe billing** — $9/month or $90/year, cancel anytime
 - **API access** — query your analytics programmatically
 
 ## Live Site
@@ -128,8 +128,8 @@ Authorization: Bearer <session-token>
 
 | Plan | Price | Features |
 |------|-------|---------|
-| Free | $0 | 1 site, 10K pageviews/mo |
-| Pro | $5/mo | Unlimited sites, unlimited pageviews, email reports, API access |
+| Free | $0 | 1 site, 50K pageviews/mo |
+| Pro | $9/mo or $90/yr | Unlimited sites, 500K pageviews/mo, email reports, API access |
 
 ## License
 

@@ -5,6 +5,9 @@ export interface Env {
   STRIPE_SECRET_KEY?: string
   STRIPE_WEBHOOK_SECRET?: string
   STRIPE_LAUNCH_PROMOTION_CODE_ID?: string
+  // Test-mode price ids for staging/local; production uses the ones in lib/pricing.ts
+  STRIPE_PRO_MONTHLY_PRICE_ID?: string
+  STRIPE_PRO_ANNUAL_PRICE_ID?: string
   RESEND_API_KEY?: string
   ENVIRONMENT?: string
   GOOGLE_SITE_VERIFICATION?: string

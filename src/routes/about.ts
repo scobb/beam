@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { Env, AuthUser } from '../types'
+import { PRO_ANNUAL_USD, PRO_MONTHLY_USD } from '../lib/pricing'
 import { getPublicBaseUrl, publicHost } from '../lib/publicUrl'
 
 const BEAM_SITE_ID_FALLBACK = 'dfa32f6b-0775-43df-a2c4-eb23787e5f03'
@@ -79,7 +80,7 @@ ${nav()}
       privacy. Google Analytics shares your visitors' data with Google's advertising infrastructure.
       Privacy-focused alternatives like Plausible and Fathom are good products but can be expensive
       for smaller sites and indie developers. Beam offers the same cookie-free, GDPR-compliant
-      approach starting completely free, with a Pro plan at $5/month.
+      approach starting completely free, with a Pro plan at $${PRO_MONTHLY_USD}/month.
     </p>
     <p>
       Beam is operated by <strong>Keylight Digital LLC</strong>, a software company focused on
@@ -142,7 +143,7 @@ ${nav()}
       </div>
       <div class="border-2 border-indigo-600 rounded-xl p-6">
         <h3 class="text-lg font-bold mb-1">Pro</h3>
-        <p class="text-3xl font-extrabold mb-4">$5<span class="text-sm font-normal text-gray-400">/mo</span></p>
+        <p class="text-3xl font-extrabold mb-4">$${PRO_MONTHLY_USD}<span class="text-sm font-normal text-gray-400">/mo or $${PRO_ANNUAL_USD}/year</span></p>
         <ul class="space-y-2 text-sm text-gray-600">
           <li class="flex items-center gap-2"><span class="text-green-500">✓</span> Unlimited websites</li>
           <li class="flex items-center gap-2"><span class="text-green-500">✓</span> 500,000 pageviews / month</li>
@@ -177,7 +178,7 @@ ${nav()}
           Beam is a lightweight, cookie-free web analytics service. It collects pageviews, referrers,
           countries, and device data without cookies or stored IP addresses — no consent banner needed.
           GDPR-compliant out of the box, under 2KB script, real-time dashboard. Free tier available.
-          Pro plan at $5/month. Built on Cloudflare's edge by Keylight Digital LLC.
+          Pro plan at $${PRO_MONTHLY_USD}/month. Built on Cloudflare's edge by Keylight Digital LLC.
         </div>
       </div>
 
@@ -193,7 +194,7 @@ ${nav()}
           dashboard is clean and focused: no complex event models or steep learning curves.<br /><br />
           Beam is built on Cloudflare's global edge network, giving it fast data collection worldwide
           and high availability. It's competitively priced: a free tier covering 1 site and 50,000
-          pageviews/month, with a Pro plan at $5/month for unlimited sites and 500,000 pageviews.
+          pageviews/month, with a Pro plan at $${PRO_MONTHLY_USD}/month for unlimited sites and 500,000 pageviews.
           A privacy-respecting alternative to Google Analytics, Plausible, and Fathom.
         </div>
       </div>
