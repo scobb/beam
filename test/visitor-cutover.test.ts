@@ -17,6 +17,7 @@ import {
 } from '../src/lib/visitorKey'
 import { handleScheduled } from '../src/scheduled'
 import { createSqliteD1 } from './helpers/sqliteD1'
+import { switchDateProblem } from './helpers/switchDate'
 
 // Every date here is relative to VISITOR_ID_FROM, so moving it needs no edits.
 const SITE = 'site-1'
@@ -56,10 +57,11 @@ test('the switch date is one whole UTC day and is set in one place', () => {
   }
 })
 
-// Shipping the switch late would rewrite numbers customers have already seen.
-// This asks when the current date reached this branch (on main, the merge), so
-// it passes for good once merged in time, and fails until the date is moved if not.
-test('the switch date was merged before that day began', (t) => {
+// Shipping the switch late, or moving it once it has begun, would rewrite
+// numbers customers have already seen. This reads each value the date has had
+// and when it reached this branch (on main, the merge). Edits that leave the
+// value alone don't count, so it keeps passing after the date.
+test('the switch date was merged before it began and has not been moved since', (t) => {
   const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
   let shallow: string
   try { shallow = git('rev-parse', '--is-shallow-repository') } catch { return t.skip('not a git checkout') }
@@ -67,9 +69,32 @@ test('the switch date was merged before that day began', (t) => {
     assert.ok(!process.env.CI, 'CI must check out full history (fetch-depth: 0) for this check')
     return t.skip('shallow clone')
   }
-  const mergedAt = git('log', '-1', '-s', '--first-parent', '--diff-merges=first-parent', '-M', '--format=%cI', `-SVISITOR_ID_FROM = '${VISITOR_ID_FROM}'`, '--', 'src')
-  const when = mergedAt ? Date.parse(mergedAt) : Date.now() // not committed yet
-  assert.ok(when < SWITCH, `VISITOR_ID_FROM (${VISITOR_ID_FROM}) had already begun when it was merged (${mergedAt || 'now'}). Move it to a later UTC day.`)
+  const DECLARATION = 'VISITOR_ID_FROM.*= *.[0-9]{4}-[0-9]{2}-[0-9]{2}'
+  const changes = git('log', '--reverse', '-s', '--first-parent', '--diff-merges=first-parent', '--format=%H %cI', `-G${DECLARATION}`, '--', 'src')
+    .split('\n').filter(Boolean).flatMap(line => {
+      const [commit, date] = line.split(' ')
+      let declared = ''
+      try { declared = git('grep', '-hE', DECLARATION, commit, '--', 'src') } catch { /* removed in this commit */ }
+      const value = declared.match(/\d{4}-\d{2}-\d{2}/)?.[0]
+      return value ? [{ value, at: Date.parse(date) }] : []
+    })
+  if (changes.at(-1)?.value !== VISITOR_ID_FROM) changes.push({ value: VISITOR_ID_FROM, at: Date.now() }) // not committed yet
+  assert.equal(switchDateProblem(changes), null)
+})
+
+test('the switch date check: late merges, moves, and undoing them', () => {
+  const run = (...changes: [value: string, at: string][]) => switchDateProblem(changes.map(([value, at]) => ({ value, at: Date.parse(at) })))
+  assert.equal(run(['2027-01-01', '2026-12-31T23:59:59Z']), null, 'merged in time')
+  assert.equal(run(['2027-01-01', '2026-12-22'], ['2026-12-28', '2026-12-26']), null, 'moved earlier in time')
+  assert.equal(run(['2027-01-01', '2026-12-22'], ['2027-01-01', '2027-03-01']), null, 'edited later without changing the date')
+
+  assert.match(run(['2027-01-01', '2027-01-01T00:00:00Z']) ?? '', /had already begun when it was merged.*never move it/)
+  assert.equal(run(['2027-01-01', '2027-01-02'], ['2027-02-01', '2027-01-03']), null, 'a late date never shipped, so it can move')
+
+  const moved: [string, string][] = [['2027-01-01', '2026-12-22'], ['2027-02-01', '2027-01-10']]
+  assert.match(run(...moved) ?? '', /Never move a date that has taken effect.*Put it back to 2027-01-01/)
+  assert.match(run(...moved, ['2027-03-01', '2027-01-11']) ?? '', /Put it back to 2027-01-01/, 'moving again does not help')
+  assert.equal(run(...moved, ['2027-01-01', '2027-01-11']), null, 'putting it back does')
 })
 
 test('two people with the same browser and screen: one visitor the day before, two on the day', () => {
