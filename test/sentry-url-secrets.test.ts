@@ -130,7 +130,7 @@ test('secrets are redacted by shape, including inside URL-encoded text', () => {
     ['sk', 'live', 'FAKEfake1234'].join('_'),
     ['rk', 'test', 'FAKEfake1234'].join('_'),
     ['whsec', 'FAKEfake1234'].join('_'),
-    ['re', 'FAKEfake', 'FAKEfakeFAKEfake'].join('_'),
+    ['re', 'FAKEfak3', 'FAKEfakeFAKEfake'].join('_'),
   ]
   for (const text of [
     `?authorization=Bearer%20${key}`,
@@ -154,4 +154,29 @@ test('secrets are redacted by shape, including inside URL-encoded text', () => {
     sql: 'SELECT first_touch_offer_code, core_metric_name FROM users',
   }
   assert.deepEqual(scrubUrlSecrets(keep), keep)
+})
+
+test('error events have their credential headers filtered too', async () => {
+  const out = await sentToSentry('https://beam-privacy.com/api/v1/sites', {
+    headers: { Authorization: 'Bearer not-a-key-shaped-value-but-long-enough' },
+  }, { DB: { prepare: () => { throw new Error('DB down') } } })
+  assert.match(out, /DB down/)
+  assert.ok(!out.includes('not-a-key-shaped-value-but-long-enough'), 'Authorization value was sent to Sentry')
+})
+
+test('passwords in a URL, JWTs and over-long keys are redacted whole', () => {
+  const jwt = ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiJmYWtlIn0', 'c2lnbmF0dXJl'].join('.')
+  assert.deepEqual(scrubUrlSecrets({
+    login: '/login?email=a%40example.com&password=hunter2hunter2',
+    jwt: `bad session ${jwt}`,
+    encoded: `?authorization=Bearer%20${jwt}`,
+    long: `id ${'a1'.repeat(40)} end`,
+    name: 're_engagement_notifications',
+  }), {
+    login: '/login?email=a%40example.com&password=[Filtered]',
+    jwt: 'bad session [Filtered]',
+    encoded: '?authorization=Bearer%20[Filtered]',
+    long: 'id [Filtered] end',
+    name: 're_engagement_notifications',
+  })
 })
