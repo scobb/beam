@@ -340,7 +340,7 @@ ${nav()}
     { feature: 'GDPR compliant', beam: 'Yes — out of the box', competitor: 'Requires consent banner + DPA', beamWins: true },
     { feature: 'CCPA compliant', beam: 'Yes', competitor: 'Requires configuration', beamWins: true },
     { feature: 'Consent banner needed', beam: 'No', competitor: 'Yes', beamWins: true },
-    { feature: 'Data ownership', beam: 'Your data, your servers', competitor: 'Google owns and processes data', beamWins: true },
+    { feature: 'Data ownership', beam: 'You own your data', competitor: 'Google owns and processes data', beamWins: true },
     { feature: 'Script size', beam: '< 2 KB', competitor: '~50 KB (GA4)', beamWins: true },
     { feature: 'Setup complexity', beam: 'One script tag', competitor: 'Tag Manager or gtag.js + config', beamWins: true },
     { feature: 'Dashboard simplicity', beam: 'Clean, focused metrics', competitor: 'Highly complex (steep learning curve)', beamWins: true },

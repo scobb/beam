@@ -94,13 +94,13 @@ ${nav()}
         <li><strong>Visitor hash</strong> — a one-way hash used to count unique visitors; see "How unique visitors are counted" below</li>
         <li><strong>Custom events</strong> — only if you add them to your site: the event name and any properties you choose to send, along with the page path, referrer, country, browser family, screen width, timestamp, and visitor hash. Please don't send personal information in event properties.</li>
       </ul>
-      <p class="mt-4">The snippet reads the screen width, language, time zone, and Do Not Track setting from the browser, and sends nothing if Do Not Track is on. The time zone is sent with each request but is not stored in your analytics.</p>
+      <p class="mt-4">The snippet reads the screen width, language, time zone, and Do Not Track setting from the browser, and sends no analytics if Do Not Track is on. The time zone is sent with each request but is not stored in your analytics.</p>
       <p class="mt-4">IP addresses are never stored in your analytics. Country is extracted by Cloudflare's infrastructure before the request reaches our application code.</p>
     </section>
 
     <section id="monitoring">
       <h2 class="text-2xl font-bold text-gray-900 mb-4">Error and performance monitoring</h2>
-      <p>To find and fix problems, we use <a href="https://sentry.io" class="text-indigo-600 hover:underline">Sentry</a>, a monitoring service. When something goes wrong, and for a sample of ordinary requests, Sentry receives technical details of the request. These can include the IP address, the browser's User-Agent, and the address of the page that made the request. This covers requests sent by the Beam snippet on your site as well as visits to our own website.</p>
+      <p>To find and fix problems, we use <a href="https://sentry.io" class="text-indigo-600 hover:underline">Sentry</a>, a monitoring service. When something goes wrong, and for a sample of ordinary requests, Sentry receives technical details of the request. These can include the IP address, the browser's User-Agent and other request headers, the address requested on our servers (including anything after the <code>?</code>), the address of the page that made the request, and, on our own website, the <code>beam_first_touch</code> cookie. They do not include your login cookie or the contents of analytics events. This covers loading the Beam script and the requests it sends from your site, as well as visits to our own website.</p>
       <p class="mt-3">This information is kept in Sentry, separately from your analytics. It never appears in your dashboard, and we use it only to keep Beam working and secure, not to count, profile, or follow visitors.</p>
     </section>
 
@@ -131,7 +131,7 @@ ${nav()}
         <li><strong>Cloudflare</strong> — hosting, network, and storage</li>
         <li><strong>Sentry</strong> — <a href="#monitoring" class="text-indigo-600 hover:underline">error and performance monitoring</a></li>
         <li><strong>Resend</strong> — email delivery, including traffic alerts and summaries</li>
-        <li><strong>Stripe</strong> — payments for Pro subscriptions</li>
+        <li><strong>Stripe</strong> — payments for Pro subscriptions; receives your email address and account ID</li>
       </ul>
       <p class="mt-4">Pages on our own website also load scripts from the Tailwind and jsDelivr content delivery networks, which receive the IP address of anyone viewing those pages. The Beam snippet on your site does not load them.</p>
     </section>
@@ -164,9 +164,9 @@ ${nav()}
         <li>Your Stripe customer and subscription IDs (if you subscribe to Pro; Stripe handles payment data)</li>
         <li>Your subscription status, plan, and any offer used at checkout</li>
         <li>How you first reached our website: the referring site, any referral, campaign, and offer codes in the link, the landing page, and the time of that visit</li>
-        <li>Your IP address when you sign up or log in, for up to one hour, to limit repeated attempts</li>
+        <li>Your IP address when you sign up or log in, for up to one hour after your last attempt, to limit repeated attempts</li>
       </ul>
-      <p class="mt-4">We use <a href="https://stripe.com" class="text-indigo-600 hover:underline">Stripe</a> to process payments for Pro subscriptions. Stripe does not receive your visitors' analytics data. Resend delivers our emails, and traffic alerts and summaries contain totals, top page paths, and top referrers, but not individual visitor records. We may receive copies of these emails to check that they are correct.</p>
+      <p class="mt-4">We use <a href="https://stripe.com" class="text-indigo-600 hover:underline">Stripe</a> to process payments for Pro subscriptions. Stripe does not receive your visitors' analytics data. Resend delivers our emails, and traffic alerts and summaries contain totals, top page paths, top referrers, and short insights such as goal conversion rates, but not individual visitor records. While we test weekly summaries, they may be sent to us instead of you. We are also emailed when you sign up, add your first site, and record your first pageview or event.</p>
     </section>
 
     <section id="cookies">

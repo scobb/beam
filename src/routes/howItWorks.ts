@@ -157,7 +157,7 @@ ${nav()}
           <h3 class="font-semibold text-emerald-900">Collected</h3>
           <ul class="mt-2 space-y-1.5 text-sm text-emerald-800">
             <li>Pathname only (no full URL query/body)</li>
-            <li>Referrer, screen width, language</li>
+            <li>Referrer, screen width, language (time zone is sent but not stored)</li>
             <li>UTM campaign tags, and custom events you add</li>
             <li>Country from Cloudflare header</li>
             <li>Browser family and device type</li>

@@ -102,7 +102,9 @@ test('privacy policy names every cookie the code sets and what the snippet reads
 
 test('IP claims are about analytics, and Sentry is disclosed as the exception', async () => {
   const html = await page('/privacy')
-  assert.match(html, /<section id="monitoring">[\s\S]*?Sentry[\s\S]*?IP address[\s\S]*?<\/section>/)
+  const section = html.match(/<section id="monitoring">[\s\S]*?<\/section>/)?.[0] ?? ''
+  assert.match(section, /Sentry/)
+  assert.match(section, /IP address/)
   assert.match(html, /href="#monitoring"/)
   // Request details, IP included, go to Sentry, so these would be false.
   assert.doesNotMatch(html, /We (<strong>)?never store (raw )?IP addresses/i)
