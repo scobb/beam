@@ -34,3 +34,6 @@ BEAM_SELF_SITE_ID = "dfa32f6b-0775-43df-a2c4-eb23787e5f03"
 OWNER_EMAILS = "smoke-owner@example.com"
 # One smoke run signs up about 40 accounts from one IP. Production uses 10.
 SIGNUP_LIMIT_PER_HOUR = "200"
+# Test-mode Stripe prices ($9/month, $90/year). Never put live price ids here.
+STRIPE_PRO_MONTHLY_PRICE_ID = "price_1UpJcCRhEblTFzox9t6prhNc"
+STRIPE_PRO_ANNUAL_PRICE_ID = "price_1UpJcCRhEblTFzoxxR0KhgP5"
