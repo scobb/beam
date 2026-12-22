@@ -22,11 +22,13 @@ async function setup(t: TestContext, user: { plan: string; customer: string | nu
   const realFetch = globalThis.fetch
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input)
+    if (url.endsWith('/customers')) return new Response(JSON.stringify({ id: 'cus_new' }), { status: 200 })
+    if (url.includes('/checkout/sessions?')) return new Response(JSON.stringify({ data: [] }), { status: 200 })
     if (url.includes('/checkout/sessions')) {
       checkouts.push(new URLSearchParams(String(init?.body)))
       return new Response(JSON.stringify({ url: 'https://checkout.stripe.com/c/pay/x' }), { status: 200 })
     }
-    return new Response(JSON.stringify({ data: [{ id: 'sub_1', status: 'active', items: { data: [{ price: options.price }] } }] }), { status: 200 })
+    return new Response(JSON.stringify({ data: user.plan !== 'pro' ? [] : [{ id: 'sub_1', status: 'active', items: { data: [{ price: options.price }] } }] }), { status: 200 })
   }) as typeof fetch
   t.after(() => { globalThis.fetch = realFetch })
 
@@ -101,6 +103,13 @@ test('a Pro account cannot start a second subscription', async (t) => {
   assert.equal(res.headers.get('location'), '/dashboard/billing?checkout_error=already_pro')
   assert.equal(checkouts.length, 0)
   assert.match(await page('?checkout_error=already_pro'), /already on Pro/)
+})
+
+test('an unknown offer code is refused, whatever it is called', async (t) => {
+  const { checkout } = await setup(t, { plan: 'free', customer: null })
+  for (const offer of ['nope', 'constructor']) {
+    assert.equal((await checkout({ interval: 'month', offer })).headers.get('location'), '/dashboard/billing?offer_error=invalid')
+  }
 })
 
 test('free accounts are offered both prices', async (t) => {
