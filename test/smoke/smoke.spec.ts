@@ -45,8 +45,12 @@ async function signupAndGetSession(page: Page, email: string): Promise<void> {
   }
 }
 
+let ownerSession: Awaited<ReturnType<ReturnType<Page['context']>['cookies']>> | undefined
+
 /** Sign in as Beam's owner: the address the local server lists in OWNER_EMAILS. */
 async function signInAsOwner(page: Page): Promise<void> {
+  // Reuse one session: login allows 15 attempts per IP in 15 minutes.
+  if (ownerSession) return page.context().addCookies(ownerSession)
   await page.goto('/')
   const status = await page.evaluate(async (credentials) => {
     const post = (path: string) => fetch(path, {
@@ -59,6 +63,7 @@ async function signInAsOwner(page: Page): Promise<void> {
     return signup.ok ? signup.status : (await post('/api/auth/login')).status
   }, { email: 'smoke-owner@example.com', password: PASSWORD })
   if (status >= 400) throw new Error(`Owner sign-in returned ${status}`)
+  ownerSession = (await page.context().cookies()).filter(cookie => cookie.name === 'beam_session')
 }
 
 /** Check that the page does not overflow horizontally. */
