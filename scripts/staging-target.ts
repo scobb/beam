@@ -45,6 +45,8 @@ export function stagingProblems(path: string): string[] {
   if (/beam_collect_bots(?!_staging\b)/i.test(text)) problems.push("it names production's Analytics Engine dataset")
   const datasets = config.analytics_engine_datasets.map(d => `${d.binding} ${d.dataset}`).join(', ')
   if (datasets !== `COLLECT_BOTS ${STAGING_DATASET}`) problems.push(`Analytics Engine is not the staging dataset: ${datasets}`)
+  // Staging makes no backups. The whole file, so [env] blocks count too.
+  if (config.r2_buckets.length > 0 || /beam-backups/i.test(text)) problems.push('it has an R2 bucket; backups are production only')
   if (config.route || config.routes?.length) problems.push('it has routes; staging uses workers.dev only')
   if (config.triggers.crons?.length !== 0) problems.push('triggers.crons must be an empty list')
   const extraVars = Object.keys(config.vars).filter(name => !ALLOWED_VARS.includes(name))

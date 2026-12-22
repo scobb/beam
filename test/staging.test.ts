@@ -67,6 +67,7 @@ test('the staging guard rejects production configs and production ids', () => {
     assert.match(problems, /production's D1/, path)
     assert.match(problems, /production's KV/, path)
     assert.match(problems, /production's Analytics Engine/, path)
+    assert.match(problems, /R2 bucket/, path)
   }
 
   const staging = readFileSync(STAGING_CONFIG, 'utf8')
@@ -83,6 +84,10 @@ test('the staging guard rejects production configs and production ids', () => {
   assert.match(check('beam_collect_bots_staging', 'something_else'), /not the staging dataset/)
   // In an [env] block too, which the top-level check does not see.
   assert.match(check('[triggers]', '[[env.x.analytics_engine_datasets]]\nbinding = "B"\ndataset = "beam_collect_bots"\n\n[triggers]'), /production's Analytics Engine/)
+  for (const bucket of ['beam-backups', 'something-else']) {
+    assert.match(check('[triggers]', `[[r2_buckets]]\nbinding = "BACKUPS"\nbucket_name = "${bucket}"\n\n[triggers]`), /R2 bucket/)
+  }
+  assert.match(check('[triggers]', '[[env.x.r2_buckets]]\nbinding = "BACKUPS"\nbucket_name = "beam-backups"\n\n[triggers]'), /R2 bucket/)
   assert.equal(check('ENVIRONMENT = "staging"', 'ENVIRONMENT = "staging"\nCOLLECT_BOT_FILTER = "enforce"'), '')
   assert.match(check('name = "beam-staging"', 'name = "beam"'), /Worker name/)
   assert.match(check('crons = []', 'crons = ["0 9 * * *"]'), /crons/)

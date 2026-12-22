@@ -6,6 +6,7 @@ import worker, { app } from '../src/index'
 import { createJWT } from '../src/auth'
 import { signUnsubscribe } from '../src/routes/digest'
 import { DAILY_CRON, DAILY_MONITOR_SLUG, runJobs, sanitizeJobError } from '../src/lib/jobMonitor'
+import { createFakeR2 } from './helpers/fakeR2'
 import { createSqliteD1 } from './helpers/sqliteD1'
 
 /**
@@ -54,7 +55,7 @@ function setup(t: TestContext, extraEnv: Record<string, string> = {}, sampled = 
 
   const kv = { get: async () => null, put: async () => undefined, list: async () => ({ keys: [] }), delete: async () => undefined }
   const env = {
-    DB: d1, KV: kv, ENVIRONMENT: 'production', SENTRY_DSN: 'https://key@sentry.test/1',
+    DB: d1, KV: kv, BACKUPS: createFakeR2().bucket, ENVIRONMENT: 'production', SENTRY_DSN: 'https://key@sentry.test/1',
     RESEND_API_KEY: 're_test', PUBLIC_BASE_URL: 'https://beam-privacy.com', BEAM_JWT_SECRET: 'test', ...extraEnv,
   }
   const run = async (cron = DAILY_CRON): Promise<unknown> => {
@@ -118,7 +119,7 @@ test('a normal run checks in as started and ok, with the schedule Sentry should 
   assertNoCustomerDetails(sentText())
 })
 
-for (const [job, query] of [['expired-salts', 'DELETE FROM daily_salts'], ['traffic-alerts', 'alerts_enabled'], ['collection-health', 'CROSS JOIN'], ['weekly-digest', 'SELECT DISTINCT u.id']]) {
+for (const [job, query] of [['expired-salts', 'DELETE FROM daily_salts'], ['traffic-alerts', 'alerts_enabled'], ['collection-health', 'CROSS JOIN'], ['weekly-digest', 'SELECT DISTINCT u.id'], ['backup', 'sqlite_master']]) {
   test(`${job} failing fails the check-in and names the job, and the other jobs still run`, async (t) => {
     const { db, env, run, checkIns, events, sentText } = setup(t, { DIGEST_MODE: 'live' })
     seed(db, () => 50)
@@ -133,7 +134,7 @@ for (const [job, query] of [['expired-salts', 'DELETE FROM daily_salts'], ['traf
     assert.equal(events().length, 1, 'reported once, not again by the SDK wrapper')
     assert.equal(events()[0].tags.job, job)
     assert.match(events()[0].exception.values[0].value, new RegExp(`^${job}: D1_ERROR`))
-    for (const other of ['DELETE FROM daily_salts', 'alerts_enabled', 'CROSS JOIN', 'SELECT DISTINCT u.id']) {
+    for (const other of ['DELETE FROM daily_salts', 'alerts_enabled', 'CROSS JOIN', 'SELECT DISTINCT u.id', 'sqlite_master']) {
       if (other !== query) assert.ok(seen.some(sql => sql.includes(other)), `${other} ran`)
     }
     assertNoCustomerDetails(sentText())

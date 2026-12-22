@@ -82,6 +82,7 @@ npm run test:smoke    # Playwright against a local server, desktop and mobile
 - The daily cron (`src/scheduled.ts`) reports to one Sentry cron monitor, `beam-daily-jobs`, which the code creates and keeps up to date (`src/lib/jobMonitor.ts`). Add a job to the `jobs` list in `handleScheduled` as `[name, run]` and let it throw on failure; the alert follows. A job is given up on after 2 minutes, or the number of minutes in an optional third element. All limits together must stay under 14 minutes, because Cloudflare ends the run at 15. Give every `fetch` a timeout. A second cron trigger would need its own monitor, and Cloudflare fires only one of two triggers that share a minute.
 - `src/lib/collectionHealth.ts` alerts when recorded visits fall far below normal. After changing a threshold, run `PRINT_RATES=1 npx tsx --test test/collection-health.test.ts` and weigh false alarms against detection. `scripts/test-visits-alert.sh` sends a real alert to Sentry from a throwaway local database.
 - Never log customer names, addresses or domains in a scheduled job: console output is attached to Sentry events.
+- The last job, `src/lib/backup.ts`, saves the database to the R2 bucket `beam-backups`: on Mondays, or on any day when the newest copy is over a week old. It shares 128 MB with live requests, so keep it streaming. New tables are included automatically. Only production has the bucket; never bind it on staging. Setup and restore: `docs/runbook.md`.
 - Weekly digests are switched off (`DIGEST_MODE` and `DIGEST_PREVIEW_TO` unset). To bring them back, change the public copy, `/privacy` and `test/trust-copy.test.ts` in the same PR.
 
 ## D1 and KV Cost
@@ -114,6 +115,7 @@ D1 bills **rows read**, not queries. `COGS-REPORT.md`, `cost-ceiling.md` and `do
 | `wrangler.toml` | Names the **production** Worker, D1 and KV. Used by `npm run dev`, and by any wrangler command without `--config` |
 | `wrangler-noroutesdeploy.toml` | Production deploys (CI and `deploy.sh`) |
 | `wrangler.staging.toml` | Staging config |
+| `docs/runbook.md` | For the owner: alerts, rollback, restore, what expires. Keep it to one page |
 | `migrations/` | D1 SQL migrations |
 | `ping-sitemap.sh` | Post-deploy search engine ping |
 

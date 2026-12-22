@@ -18,6 +18,12 @@ id = "eda926e0122f42daaec2772b2d552d04"
 binding = "COLLECT_BOTS"
 dataset = "beam_collect_bots"
 
+# Weekly database backups (src/lib/backup.ts). The bucket must exist, or the
+# deploy fails. It is private and deletes files after 28 days (docs/runbook.md).
+[[r2_buckets]]
+binding = "BACKUPS"
+bucket_name = "beam-backups"
+
 [triggers]
 crons = ["0 9 * * *"]
 
