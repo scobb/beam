@@ -64,9 +64,9 @@ Visit your dashboard at [beam-privacy.com/dashboard](https://beam-privacy.com/da
 | Email | Resend API |
 | Language | TypeScript |
 
-## Self-Hosting
+## Running your own copy
 
-The defaults in this repo point at Beam's own production service, and self-hosting is not a tested setup.
+Beam doesn't currently offer support for this. The defaults in this repo point at Beam's own production service.
 
 For local development:
 
@@ -82,15 +82,15 @@ npm run dev
 Before deploying a copy to your own Cloudflare account:
 
 1. Create your own D1 database, named `beam-db`, and a KV namespace. Put their ids in both `wrangler.toml` and `wrangler-noroutesdeploy.toml`.
-2. In both files, remove `BEAM_SELF_SITE_ID`, and add `PUBLIC_BASE_URL` with your own address under `[vars]`. Without it, your pages load Beam's production tracker.
+2. In both files, add `PUBLIC_BASE_URL` with your own address under `[vars]`. Without it, your pages load Beam's production tracker and your traffic lands in Beam's analytics.
 3. In `wrangler.toml`, remove the `routes` block.
 4. Set `BEAM_JWT_SECRET` (see below) **before the first deploy**.
 5. Run `npm run deploy`.
 
-Not supported by configuration yet:
+Not configurable:
 
 - **Billing:** with `ENVIRONMENT = "production"`, checkout always uses Beam's Stripe price ids. Change them in `src/lib/pricing.ts`.
-- **Email:** sender and admin addresses are hardcoded (search `src/` for `keylightdigital.dev`). Site copy and legal pages also describe Beam's own service.
+- **Email:** sender, admin and reply-to addresses are hardcoded (search `src/` for `keylightdigital.dev` and `support@beam-privacy.com`). Weekly digests also need `DIGEST_MODE=live`. Site copy and legal pages also describe Beam's own service.
 
 ### Staging
 
