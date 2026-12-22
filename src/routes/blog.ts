@@ -254,7 +254,7 @@ postPage('cookie-free-analytics-guide', (c, post) => {
           Beam is built on Cloudflare's edge network — Workers, D1, and KV — which gives us a dramatically lower cost basis. We pass those savings to users: a free tier that covers most small sites (1 site, 50,000 pageviews/month), and a Pro plan at $9/month that covers unlimited sites up to 500,000 pageviews/month.
         </p>
         <p>
-          The tracking script is under 2KB. There are no cookies, no consent banners, no data sold to advertisers, and no tracking of users across sites. It works with ad blockers (when self-hosted or proxied) and is fully GDPR compliant.
+          The tracking script is under 2KB. There are no cookies, no consent banners, no data sold to advertisers, and no tracking of users across sites. It is fully GDPR compliant.
         </p>
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">How to Switch in Under 5 Minutes</h2>
@@ -823,11 +823,11 @@ postPage('google-analytics-alternatives-2026', (c, post) => {
               <tr class="bg-indigo-50">
                 <td class="px-4 py-3 font-semibold text-indigo-700">Beam</td>
                 <td class="px-4 py-3">Free / $9/mo</td>
+                <td class="px-4 py-3 text-center text-gray-400">—</td>
                 <td class="px-4 py-3 text-center">✓</td>
                 <td class="px-4 py-3 text-center">✓</td>
                 <td class="px-4 py-3 text-center">✓</td>
-                <td class="px-4 py-3 text-center">✓</td>
-                <td class="px-4 py-3 text-center">✓</td>
+                <td class="px-4 py-3 text-center text-gray-400">—</td>
               </tr>
               <tr>
                 <td class="px-4 py-3 font-semibold text-gray-800">Plausible</td>
@@ -1227,8 +1227,8 @@ postPage('beam-analytics-shutdown-migration-guide', (c, post) => {
                 <td class="px-4 py-3 font-semibold text-indigo-700">Beam</td>
                 <td class="px-4 py-3">Free / $9/mo</td>
                 <td class="px-4 py-3 text-center">✓</td>
-                <td class="px-4 py-3 text-center">✓</td>
-                <td class="px-4 py-3 text-center">✓</td>
+                <td class="px-4 py-3 text-center text-gray-400">—</td>
+                <td class="px-4 py-3 text-center text-gray-400">—</td>
                 <td class="px-4 py-3 text-center">✓</td>
               </tr>
               <tr>

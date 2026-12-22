@@ -124,7 +124,6 @@ test.describe('Desktop smoke', () => {
     await expect(page.getByRole('link', { name: /beam for hugo/i })).toBeVisible()
     await expect(page.getByRole('link', { name: /beam for webflow/i })).toBeVisible()
     await expect(page.getByRole('link', { name: /beam for ghost/i })).toBeVisible()
-    await expect(page.getByRole('link', { name: /open wordpress plugin page/i })).toBeVisible()
 
     await page.goto('/for/hugo')
     await expect(page.getByRole('heading', { name: 'Beam for Hugo' })).toBeVisible()
@@ -153,19 +152,12 @@ test.describe('Desktop smoke', () => {
     await expect(page.getByRole('heading', { name: /verify your remix integration/i })).toBeVisible()
   })
 
-  test('wordpress guide includes official plugin install path', async ({ page }) => {
-    await page.goto('/for/wordpress')
-    await expect(page.getByRole('heading', { name: 'Beam for WordPress' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: /Option A - Install the official Beam plugin package/i })).toBeVisible()
-    await expect(page.getByText(/beam-wordpress-plugin\/beam-analytics/)).toBeVisible()
-    await expect(page.getByRole('link', { name: /open plugin page/i })).toBeVisible()
-  })
-
-  test('wordpress plugin landing page explains hosted vs plugin workflows', async ({ page }) => {
+  test('wordpress guide shows the snippet options, and the old plugin page redirects to it', async ({ page }) => {
     await page.goto('/wordpress-plugin')
-    await expect(page.getByRole('heading', { name: 'Beam WordPress Plugin' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: /Hosted Beam account vs WordPress plugin installer/i })).toBeVisible()
-    await expect(page.getByText('./build-plugin-zip.sh', { exact: true })).toBeVisible()
+    await expect(page).toHaveURL(/\/for\/wordpress$/)
+    await expect(page.getByRole('heading', { name: 'Beam for WordPress' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Option A - Add to functions.php' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Option B - Use a header/footer snippet plugin' })).toBeVisible()
   })
 
   test('stack scanner page loads and blocks localhost targets', async ({ page }) => {
@@ -814,18 +806,10 @@ test.describe('Mobile smoke', () => {
     }
   })
 
-  test('wordpress guide is mobile-safe with plugin install instructions', async ({ page }) => {
+  test('wordpress guide is mobile-safe at 375px', async ({ page }) => {
     await page.goto('/for/wordpress')
     await expect(page.getByRole('heading', { name: 'Beam for WordPress' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: /Option A - Install the official Beam plugin package/i })).toBeVisible()
     await assertNoHorizontalOverflow(page, 'wordpress guide page')
-  })
-
-  test('wordpress plugin landing page is mobile-safe at 375px', async ({ page }) => {
-    await page.goto('/wordpress-plugin')
-    await expect(page.getByRole('heading', { name: 'Beam WordPress Plugin' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: /Hosted Beam account vs WordPress plugin installer/i })).toBeVisible()
-    await assertNoHorizontalOverflow(page, 'wordpress plugin landing page')
   })
 
   test('stack scanner page is mobile-safe at 375px', async ({ page }) => {

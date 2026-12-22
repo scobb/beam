@@ -59,7 +59,7 @@ const CHANGELOG: ChangelogGroup[] = [
       },
       {
         title: 'Open-source tracking script',
-        description: 'The beam.js tracking library is now open-source on GitHub. Audit the code yourself, self-host it, or contribute improvements. Under 2KB minified and gzipped.',
+        description: 'The beam.js tracking library is now open-source on GitHub. Audit the code yourself or contribute improvements. Under 2KB minified and gzipped.',
         tag: 'New',
       },
       {

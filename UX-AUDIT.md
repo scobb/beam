@@ -26,7 +26,7 @@ Playwright smoke suite verifies 375px no-overflow for all public pages:
 - Landing, How It Works, integration hub (`/for`) and all guide pages
 - All `/vs/*` comparison pages
 - Migration hub and all migration guides (`/migrate/*`)
-- Stack scanner, WordPress plugin page, demo page
+- Stack scanner, WordPress plugin page (since removed), demo page
 - Product Hunt and Show HN launch pages
 - Switch calculator
 

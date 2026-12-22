@@ -130,3 +130,48 @@ test('Free plan limits are stated, and match what the code enforces', async () =
     assert.match(html, /5 custom event names and 3 goals/, path)
   }
 })
+
+test('the removed WordPress plugin page redirects to the guide and nothing points at it', async () => {
+  const res = await app.request(`${BASE}/wordpress-plugin?utm_source=x`, {}, env)
+  assert.equal(res.status, 301)
+  assert.equal(res.headers.get('location'), '/for/wordpress?utm_source=x')
+
+  const paths = await sitemapPaths()
+  assert.ok(!paths.includes('/wordpress-plugin'))
+  for (const path of paths) {
+    assert.doesNotMatch(await page(path), /\/wordpress-plugin|beam-wordpress-plugin|official (Beam |WordPress )?plugin/i, path)
+  }
+  const ping = readFileSync(new URL('../ping-sitemap.sh', import.meta.url), 'utf8')
+  assert.doesNotMatch(ping, /wordpress-plugin/)
+
+  const guide = await page('/for/wordpress')
+  assert.match(guide, /Option A - Add to functions\.php/)
+  assert.match(guide, /Option B - Use a header\/footer snippet plugin/)
+})
+
+test('Beam itself is never called open source or self-hostable', async () => {
+  // The separate tracking script repo (github.com/scobb/beam.js, MIT) may be.
+  for (const [slug, columns] of [
+    ['google-analytics-alternatives-2026', ['Open Source', 'Self-Hosted']],
+    ['beam-analytics-shutdown-migration-guide', ['Open Source', 'Self-Host']],
+  ] as const) {
+    const html = await page(`/blog/${slug}`)
+    const table = html.match(/<table[\s\S]*?<\/table>/)?.[0] ?? ''
+    const headers = [...table.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map((m) => m[1])
+    const beam = table.match(/>Beam<\/td>[\s\S]*?<\/tr>/)?.[0] ?? ''
+    const cells = ['Beam', ...[...beam.matchAll(/<td[^>]*>([^<]*)<\/td>/g)].map((m) => m[1])]
+    assert.equal(cells.length, headers.length, slug)
+    for (const column of columns) assert.equal(cells[headers.indexOf(column)], '—', `${slug}: ${column}`)
+  }
+
+  for (const path of [...(await sitemapPaths()), '/product-hunt', '/show-hn']) {
+    const html = await page(path)
+    assert.doesNotMatch(html, /Beam (is|itself is) (an |fully )?(open[- ]source|self-host)/i, path)
+    assert.doesNotMatch(html, /feature: '(Open source|Self-hostable)', beam: 'Yes/i, path)
+    assert.doesNotMatch(html, /not open source yet|when self-hosted or proxied/i, path)
+    for (const [, json] of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+      const ld = JSON.stringify(JSON.parse(json!))
+      assert.doesNotMatch(ld, /"license"|Beam is (an )?open[- ]source/i, path)
+    }
+  }
+})

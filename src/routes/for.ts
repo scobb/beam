@@ -125,26 +125,12 @@ export default function App({ Component, pageProps }: AppProps) {
     name: 'WordPress',
     icon: 'W',
     tagline: 'Privacy-first analytics for WordPress',
-    hubDescription: 'Install the official Beam plugin from wp-admin or use code-based snippets as fallback.',
-    description: 'Replace Google Analytics on your WordPress site with a lightweight, cookie-free alternative. Install the official Beam plugin or use manual snippet options in under 2 minutes.',
-    metaDescription: 'Privacy-first analytics for WordPress. Cookie-free and GDPR-compliant. Install the official Beam plugin or use a simple script snippet.',
+    hubDescription: 'Add one script tag through functions.php or a header/footer snippet plugin.',
+    description: 'Replace Google Analytics on your WordPress site with a lightweight, cookie-free alternative. Add one script tag through your theme or a snippet plugin in under 2 minutes.',
+    metaDescription: 'Privacy-first analytics for WordPress. Cookie-free and GDPR-compliant. Add one script tag through functions.php or a header/footer snippet plugin.',
     installSteps: [
       {
-        title: 'Option A - Install the official Beam plugin package',
-        code: `# In this repo, build an installable plugin zip:
-cd beam-wordpress-plugin
-./build-plugin-zip.sh
-
-# In WordPress admin:
-Plugins -> Add New -> Upload Plugin
-# Upload beam-analytics.zip, activate it,
-# then open Settings -> Beam Analytics
-# and paste your Beam Site ID`,
-        lang: 'bash',
-        explanation: 'The official plugin is source-controlled in this repo at <code>beam-wordpress-plugin/beam-analytics</code>, uses WordPress settings APIs, and includes an option to skip logged-in administrators. See the public plugin surface at <a href="/wordpress-plugin" class="text-indigo-600 hover:text-indigo-700">/wordpress-plugin</a> for packaging assets and launch copy.',
-      },
-      {
-        title: 'Option B - Add to functions.php (no plugin install)',
+        title: 'Option A - Add to functions.php',
         code: `// Add to your theme's functions.php
 function beam_analytics_script() {
     echo '<script defer src="${DEFAULT_PUBLIC_BASE_URL}/js/beam.js" data-site-id="YOUR_SITE_ID"></script>';
@@ -154,7 +140,7 @@ add_action( 'wp_head', 'beam_analytics_script' );`,
         explanation: 'The <code>wp_head</code> hook injects Beam into every page, post, category archive, and custom template.',
       },
       {
-        title: 'Option C - Use a header/footer snippet plugin',
+        title: 'Option B - Use a header/footer snippet plugin',
         code: `<!-- Paste into your plugin's "Header" field -->
 <script
   defer
@@ -750,16 +736,6 @@ function forHubPage(baseUrl: string, selfSiteId?: string): string {
 
     ${sectionMarkup}
 
-    <section class="mt-14 rounded-2xl border border-emerald-100 bg-emerald-50 p-8">
-      <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700">WordPress distribution</p>
-      <h2 class="mt-2 text-2xl font-bold text-gray-900">Need the official WordPress plugin package?</h2>
-      <p class="mt-3 text-gray-700">Use the dedicated plugin surface for install positioning, packaging assets, and a clear hosted-account vs plugin-installer workflow.</p>
-      <div class="mt-6 flex flex-col sm:flex-row gap-3">
-        <a href="/wordpress-plugin" class="inline-flex items-center justify-center rounded-xl border border-emerald-200 bg-white px-6 py-3 font-semibold text-emerald-800 hover:bg-emerald-100">Open WordPress plugin page</a>
-        <a href="/for/wordpress" class="inline-flex items-center justify-center rounded-xl border border-emerald-200 bg-white px-6 py-3 font-semibold text-emerald-800 hover:bg-emerald-100">WordPress install guide</a>
-      </div>
-    </section>
-
     <section class="mt-14 rounded-2xl border border-indigo-100 bg-indigo-50 p-8">
       <h2 class="text-2xl font-bold text-gray-900">Need a custom setup path?</h2>
       <p class="mt-3 text-gray-700">Start with the generic install walkthrough and then adapt the script placement to your stack.</p>
@@ -779,7 +755,6 @@ function forHubPage(baseUrl: string, selfSiteId?: string): string {
         <a href="/terms" class="hover:text-gray-600">Terms</a>
         <a href="/for" class="hover:text-gray-600">All guides</a>
         <a href="/migrate" class="hover:text-gray-600">Migration hub</a>
-        <a href="/wordpress-plugin" class="hover:text-gray-600">WordPress plugin</a>
         <a href="/for/hugo" class="hover:text-gray-600">Hugo</a>
         <a href="/for/webflow" class="hover:text-gray-600">Webflow</a>
         <a href="/for/shopify" class="hover:text-gray-600">Shopify</a>
@@ -834,20 +809,6 @@ function guidePage(guide: GuideConfig, baseUrl: string, selfSiteId?: string): st
       <span class="font-semibold text-gray-800">${other.name}</span>
       <span class="ml-2 text-sm text-gray-400">-></span>
     </a>`).join('')
-
-  const wordpressPluginCallout = guide.slug === 'wordpress'
-    ? `
-  <section class="py-16 bg-emerald-50">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6">
-      <h2 class="text-2xl sm:text-3xl font-bold text-gray-900">Official WordPress plugin launch surface</h2>
-      <p class="mt-3 text-gray-700">Need submission-ready packaging docs and a quick explanation for non-technical owners? Use the dedicated plugin page.</p>
-      <div class="mt-6 flex flex-col sm:flex-row gap-3">
-        <a href="/wordpress-plugin" class="inline-flex items-center justify-center rounded-xl border border-emerald-200 bg-white px-6 py-3 font-semibold text-emerald-800 hover:bg-emerald-100">Open plugin page</a>
-        <a href="/signup" class="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-6 py-3 font-semibold text-white hover:bg-indigo-700">Create Beam account</a>
-      </div>
-    </div>
-  </section>`
-    : ''
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -918,8 +879,6 @@ function guidePage(guide: GuideConfig, baseUrl: string, selfSiteId?: string): st
     </div>
   </section>
 
-  ${wordpressPluginCallout}
-
   <section class="py-16">
     <div class="max-w-4xl mx-auto px-4 sm:px-6">
       <h2 class="text-2xl sm:text-3xl font-bold text-center mb-2">Verify your ${guide.name} integration</h2>
@@ -973,7 +932,6 @@ function guidePage(guide: GuideConfig, baseUrl: string, selfSiteId?: string): st
         <a href="/terms" class="hover:text-gray-600">Terms</a>
         <a href="/for" class="hover:text-gray-600">All guides</a>
         <a href="/migrate" class="hover:text-gray-600">Migration hub</a>
-        <a href="/wordpress-plugin" class="hover:text-gray-600">WordPress plugin</a>
         <a href="/for/nextjs" class="hover:text-gray-600">Next.js</a>
         <a href="/for/wordpress" class="hover:text-gray-600">WordPress</a>
         <a href="/for/astro" class="hover:text-gray-600">Astro</a>
@@ -996,6 +954,9 @@ function guidePage(guide: GuideConfig, baseUrl: string, selfSiteId?: string): st
 app.get('/for', (c) => {
   return c.html(forHubPage(getPublicBaseUrl(c.env), c.env.BEAM_SELF_SITE_ID))
 })
+
+// The WordPress plugin page was removed. Keep old links and their campaign tags working.
+app.get('/wordpress-plugin', (c) => c.redirect(`/for/wordpress${new URL(c.req.url).search}`, 301))
 
 app.get('/for/:framework', (c) => {
   const slug = c.req.param('framework')
