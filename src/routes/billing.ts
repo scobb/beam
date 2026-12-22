@@ -363,6 +363,8 @@ billing.post('/dashboard/billing/checkout', async (c) => {
     'client_reference_id': user.sub,
     'success_url': `${baseUrl}/dashboard/billing/success?session_id={CHECKOUT_SESSION_ID}`,
     'cancel_url': `${baseUrl}/dashboard/billing`,
+    // The Stripe account is shared with other products and has another name.
+    'branding_settings[display_name]': 'Beam',
   })
 
   let checkoutOfferStatus: string | null = null
