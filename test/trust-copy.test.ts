@@ -51,3 +51,27 @@ test('/switch never quotes Beam above the 500K Pro limit', async () => {
   assert.equal(Math.max(...volumes), 500_000)
   assert.doesNotMatch(html, /\$5\/mo after that/)
 })
+
+test('no sitemap page overclaims privacy now that a daily visitor hash is stored', async () => {
+  const sitemap = await page('/sitemap.xml')
+  const paths = [...sitemap.matchAll(/<loc>https:\/\/beam-privacy\.com([^<]*)<\/loc>/g)]
+    .map(m => m[1] || '/')
+    // /changelog keeps its launch entry as written; /demo runs its own data.
+    .filter(path => path !== '/changelog' && path !== '/demo')
+  assert.ok(paths.length > 40, `only ${paths.length} sitemap paths found`)
+
+  const overclaims = [
+    /no tracking[,.]/i,
+    /nothing to disclose/i,
+    /nothing personal/i,
+    /no personal data/i,
+    /personal identifiers/i,
+    /non-personal/i,
+    /nothing is stored that could identify/i,
+    /without legal risk/i,
+  ]
+  for (const path of paths) {
+    const html = await page(path)
+    for (const claim of overclaims) assert.doesNotMatch(html, claim, path)
+  }
+})

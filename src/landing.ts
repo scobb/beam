@@ -70,9 +70,9 @@ export function landingPage(
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Beam — Privacy-First Web Analytics</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <meta name="description" content="Lightweight, cookie-free, GDPR-compliant web analytics for your website. No tracking, no cookies, just clean data." />
+  <meta name="description" content="Lightweight, cookie-free, GDPR-compliant web analytics for your website. No cookies, no stored IP addresses, just clean data." />
   <meta property="og:title" content="Beam — Privacy-First Web Analytics" />
-  <meta property="og:description" content="Lightweight, cookie-free, GDPR-compliant web analytics for your website. No tracking, no cookies, just clean data." />
+  <meta property="og:description" content="Lightweight, cookie-free, GDPR-compliant web analytics for your website. No cookies, no stored IP addresses, just clean data." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="${homeUrl}" />
   <meta name="twitter:card" content="summary" />
@@ -111,7 +111,7 @@ export function landingPage(
       Privacy-first web analytics
     </h1>
     <p class="text-lg sm:text-xl text-gray-500 max-w-2xl mx-auto mb-10">
-      Simple, fast, and GDPR-compliant analytics for your website. No cookies, no tracking,
+      Simple, fast, and GDPR-compliant analytics for your website. No cookies, no cross-site tracking,
       no consent banners. Just the metrics you need.
     </p>
     <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -299,7 +299,7 @@ export function landingPage(
         <div class="bg-white border border-gray-100 rounded-xl p-5 shadow-sm">
           <div class="text-2xl mb-3">🔒</div>
           <h3 class="font-semibold mb-1">Encrypted storage</h3>
-          <p class="text-gray-500 text-sm">All data encrypted at rest and in transit. Nothing personal is ever stored.</p>
+          <p class="text-gray-500 text-sm">All data encrypted at rest and in transit. IP addresses are never stored.</p>
         </div>
         <div class="bg-white border border-gray-100 rounded-xl p-5 shadow-sm">
           <div class="text-2xl mb-3">✅</div>
@@ -366,7 +366,7 @@ export function landingPage(
             <span class="text-gray-400 group-open:rotate-180 transition-transform">&#9660;</span>
           </summary>
           <p class="mt-4 text-gray-500 text-sm leading-relaxed">
-            No. Beam is completely cookie-free. We don't use any cookies or persistent identifiers, so there's nothing to disclose under GDPR, CCPA, or the ePrivacy Directive. You can remove your cookie banner entirely if Beam is your only analytics tool.
+            No. Beam is completely cookie-free. It stores nothing on your visitors' devices and never stores IP addresses, so you don't need a cookie banner if Beam is your only analytics tool. We still suggest mentioning Beam in your privacy policy; <a href="/privacy" class="text-indigo-600 hover:underline">ours</a> explains exactly what is stored.
           </p>
         </details>
 
@@ -376,7 +376,7 @@ export function landingPage(
             <span class="text-gray-400 group-open:rotate-180 transition-transform">&#9660;</span>
           </summary>
           <p class="mt-4 text-gray-500 text-sm leading-relaxed">
-            We estimate unique visitors by counting distinct combinations of non-personal signals (date, country, browser family, and screen width). No cookies, IP addresses, or user IDs are ever stored. Because the date is part of the key, it resets each day, so nobody can be followed from one day to the next.
+            We estimate unique visitors by counting distinct combinations of date, country, browser family, and screen width. We also store a one-way visitor hash that changes every day and differs for every site, which we plan to use for more accurate counts. Beam sets no cookies on your site and never stores your visitors' IP addresses. Because the hash changes daily, nobody can be followed from one day to the next.
           </p>
         </details>
 

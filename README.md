@@ -5,14 +5,14 @@
 [![Live](https://img.shields.io/badge/live-beam.keylightdigital.com-blue)](https://beam.keylightdigital.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Beam is a lightweight, cookie-free, GDPR-compliant web analytics service built on Cloudflare's edge network. Add a tiny JS snippet to collect pageviews — no cookies, no PII, no GDPR headaches.
+Beam is a lightweight, cookie-free, GDPR-compliant web analytics service built on Cloudflare's edge network. Add a tiny JS snippet to collect pageviews — no cookies, no stored IP addresses, no consent banner.
 
 **$5/month** — cheaper than Plausible ($9/mo) and Fathom ($15/mo).
 
 ## Features
 
 - **Cookie-free tracking** — no consent banners required
-- **GDPR / CCPA compliant** — no personal data collected
+- **GDPR / CCPA compliant** — no cookies, and IP addresses are never stored
 - **Edge-native** — runs on Cloudflare Workers, fast everywhere
 - **Tiny script** — < 2KB gzipped, no dependencies
 - **Real-time dashboard** — pageviews, referrers, countries, devices
