@@ -2,7 +2,7 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { app } from '../src/index'
-import { ACTIVATION_SIGNUPS_FROM, handleScheduled } from '../src/scheduled'
+import { ACTIVATION_MAX_PER_RUN, ACTIVATION_SIGNUPS_FROM, handleScheduled } from '../src/scheduled'
 import { createSqliteD1 } from './helpers/sqliteD1'
 
 /**
@@ -39,9 +39,10 @@ function setup(t: TestContext, extra: Record<string, string> = { ACTIVATION_EMAI
   t.mock.timers.enable({ apis: ['Date'], now: RUN })
 
   const store = new Map<string, string>()
+  const ttl = new Map<string, number | undefined>()
   const kv = {
     get: async (k: string) => store.get(k) ?? null,
-    put: async (k: string, v: string) => { store.set(k, v) },
+    put: async (k: string, v: string, o?: { expirationTtl?: number }) => { store.set(k, v); ttl.set(k, o?.expirationTtl) },
     list: async () => ({ keys: [] }),
     delete: async (k: string) => { store.delete(k) },
   }
@@ -56,7 +57,7 @@ function setup(t: TestContext, extra: Record<string, string> = { ACTIVATION_EMAI
   const addSite = (id: string, userId: string, name = 'shop.com', domain = 'shop.com') =>
     db.prepare('INSERT INTO sites (id, user_id, domain, name, created_at) VALUES (?, ?, ?, ?, ?)').run(id, userId, domain, name, new Date(RUN - DAY).toISOString())
   const marked = (id: string) => (db.prepare('SELECT activation_email_sent_at AS at FROM users WHERE id = ?').get(id) as { at: string | null }).at
-  return { db, env, sent, state, run, addUser, addSite, marked }
+  return { db, env, sent, state, ttl, run, addUser, addSite, marked }
 }
 
 test('whatever hour someone signs up, daily runs send exactly one reminder, 20 to 44 hours later', async (t) => {
@@ -143,13 +144,79 @@ test('a request with no answer is repeated under one idempotency key, and a conf
   assert.ok(marked('b'))
 })
 
-test('if the provider never answers, the claim is released', async (t) => {
+test('once a request went unanswered, only a later success counts: otherwise it is never sent again', async (t) => {
+  // Resend may have accepted the unanswered one, and its key expires before the next run.
   const { state, run, addUser, marked } = setup(t)
-  addUser('a', RUN - DAY)
-  state.reply = () => 'timeout'
-  await assert.rejects(run(), /setup reminder/)
-  assert.equal(state.attempts, 3)
-  assert.equal(marked('a'), null)
+  const replies: Record<string, Reply[]> = {
+    none: ['timeout', 'timeout', 'timeout'],
+    refused: ['timeout', 'error', 'error'],
+    late: ['timeout', 'error', 'ok'],
+  }
+  for (const id of Object.keys(replies)) addUser(id, RUN - DAY)
+  state.reply = to => replies[to.split('@')[0]!]!.shift() ?? 'ok'
+  await assert.rejects(run(), /2 setup reminder/)
+  for (const id of Object.keys(replies)) assert.ok(marked(id), id)
+  assert.equal(state.attempts, 9)
+  await run(RUN + DAY)
+  assert.equal(state.attempts, 9, 'nobody is tried again')
+})
+
+test('someone whose deleted site had data is not emailed; without data, the wording does not claim they never added one', async (t) => {
+  const { db, sent, run, addUser } = setup(t)
+  addUser('had', RUN - DAY)
+  addUser('empty', RUN - DAY)
+  db.exec("UPDATE users SET first_site_created_at = '2027-01-12', first_site_id = 'gone'")
+  db.exec("UPDATE users SET first_activity_alert_sent_at = '2027-01-12' WHERE id = 'had'")
+  await run()
+  assert.deepEqual(sent.map(m => m.to), ['empty@gmail.com'])
+  assert.doesNotMatch(sent[0].subject + sent[0].text, /haven't added|yet|start using/)
+})
+
+test('a run is capped, and people whose email keeps failing do not hold up the rest', async (t) => {
+  const { sent, state, run, addUser } = setup(t)
+  for (let i = 0; i < ACTIVATION_MAX_PER_RUN; i++) addUser(`bad${i}`, RUN - 40 * HOUR + i)
+  addUser('good', RUN - 30 * HOUR)
+  state.reply = to => to.startsWith('bad') ? 'error' : 'ok'
+  await assert.rejects(run())
+  assert.equal(state.attempts, ACTIVATION_MAX_PER_RUN)
+  assert.deepEqual(sent, [])
+  await assert.rejects(run(RUN + DAY))
+  assert.deepEqual(sent.map(m => m.to), ['good@gmail.com'])
+  assert.equal(state.attempts, 2 * ACTIVATION_MAX_PER_RUN)
+
+  // The one the cap pushed out goes first among the retries.
+  state.reply = () => 'ok'
+  await run(RUN + 2 * DAY)
+  assert.equal(new Set(sent.map(m => m.to)).size, ACTIVATION_MAX_PER_RUN + 1)
+  assert.equal(sent.length, ACTIVATION_MAX_PER_RUN + 1)
+})
+
+test('only the exact mode "live" emails customers', async (t) => {
+  const { env, sent, run, addUser, marked } = setup(t, { DIGEST_PREVIEW_TO: 'preview@gmail.com' })
+  for (const [i, mode] of ['preview', 'false', 'true', 'off', 'LIVE', 'live ', '', undefined].entries()) {
+    env.ACTIVATION_EMAIL_MODE = mode
+    addUser(`m${i}`, RUN - DAY)
+    await run()
+    assert.equal(sent.length, i + 1, String(mode))
+    assert.equal(sent[i].to, 'preview@gmail.com', String(mode))
+    assert.equal(marked(`m${i}`), null)
+  }
+})
+
+test('a failing reminder job does not stop the other jobs, and is still reported', async (t) => {
+  const { db, env, sent, run, addUser, addSite } = setup(t, { DIGEST_MODE: 'live', ACTIVATION_EMAIL_MODE: 'live' })
+  const monday = RUN + 5 * DAY
+  addUser('owner', RUN - 60 * DAY)
+  addSite('s1', 'owner')
+  db.prepare("INSERT INTO pageviews (site_id, path, timestamp) VALUES ('s1', '/', ?)").run(new Date(monday - DAY).toISOString())
+  const d1 = env.DB as { prepare: (sql: string) => unknown }
+  const real = d1.prepare
+  d1.prepare = (sql: string) => {
+    if (sql.includes('activation_email_sent_at')) throw new Error('reminder query failed')
+    return real(sql)
+  }
+  await assert.rejects(run(monday), /reminder query failed/)
+  assert.match(sent.map(m => m.subject).join(), /weekly Beam digest/)
 })
 
 test('two runs at once send one email', async (t) => {
@@ -160,7 +227,7 @@ test('two runs at once send one email', async (t) => {
 })
 
 test('preview goes to the owner once, even with digests live, and the customer still gets theirs', async (t) => {
-  const { env, sent, run, addUser, marked } = setup(t, { DIGEST_MODE: 'live', DIGEST_PREVIEW_TO: 'preview@gmail.com' })
+  const { env, sent, ttl, run, addUser, marked } = setup(t, { DIGEST_MODE: 'live', DIGEST_PREVIEW_TO: 'preview@gmail.com' })
   addUser('a', RUN - DAY)
   await run()
   await run(RUN + DAY)
@@ -168,6 +235,8 @@ test('preview goes to the owner once, even with digests live, and the customer s
   assert.equal(sent[0].to, 'preview@gmail.com')
   assert.match(sent[0].subject, /^\[Preview for a@gmail\.com\] /)
   assert.equal(marked('a'), null)
+  assert.doesNotMatch(sent[0].html + sent[0].text, /unsubscribe\?token=/, 'the owner could unsubscribe the customer')
+  assert.ok(ttl.get('activation-email-preview:a')! * 1000 > 7 * DAY, 'the record outlasts the time someone is eligible')
 
   env.ACTIVATION_EMAIL_MODE = 'live'
   await run(RUN + 2 * DAY)
@@ -205,11 +274,13 @@ test('the site name is escaped, and the snippet matches the setup page', async (
   await run()
   assert.doesNotMatch(sent[0].html, /<img/)
   assert.match(sent[0].html, /&lt;img src=x&gt;&quot;&amp; \(shop\.com\)/)
+  assert.ok(sent[0].html.includes('&lt;script defer src=&quot;https://beam-privacy.com/js/beam.js&quot; data-site-id=&quot;s1&quot;&gt;&lt;/script&gt;'))
+  assert.doesNotMatch(sent[0].html, /<script/)
   assert.ok(sent[0].text.includes('<script defer src="https://beam-privacy.com/js/beam.js" data-site-id="s1"></script>'))
 })
 
 test('every link in the email opens a page that exists', async (t) => {
-  const { env, sent, run, addUser, addSite } = setup(t)
+  const { db, env, sent, run, addUser, addSite } = setup(t)
   addUser('none', RUN - DAY)
   addUser('site', RUN - DAY)
   addSite('s1', 'site')
@@ -220,14 +291,16 @@ test('every link in the email opens a page that exists', async (t) => {
     const id = mail.to.split('@')[0]!
     const token = await createJWT({ sub: id, email: mail.to, plan: 'free' }, 'test')
     const links = [...mail.html.matchAll(/href="([^"]+)"/g)].map(m => m[1]!)
-    assert.equal(links.length, 2)
+    assert.equal(links.length, 3)
     for (const link of links) {
       const res = await app.request(link, { headers: { cookie: `beam_session=${token}`, accept: 'text/html' } }, env)
       assert.equal(res.status, 200, link)
       if (link.includes('/dashboard/')) {
-        assert.match(await res.text(), id === 'site' ? /data-site-id="s1"/ : /<h1[^>]*>Add a Site/)
+        assert.match(await res.text(), id === 'site' ? /data-site-id="s1"/ : /Step 1: Add your site/)
       }
     }
+    const optOut = db.prepare('SELECT digest_opt_out AS o FROM users WHERE id = ?').get(id) as { o: number }
+    assert.equal(optOut.o, 1, 'the unsubscribe link works')
   }
 })
 

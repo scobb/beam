@@ -553,7 +553,7 @@ dashboard.get('/dashboard/setup', async (c) => {
         ${domainError ? DOMAIN_ERROR_BANNER : ''}
         <h2 class="text-base font-semibold text-gray-900">Step 1: Add your site</h2>
         <p class="text-sm text-gray-500 mt-1">Beam uses the address to give you one line of code for your site.</p>
-        <form method="POST" action="/dashboard/sites" class="mt-4 space-y-4">
+        <form id="setup-form" method="POST" action="/dashboard/sites" class="mt-4 space-y-4">
           <input type="hidden" name="return_to" value="setup" />
           ${setupIntent ? '<input type="hidden" name="intent" value="pro" />' : ''}
           ${setupOffer ? `<input type="hidden" name="offer" value="${escHtml(setupOffer)}" />` : ''}
@@ -566,6 +566,21 @@ dashboard.get('/dashboard/setup', async (c) => {
             Create site and continue
           </button>
         </form>
+        <script>
+          // Puts a rejected address back so it can be corrected. Kept in this
+          // tab, not the URL: people type email addresses here, and URLs get logged.
+          (function() {
+            var field = document.getElementById('setup-domain');
+            try {
+              var typed = sessionStorage.getItem('beam_setup_domain');
+              sessionStorage.removeItem('beam_setup_domain');
+              if (${domainError} && typed && !field.value) field.value = typed;
+              document.getElementById('setup-form').addEventListener('submit', function() {
+                sessionStorage.setItem('beam_setup_domain', field.value);
+              });
+            } catch (e) {}
+          })();
+        </script>
       </div>`
 
   const installSteps = selectedSite
@@ -595,7 +610,7 @@ dashboard.get('/dashboard/setup', async (c) => {
         </div>
       </div>
 
-      <div id="setup-install-status" class="bg-indigo-50 rounded-xl border border-indigo-100 p-5">
+      <div id="setup-install-status" role="status" class="bg-indigo-50 rounded-xl border border-indigo-100 p-5">
         <div class="flex items-center gap-2">
           <span class="inline-block w-2.5 h-2.5 rounded-full bg-indigo-400 animate-pulse flex-shrink-0"></span>
           <h2 class="text-base font-semibold text-indigo-900">Waiting for your first pageview&hellip;</h2>
@@ -610,6 +625,7 @@ dashboard.get('/dashboard/setup', async (c) => {
           // Every 5 seconds for 5 minutes, then every 30: adding a snippet to a
           // site often takes longer than that. A hidden tab waits, and checks
           // as soon as the user comes back from their site.
+          try { sessionStorage.removeItem('beam_setup_domain'); } catch (e) {}
           var checks = 0;
           var timer = null;
           var checking = false;
@@ -624,8 +640,15 @@ dashboard.get('/dashboard/setup', async (c) => {
             clearTimeout(timer);
             checking = true;
             checks++;
-            fetch(statusUrl)
-              .then(function(r) { return r.json(); })
+            // Logged out, the request is redirected to the login page.
+            fetch(statusUrl, { redirect: 'manual' })
+              .then(function(r) {
+                if (r.type !== 'opaqueredirect' && r.status !== 401) return r.json();
+                done = true;
+                var card = document.getElementById('setup-install-status');
+                if (card) card.innerHTML = '<h2 class="text-base font-semibold text-indigo-900">You are logged out</h2><p class="text-sm text-indigo-700 mt-1"><a href="/login" class="underline font-medium">Log in</a> to keep checking for your first pageview.</p>';
+                return {};
+              })
               .then(function(data) {
                 if (data.hasActivity) {
                   done = true;

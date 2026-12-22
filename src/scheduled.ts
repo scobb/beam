@@ -741,8 +741,11 @@ const HOUR_MS = 60 * 60 * 1000
 const ACTIVATION_MIN_AGE_MS = 20 * HOUR_MS
 /** Leaves about six runs to retry a failed send, or to catch up after a missed one. */
 const ACTIVATION_MAX_AGE_MS = 7 * 24 * HOUR_MS
-/** Accounts older than this feature never get the reminder, whenever it goes live. */
-export const ACTIVATION_SIGNUPS_FROM = '2026-12-23T00:00:00.000Z'
+/** Accounts older than this feature never get the reminder, whenever it goes live. Must not be earlier than the merge. */
+export const ACTIVATION_SIGNUPS_FROM = '2026-12-24T00:00:00.000Z'
+/** Far above normal signups; keeps a burst from using up the Worker's request allowance. */
+export const ACTIVATION_MAX_PER_RUN = 50
+const ACTIVATION_FAILED_KEY = 'activation-email-failed'
 
 interface ActivationCandidate {
   id: string
@@ -752,24 +755,25 @@ interface ActivationCandidate {
   siteDomain: string | null
 }
 
-function activationEmail(env: Env, user: ActivationCandidate): { subject: string; html: string; text: string } {
+function activationEmail(env: Env, user: ActivationCandidate, unsubUrl: string): { subject: string; html: string; text: string } {
   const baseUrl = getPublicBaseUrl(env)
   const guidesUrl = `${baseUrl}/for`
-  const setupUrl = user.siteId
-    ? `${baseUrl}/dashboard/setup?site=${encodeURIComponent(user.siteId)}`
-    : `${baseUrl}/dashboard/sites/new`
+  // Shows the snippet for a site, or the add-site form without one.
+  const setupUrl = `${baseUrl}/dashboard/setup${user.siteId ? `?site=${encodeURIComponent(user.siteId)}` : ''}`
   const site = user.siteName === user.siteDomain ? user.siteName : `${user.siteName} (${user.siteDomain})`
   const snippet = user.siteId ? `<script defer src="${baseUrl}/js/beam.js" data-site-id="${user.siteId}"></script>` : null
 
-  const subject = snippet ? 'Beam is still waiting for its first visit from your site' : 'Add your site to start using Beam'
+  const subject = snippet ? 'Beam is still waiting for its first visit from your site' : 'Add your site to Beam'
   const lead = snippet
     ? `Beam hasn't received any data from ${site} yet. Paste this line into the <head> of your site, publish it, then visit your site once:`
-    : 'You created a Beam account but haven\'t added a site yet. Enter your website\'s address and Beam gives you one line of code to paste into it.'
+    // Also true for someone who added a site and deleted it.
+    : 'Your Beam account doesn\'t have a site right now. Enter your website\'s address and Beam gives you one line of code to paste into it.'
   const help = snippet
     ? 'Already added it? Open setup and choose "Verify installation" to see what might be wrong. If someone else looks after your site, forward them this email.'
     : 'There are step-by-step guides for WordPress, Shopify, Webflow and other platforms.'
   const cta = snippet ? 'Open setup' : 'Add your site'
   const footer = 'You\'re receiving this because you signed up for Beam. We only send this reminder once. Questions? Just reply.'
+  const unsubLabel = 'Unsubscribe from Beam reminders, alerts and weekly digests'
 
   const html = `<!DOCTYPE html>
 <html>
@@ -791,7 +795,9 @@ function activationEmail(env: Env, user: ActivationCandidate): { subject: string
           <p style="margin:16px 0 0;font-size:13px"><a href="${guidesUrl}" style="color:#4f46e5">Guides for your platform</a></p>
         </td></tr>
         <tr><td style="padding:16px 32px 24px;border-top:1px solid #f3f4f6;text-align:center">
-          <p style="margin:0;font-size:12px;color:#6b7280">${escapeEmailHtml(footer)}</p>
+          <p style="margin:0;font-size:12px;color:#6b7280">${escapeEmailHtml(footer)}<br>
+            <a href="${unsubUrl}" style="color:#6366f1;text-decoration:underline">${unsubLabel}</a>
+          </p>
         </td></tr>
       </table>
     </td></tr>
@@ -807,7 +813,8 @@ ${cta}: ${setupUrl}
 Guides for your platform: ${guidesUrl}
 
 ---
-${footer}`
+${footer}
+${unsubLabel}: ${unsubUrl}`
 
   return { subject, html, text }
 }
@@ -817,9 +824,9 @@ ${footer}`
  * sites have never received anything.
  *
  * users.activation_email_sent_at is claimed before sending, so overlapping runs
- * can't both send, and released if the send fails, so the next run retries. If
- * the Worker dies in between, the claim stays: better one reminder lost than
- * one sent twice.
+ * can't both send, and released if Resend refuses the email, so the next run
+ * retries. If a request got no answer, or the Worker died in between, the email
+ * may have gone out, so the claim stays: better one lost than one sent twice.
  *
  * Until ACTIVATION_EMAIL_MODE is 'live', reminders are previews to
  * DIGEST_PREVIEW_TO. A preview is recorded only in KV (so it isn't repeated
@@ -847,6 +854,7 @@ async function runActivationEmails(env: Env, now: Date): Promise<void> {
       AND u.activation_email_sent_at IS NULL
       AND u.digest_opt_out = 0
       AND COALESCE(u.first_touch_is_internal, 0) = 0
+      AND u.first_activity_alert_sent_at IS NULL
       AND NOT EXISTS (
         SELECT 1 FROM sites own
         WHERE own.user_id = u.id
@@ -856,48 +864,101 @@ async function runActivationEmails(env: Env, now: Date): Promise<void> {
     ORDER BY u.created_at
   `).bind(from, to).all<ActivationCandidate>()
 
+  // Oldest first, but anyone who failed last time goes to the back, so people
+  // whose email always fails can't use up every run's limit.
+  const eligible = (candidates.results ?? []).filter(u => !isReservedEmail(u.email) && !isInternalOrTestEmail(u.email))
+  const failedBefore = await readFailedActivationIds(env)
+  const queue = [
+    ...eligible.filter(u => !failedBefore.includes(u.id)),
+    ...failedBefore.flatMap(id => eligible.filter(u => u.id === id)),
+  ]
+  const stillFailed = new Set(failedBefore.filter(id => eligible.some(u => u.id === id)))
+
+  let attempted = 0
   let failed = 0
-  for (const user of candidates.results ?? []) {
-    if (isReservedEmail(user.email) || isInternalOrTestEmail(user.email)) continue
+  for (const user of queue) {
+    if (attempted >= ACTIVATION_MAX_PER_RUN) {
+      console.log(`[activation-email] stopped at ${attempted}; the next daily run continues`)
+      break
+    }
     // One person's failure must not stop the others.
     try {
-      const mail = { to: user.email, ...activationEmail(env, user), idempotencyKey: `activation-email/${user.id}` }
+      const unsubToken = await signUnsubscribe(user.id, unsubscribeSecret(env))
+      const unsubUrl = `${getPublicBaseUrl(env)}/api/digest/unsubscribe?token=${unsubToken}`
+      const mail = { to: user.email, ...activationEmail(env, user, unsubUrl), unsubUrl, idempotencyKey: `activation-email/${user.id}` }
       if (!live) {
         const previewKey = `activation-email-preview:${user.id}`
         if (await env.KV.get(previewKey)) continue
-        if (!await deliverActivationEmail(env, mail, false)) throw new Error('preview not accepted')
+        attempted++
+        const preview = await deliverActivationEmail(env, mail, false)
+        if (preview !== 'sent') throw new Error(`preview: ${preview}`)
         await env.KV.put(previewKey, nowISO, { expirationTtl: 2 * ACTIVATION_MAX_AGE_MS / 1000 })
+        stillFailed.delete(user.id)
         continue
       }
 
+      attempted++
       const claim = await env.DB.prepare(
         'UPDATE users SET activation_email_sent_at = ? WHERE id = ? AND activation_email_sent_at IS NULL'
       ).bind(nowISO, user.id).run()
       if (Number(claim.meta.changes ?? 0) === 0) continue
-      if (!await deliverActivationEmail(env, mail, true)) {
+      const outcome = await deliverActivationEmail(env, mail, true)
+      if (outcome === 'unknown') throw new Error('no answer from the email provider; it may have been sent, so it will not be repeated')
+      if (outcome === 'refused') {
         await env.DB.prepare(
           'UPDATE users SET activation_email_sent_at = NULL WHERE id = ? AND activation_email_sent_at = ?'
         ).bind(user.id, nowISO).run()
-        throw new Error('email not accepted')
+        throw new Error('refused by the email provider; the next run retries')
       }
+      stillFailed.delete(user.id)
     } catch (err) {
       failed++
+      stillFailed.delete(user.id) // re-added at the end of the list
+      stillFailed.add(user.id)
       console.error(`[activation-email] user ${user.id} failed`, err)
     }
   }
-  if (failed > 0) throw new Error(`${failed} setup reminder(s) failed; the next daily run retries them`)
+  if (stillFailed.size > 0 || failedBefore.length > 0) {
+    await env.KV.put(ACTIVATION_FAILED_KEY, JSON.stringify([...stillFailed]), { expirationTtl: ACTIVATION_MAX_AGE_MS / 1000 })
+      .catch(err => { console.error('[activation-email] could not save the retry order', err) })
+  }
+  if (failed > 0) throw new Error(`${failed} setup reminder(s) failed; see the log for which will be retried`)
 }
 
-/** Repeats a request that got no answer; the idempotency key keeps that to one email. */
-async function deliverActivationEmail(env: Env, mail: Parameters<typeof deliverDigest>[1], live: boolean): Promise<boolean> {
+/** Only affects the order, so an unreadable list counts as empty. */
+async function readFailedActivationIds(env: Env): Promise<string[]> {
+  try {
+    const ids: unknown = JSON.parse(await env.KV.get(ACTIVATION_FAILED_KEY) ?? '[]')
+    return Array.isArray(ids) ? [...new Set(ids.filter(id => typeof id === 'string'))] : []
+  } catch (err) {
+    console.error('[activation-email] could not read the retry order', err)
+    return []
+  }
+}
+
+/**
+ * Repeats a request that got no answer; the idempotency key keeps that to one
+ * email. Once one has gone unanswered it may have been accepted, so a refusal
+ * after that proves nothing: only a success settles it.
+ */
+async function deliverActivationEmail(env: Env, mail: Parameters<typeof deliverDigest>[1], live: boolean): Promise<'sent' | 'refused' | 'unknown'> {
+  let unanswered = false
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      return await deliverDigest(env, mail, live)
+      if (await deliverDigest(env, mail, live)) return 'sent'
+      if (!unanswered) return 'refused'
     } catch (err) {
+      unanswered = true
       console.error(`[activation-email] attempt ${attempt} got no answer`, err)
     }
   }
-  return false
+  return 'unknown'
+}
+
+/** The secret the unsubscribe route checks against. A link signed with a stand-in would not work. */
+function unsubscribeSecret(env: Env): string {
+  if (!env.BEAM_JWT_SECRET) throw new Error('BEAM_JWT_SECRET is not set')
+  return env.BEAM_JWT_SECRET
 }
 
 async function nexusTrace(env: Env, name: string, fn: () => Promise<void>): Promise<void> {

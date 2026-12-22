@@ -256,10 +256,17 @@ test.describe('Desktop smoke', () => {
     expect(setupUrl.searchParams.get('intent')).toBe('pro')
     expect(setupUrl.searchParams.get('offer')).toBe('launch-2026')
 
+    // A rejected address comes back for correction, without being put in the URL.
+    await page.fill('input[name="domain"]', 'someone@example.com')
+    await page.getByRole('button', { name: 'Create site and continue' }).click()
+    await page.waitForURL(/error=domain/)
+    expect(page.url()).not.toContain('someone')
+    await expect(page.locator('input[name="domain"]')).toHaveValue('someone@example.com')
+
     await page.fill('input[name="domain"]', 'guided-setup.example.com')
     await page.getByRole('button', { name: 'Create site and continue' }).click()
 
-    await page.waitForURL(/\/dashboard\/setup\?/)
+    await page.waitForURL(/\/dashboard\/setup\?site=/)
     const continuedUrl = new URL(page.url())
     const siteId = continuedUrl.searchParams.get('site')
     expect(siteId).toMatch(/^[0-9a-f-]+$/)
@@ -276,6 +283,22 @@ test.describe('Desktop smoke', () => {
     await page.route('**/installation-status', route => route.fulfill({ json: { hasActivity: true } }))
     await expect(page.locator('#setup-install-status')).toContainText('First pageview received!', { timeout: 10_000 })
     await page.screenshot({ path: 'screenshots/smoke/desktop-first-session-setup.png' })
+  })
+
+  test('setup stops checking for data once logged out', async ({ page }) => {
+    await signupAndGetSession(page, uniqueEmail())
+    await page.goto('/dashboard/setup')
+    await page.fill('input[name="domain"]', 'logged-out-setup.example.com')
+    await page.getByRole('button', { name: 'Create site and continue' }).click()
+    const status = page.getByRole('status')
+    await expect(status).toContainText('Waiting for your first pageview')
+
+    await page.context().clearCookies()
+    await expect(status).toContainText('You are logged out', { timeout: 10_000 })
+    let checks = 0
+    page.on('request', r => { if (r.url().endsWith('/installation-status')) checks++ })
+    await page.waitForTimeout(6_000)
+    expect(checks).toBe(0)
   })
 
   test('dashboard shell renders after signup', async ({ page }) => {
