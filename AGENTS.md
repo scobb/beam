@@ -1,50 +1,31 @@
 # Beam — Agent Guide
 
-## Sitemap Ping (Post-Deploy SEO)
+Instructions for coding agents working in this repo. `CLAUDE.md` only imports this file, so edit this one.
 
-After every production deploy, run the sitemap ping to notify search engines:
+Keep it to things that are specific to Beam and not obvious from the code. When something here stops being true, fix it in the same PR.
 
-```bash
-cd beam && npm run ping
-# or explicitly:
-cd beam && bash ping-sitemap.sh
-```
-
-This script:
-- **Bing/Yandex (IndexNow)**: `POST https://api.indexnow.org/indexnow` — submits the full sitemap URL set in one request (HTTP 202 expected)
-- **Google**: The `https://www.google.com/ping` endpoint was deprecated in January 2024 (returns 404). Submit the sitemap manually via [Google Search Console](https://search.google.com/search-console/sitemaps) when new pages are added.
-- Keep IndexNow host/key aligned with the active production domain. If `HOST`/`SITEMAP_URL` point to a different domain than the deployed key file route (`/{INDEXNOW_KEY}.txt`), IndexNow returns HTTP 403 `UserForbiddedToAccessSite`.
-- `ping-sitemap.sh` should derive URL host + sitemap from `PUBLIC_BASE_URL` (with `HOST`/`SITEMAP_URL` override support) so domain migrations do not break IndexNow submissions.
-
-Expected response from IndexNow: HTTP 202.
-
-### Combined deploy + ping:
-```bash
-cd beam && npm run deploy:ping
-```
-
-### IndexNow Key
-
-The IndexNow key is `dde8c8bf4f6edbc168c2e6bab077f439`. It must be:
-1. Set as wrangler secret: `echo "dde8c8bf4f6edbc168c2e6bab077f439" | npx wrangler secret put INDEXNOW_KEY`
-2. Available in `.env` as `INDEXNOW_KEY=dde8c8bf4f6edbc168c2e6bab077f439`
-
-The worker serves the key verification file at `https://beam-privacy.com/dde8c8bf4f6edbc168c2e6bab077f439.txt`.
-
-### When to add new URLs to the ping script
-
-When adding a new route to the sitemap in `src/index.ts`, also add the full URL to the `URLS_JSON` array in `ping-sitemap.sh`.
-
-## Deploy Workflow
+## Before You Call It Done
 
 ```bash
-cd beam
 npm run typecheck     # must be zero errors
-npm run test:smoke    # must pass
-npm run deploy        # deploys to Cloudflare Workers
-npm run ping          # notifies search engines
-npm run smoke:prod    # read-only checks against production (CI runs this after its own deploys)
+npm run test          # unit tests
+npm run test:smoke    # Playwright against a local server, desktop and mobile
 ```
+
+- PR checks run only the first two. **Run the smoke suite yourself**; nothing else runs it before production.
+- Match the testing to the code you touch, not to the size of the change. A one-line "diagnostic" edit to a hot path needs the same checks as a feature.
+- See a new test fail before you trust it. Page-load guards here once passed on their first run and proved nothing until the code was broken on purpose.
+- A page that returns 200 with the right button on it can still do nothing when clicked. Exercise the behavior.
+- Several sessions may share this checkout. Do branch work in its own git worktree, and leave other sessions' branches and uncommitted files alone.
+
+## Deploying
+
+**Merging to `main` deploys production.** CI (`.github/workflows/ci.yml`) runs typecheck and unit tests, deploys to Cloudflare Workers, uploads source maps to Sentry, then runs the read-only production smoke tests. `main` has no branch protection, so GitHub will not stop a merge with failing checks: look before you merge.
+
+- **CI does not apply D1 migrations.** Merging a PR that adds one puts code live against the old schema. Make the migration work with the code already in production, try it on staging, and with the owner's go-ahead apply it before merging: `npx wrangler d1 migrations apply beam-db --remote`.
+- **A green PR does not mean it shipped.** The deploy job can fail after the PR checks pass; four merges once went undeployed this way. After merging, confirm that both `Deploy to Cloudflare Workers` and `Production smoke (read-only)` passed on `main`.
+- CI does not notify search engines. Run `npm run ping` after a production deploy (see Sitemap Ping).
+- `npm run deploy` is the manual route, for when CI cannot deploy. It typechecks, applies migrations to production and deploys **your current checkout**, so run it from an up-to-date `main`.
 
 ## Staging
 
@@ -68,17 +49,84 @@ npm run smoke:prod    # read-only checks against production (CI runs this after 
 - Keep `/public/` loads to one unfiltered view: headless browsers are refused filtered public dashboards, and `/public/` is rate-limited per IP.
 - Local `npm run test:smoke` skips this file (`testIgnore` in `playwright.config.ts`).
 
+## Analytics Dashboards
+
+`/public/:siteId` (`src/routes/public.ts`) and `/dashboard/sites/:id/analytics` (`src/routes/dashboard.ts`) each run one large `DB.batch([...])`. They are the most expensive and most fragile code in the repo.
+
+- **Batch results are read by position** (`batchRes[11]`). Adding or removing a statement shifts every later index and nothing throws: country names just appear under "Browsers". `src/routes/api.ts` does the same.
+- Test index changes with uneven data. Give each country, browser and device its own visitor count; if every seeded row looks alike a shift is invisible, and ties sort arbitrarily.
+- `src/routes/public.ts` renders two pages from separate templates: the public dashboard and the `/embed/:siteId` widget. A script added to the wrong one fails silently.
+- Wrap new dashboard SQL in `taggedSql(sql, 'public' | 'app')`. Without the tag, D1 Insights merges identical statements from both dashboards.
+- Count visitors with the shared SQL in `src/lib/visitorKey.ts`; do not write another visitor expression.
+- Crawlers and bursts on `/public/` have used up D1 capacity before. Keep `src/lib/publicDashboardGuard.ts` and `src/lib/d1Overload.ts` in the path of any new public analytics view.
+
+## D1 and KV Cost
+
+D1 bills **rows read**, not queries. `COGS-REPORT.md`, `cost-ceiling.md` and `docs/cogs-analysis.md` estimate from query counts and are wrong by orders of magnitude; use D1 Insights for real figures.
+
+- `WHERE site_id = ?` with no time bound reads a site's whole history on every call. Use `LIMIT 1` to test existence, and `MIN(col)` for extremes: `MIN(fn(col))` cannot use the index.
+- D1 has a hard cap of 10 GB per database, and Beam has no retention policy, so rows only leave when a site is deleted.
+- KV writes are the tightest budget. Do not fix a D1 read cost by adding a KV write; defer the work or skip it.
+
+## Local Development
+
+- Use `npm run dev`, not plain `npx wrangler dev`. Pages load `beam.js` from `PUBLIC_BASE_URL`, which defaults to production, so a server started without it sends your page views to Beam's real analytics. `npm run dev` and the smoke suite both set it to localhost.
+- The smoke suite reuses whatever is listening on port 8787 and otherwise starts its own server there.
+- The `routes` block in `wrangler.toml` makes `wrangler dev` rewrite request URLs to `beam.keylightdigital.dev`. The legacy-domain redirect in `src/index.ts` therefore skips `http://` requests; keep that check.
+- Local KV persists in `.wrangler/state/v3/kv/`, and expired entries come back as active after a restart. If rate-limit behavior looks wrong locally, stop the server and delete the expired blobs there. (Signup allows 10 per IP per hour and skips localhost.)
+- UX audit tests: `npx playwright test test/smoke/ux-audit.spec.ts --project=desktop`.
+
 ## Key Files
 
 | File | Purpose |
 |------|---------|
-| `src/index.ts` | Main router — sitemap, robots.txt, IndexNow key route |
+| `src/index.ts` | Main router: sitemap, robots.txt, IndexNow key route |
 | `src/types.ts` | `Env` interface (add new wrangler secrets here) |
-| `src/middleware/attribution.ts` | First-touch attribution capture middleware (`beam_first_touch` cookie) |
-| `src/lib/attribution.ts` | Attribution parsing/classification helpers used at signup |
-| `ping-sitemap.sh` | Post-deploy sitemap ping script |
-| `wrangler.toml` | Cloudflare bindings and config |
-| `migrations/` | D1 SQL migration files |
+| `src/routes/` | Pages and API, one module per area |
+| `src/lib/` | Shared logic; look here before writing a helper |
+| `src/middleware/attribution.ts` | First-touch attribution capture (`beam_first_touch` cookie) |
+| `src/lib/pricing.ts` | Pro prices |
+| `wrangler.toml` | Bindings and config for local dev |
+| `wrangler-noroutesdeploy.toml` | Config used for production deploys (CI and `deploy.sh`) |
+| `wrangler.staging.toml` | Staging config |
+| `migrations/` | D1 SQL migrations |
+| `ping-sitemap.sh` | Post-deploy search engine ping |
+
+## Adding Public Pages
+
+Every new indexable page needs all of these in the same PR:
+
+1. The route, with canonical and OG metadata.
+2. `src/index.ts`: the `/sitemap.xml` paths and meta.
+3. `ping-sitemap.sh`: the `URLS_JSON` list.
+4. Links from existing crawlable pages (minimums below), so it is not reachable only through the sitemap.
+5. `test/smoke/smoke.spec.ts`: a desktop check of availability and key content, and a 375px check for horizontal overflow.
+
+| Pages | Also update |
+|-------|-------------|
+| `/for/*` guides | `src/routes/for.ts` (`GUIDES` and hub sections) and the guide links in `src/landing.ts`. Add the route to the smoke tests `integration hub and selected guide pages load` and `integration guides are mobile-safe at 375px`. |
+| `/vs/*` comparisons | `src/routes/vs.ts` (alternatives card list and shared comparison footer links), plus at least one link from outside that file, such as `src/landing.ts` or `src/routes/blog.ts`. |
+| `/migrate/*` guides | Content and structured data in `src/routes/migrate.ts`, plus links from at least two other modules. Vendor guides need a link from a related `/vs/*` or `/blog/*` page and an explicit "what Beam does not replace" section. |
+| Technical trust pages (like `/how-it-works`) | A slug in `src/routes/og.ts`, plus links from `src/landing.ts` and `src/routes/about.ts`. |
+
+**Launch campaign pages** (Product Hunt, Show HN) are for distribution, not search. They live in `src/routes/launch.ts`, stay out of the sitemap and are noindex/nofollow, but still get social metadata and both smoke checks. Build CTA URLs (`ref` + `utm_*`) with the shared helper and mark major links with `data-launch-cta`. If `og:image` points at an `/og/*` slug, add the slug to `src/routes/og.ts` and to `ogPages` in the smoke tests.
+
+## Public Copy
+
+- Plan limits are `Free: 1 site / 50,000 pageviews` and `Pro: unlimited sites / 500,000 pageviews`. Take prices from `src/lib/pricing.ts`. `test/public-pricing-copy.test.ts` crawls the sitemap for stale limits and prices; `/changelog` is exempt because it is historical.
+- After a pricing or trust copy fix, also check the live sitemap pages, not just the local test.
+- Privacy claims must match what the code does, including what reaches Sentry, Stripe and Resend. "We never store IPs" is true of Beam's analytics only: Sentry receives visitor IPs, and the privacy policy says so.
+- Check claims about competitors against their current site before publishing. We have shipped wrong ones about free plans.
+
+## Structured Data Guardrail
+
+- For JSON-LD blocks, build URLs in variables first (for example with `publicUrl(baseUrl, '/...')`) and then pass those variables into `JSON.stringify(...)`.
+- Do not write placeholder-like values such as `"url": "${publicBaseUrl}/"` inside object literals; that ships literal `${...}` text to production and breaks structured data parsing.
+
+## Scanner Coverage Guardrail
+
+- When adding or removing supported analytics vendors, update the full scanner chain in one pass: `src/lib/stackScanner.ts` (`VENDOR_LABELS` + detection markers), `src/lib/migrationAssistant.ts` (`MIGRATION_STEPS`), scanner empty-state copy in `src/routes/tools.ts` and `src/routes/dashboard.ts`, plus `test/tools.test.ts` and `test/migration-assistant.test.ts`.
+- Keep snippet-verification fetch/parsing logic in `src/lib/stackScanner.ts` and reuse it from all scanner surfaces (`/tools/stack-scanner`, `/dashboard/sites/:id/migrate`, and `/dashboard/sites/:id/installation-status/snippet-check`) so SSRF guardrails and detection behavior do not drift.
 
 ## Acquisition Attribution Guardrail
 
@@ -97,48 +145,6 @@ npm run smoke:prod    # read-only checks against production (CI runs this after 
 - For `/dashboard/launch`, build stage metrics from one SQL stage-event CTE (signup, first-site, first pageview/event, checkout started/completed) and apply `buildAcquisitionUserScopeClause(...)` inside each stage branch so external-only behavior matches acquisition views.
 - For campaign CTAs that carry paid intent, pass `intent=pro` (and optional `offer=`) through `/signup` or `/login`; successful signup now lands on `/dashboard/setup` while preserving those params, and login keeps direct billing routing (`/dashboard/billing`) for returning users.
 
-## Launch Campaign Pages Guardrail
-
-- Campaign landing pages (for example Product Hunt / Show HN) should live in `src/routes/launch.ts`, carry explicit campaign-tagged CTA URLs (`ref` + `utm_*`) via a shared helper, and mark major links with stable `data-launch-cta` attributes for smoke assertions.
-- Treat campaign pages as distribution surfaces, not evergreen SEO pages: include social metadata, but keep them out of sitemap entries and set `robots` to noindex/nofollow.
-- Add both desktop route/content checks and 375px mobile overflow checks in `test/smoke/smoke.spec.ts` whenever a new campaign page is introduced.
-- If a campaign page sets `og:image` to an `/og/*` slug, add the same slug to `src/routes/og.ts` and include it in the smoke `ogPages` list so social-preview routes stay regression-covered.
-
-## Structured Data Guardrail
-
-- For JSON-LD blocks, build URLs in variables first (for example with `publicUrl(baseUrl, '/...')`) and then pass those variables into `JSON.stringify(...)`.
-- Do not write placeholder-like values such as `"url": "${publicBaseUrl}/"` inside object literals; that ships literal `${...}` text to production and breaks structured data parsing.
-
-## Scanner Coverage Guardrail
-
-- When adding or removing supported analytics vendors, update the full scanner chain in one pass: `src/lib/stackScanner.ts` (`VENDOR_LABELS` + detection markers), `src/lib/migrationAssistant.ts` (`MIGRATION_STEPS`), scanner empty-state copy in `src/routes/tools.ts` and `src/routes/dashboard.ts`, plus `test/tools.test.ts` and `test/migration-assistant.test.ts`.
-- Keep snippet-verification fetch/parsing logic in `src/lib/stackScanner.ts` and reuse it from all scanner surfaces (`/tools/stack-scanner`, `/dashboard/sites/:id/migrate`, and `/dashboard/sites/:id/installation-status/snippet-check`) so SSRF guardrails and detection behavior do not drift.
-
-## Integration Guides Guardrail
-
-- When adding a new `/for/*` guide, update all linked surfaces in the same change: `src/routes/for.ts` (GUIDES + hub sections), `src/landing.ts` (public guide links), `src/index.ts` (`/sitemap.xml` paths/meta), and `ping-sitemap.sh` (`URLS_JSON` list).
-- For guide-page layout changes, extend `test/smoke/smoke.spec.ts` coverage in `integration guides are mobile-safe at 375px` so new guide routes are checked for horizontal overflow.
-- Keep desktop coverage in sync too: add the new route to `integration hub and selected guide pages load` so each new guide path is smoke-tested for route availability and key headings.
-
-## Comparison Pages Guardrail
-
-- When adding a new `/vs/*` page, update the full discoverability chain in one pass: `src/routes/vs.ts` (route + alternatives card list + shared comparison footer links), `src/index.ts` (`/sitemap.xml` paths/meta), and `ping-sitemap.sh` (`URLS_JSON` list).
-- Add at least one additional crawlable internal link outside `vs.ts` (for example `src/landing.ts` footer links or relevant `src/routes/blog.ts` comparison lists) so the new page is not orphaned for SEO.
-- Add smoke coverage in `test/smoke/smoke.spec.ts` for both route availability/content on desktop and 375px overflow safety on mobile whenever a new `/vs/*` page ships.
-
-## Technical Trust Pages Guardrail
-
-- For technical architecture/trust routes (for example `/how-it-works`), update the full chain in one pass: new route module + canonical/OG metadata, `src/routes/og.ts` slug mapping, `src/index.ts` sitemap paths/meta, and `ping-sitemap.sh` `URLS_JSON`.
-- Link those routes from both `src/landing.ts` and `src/routes/about.ts` so high-intent evaluators can reach them from top-level marketing and trust surfaces.
-- Add smoke coverage for route availability/content on desktop and 375px overflow safety on mobile when shipping new technical trust pages.
-
-## Migration Hub Guardrail
-
-- When adding or expanding public migration hubs (for example `/migrate`), update the full chain in one iteration: route content + structured data in `src/routes/migrate.ts`, `src/index.ts` sitemap paths/meta, and `ping-sitemap.sh` `URLS_JSON`.
-- Keep migration hubs connected to at least two existing crawlable surfaces outside the route module itself (for example `src/landing.ts`, `src/routes/for.ts`, or `src/routes/vs.ts`) so the page is discoverable without relying only on sitemap submission.
-- Add smoke coverage for new public migration surfaces in `test/smoke/smoke.spec.ts` for both route availability and 375px mobile overflow safety.
-- For vendor-specific guides under `/migrate/*`, add a matching cross-link from at least one existing relevant `/vs/*` or `/blog/*` surface, and include an explicit "what Beam does not replace" section to avoid overstating enterprise-reporting parity.
-
 ## Historical Import Guardrail
 
 - Keep import-source/status enums plus CSV-row parsing, coverage-window logic, and native-vs-imported merge behavior in `src/lib/historicalImports.ts`; downstream importers and analytics surfaces should reuse those helpers instead of re-implementing overlap rules.
@@ -146,23 +152,13 @@ npm run smoke:prod    # read-only checks against production (CI runs this after 
 - Implement vendor CSV upload handlers as site-scoped dashboard routes (`/dashboard/sites/:id/imports/<vendor>`), validate/parse before writing daily rows, and always persist failed attempts in `import_jobs` so migration UI can show actionable error history.
 - For multi-vendor import cards on `/dashboard/sites/:id/migrate`, include an explicit `import_source` query param in redirect flash state so success/failure banners render only on the relevant vendor section.
 
-## Local Dev / Wrangler Dev Gotchas
+## Sitemap Ping
 
-- The `routes` block in `wrangler.toml` causes wrangler dev to rewrite all request URLs to the route host (`beam.keylightdigital.dev`), which triggers the legacy-domain redirect middleware. The redirect middleware correctly skips when `c.req.url` starts with `http://` (local dev) vs `https://` (production via Cloudflare).
-- KV data persists across wrangler dev restarts via blob files in `.wrangler/state/v3/kv/`. Expired blobs are NOT evicted on restart — wrangler reloads them as active. Delete expired blobs manually before starting a fresh session if rate-limit tests are failing unexpectedly.
-- Playwright smoke tests with `reuseExistingServer: true` share KV state across test runs. The signup rate limit (5/IP/hour) accumulates in-session. If `signupAndGetSession` returns 429, kill wrangler dev, delete expired blobs, and restart.
-- UX audit tests live in `beam/test/smoke/ux-audit.spec.ts` — run with `npx playwright test test/smoke/ux-audit.spec.ts --project=desktop`.
+`npm run ping` submits every URL in `URLS_JSON` to IndexNow (Bing, Yandex). Expect HTTP 202. Google has no ping endpoint any more: submit the sitemap in [Search Console](https://search.google.com/search-console/sitemaps) when you add pages.
 
-## Public Pricing Copy Guardrail
+- The IndexNow key is `dde8c8bf4f6edbc168c2e6bab077f439`. It is public by design: the Worker serves it at `https://beam-privacy.com/dde8c8bf4f6edbc168c2e6bab077f439.txt`. It is set as the wrangler secret `INDEXNOW_KEY`, and `ping-sitemap.sh` falls back to the same value when `.env` does not set it.
+- The host submitted must be the one serving the key file, or IndexNow answers 403 `UserForbiddedToAccessSite`. The script derives host and sitemap from `PUBLIC_BASE_URL`, with `HOST` and `SITEMAP_URL` as overrides; keep it that way.
 
-- Keep current Beam plan copy aligned to `Free: 1 site / 50,000 pageviews` and `Pro: unlimited sites / 500,000 pageviews` across sitemap-backed public routes.
-- Protect this with `test/public-pricing-copy.test.ts`, which crawls sitemap URLs and fails on stale Beam-specific `5K/100K` phrases while allowing intentional historical references (currently `/changelog`).
-- For trust-alignment release stories, run both the local stale-copy regression test and a live production sitemap HTML sweep (excluding intentional historical pages like `/changelog`) before closing copy-fix work.
+## Repo History
 
-## Future: Repo Split
-
-Beam code should eventually be extracted into its own standalone repo (e.g. `scobb/beam` or `keylightdigital/beam`). Currently lives in `ralph-bootstrap/beam/` as a subdirectory. When splitting:
-- Use `git subtree split` or `git filter-repo` to preserve history
-- The standalone repo should have its own `CLAUDE.md`, `prd.json`, `progress.txt`
-- Update Cloudflare Workers deployment to point to the new repo
-- Archive the `ralph/beam` branch in this repo once extracted
+Beam was split out of `ralph-bootstrap/beam/` into this repo. The remote branch `ralph/beam` still holds over 100 commits that are not on `main`, some of them wanted, and production's database already has two of its migrations. Do not delete it.
