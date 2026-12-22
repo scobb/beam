@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { Env, AuthUser } from '../types'
 import { getPublicBaseUrl } from '../lib/publicUrl'
+import { VISITOR_ID_FROM_LABEL } from '../lib/visitorKey'
 
 const app = new Hono<{ Bindings: Env; Variables: { user: AuthUser } }>()
 
@@ -49,6 +50,16 @@ interface ChangelogGroup {
 }
 
 const CHANGELOG: ChangelogGroup[] = [
+  {
+    date: VISITOR_ID_FROM_LABEL,
+    entries: [
+      {
+        title: 'More accurate unique visitor counts',
+        description: 'From this date (UTC), unique visitors are counted with a one-way hash that changes every day, instead of by country, browser, and screen width. The old method merged many different people into one visitor, so visitor numbers will usually go up. Earlier dates are not recalculated, and pageviews are counted as before. While a range or its previous period includes both methods, dashboards show a note and hide visitor trends. <a href="/how-it-works#unique-visitors" class="text-indigo-600 hover:underline">How visitors are counted</a>.',
+        tag: 'Improvement',
+      },
+    ],
+  },
   {
     date: 'April 3, 2026',
     entries: [

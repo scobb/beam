@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { Env, AuthUser } from '../types'
 import { getPublicBaseUrl, publicUrl } from '../lib/publicUrl'
+import { VISITOR_ID_FROM_LABEL } from '../lib/visitorKey'
 
 const BEAM_SITE_ID_FALLBACK = 'dfa32f6b-0775-43df-a2c4-eb23787e5f03'
 
@@ -176,16 +177,19 @@ ${nav()}
       </div>
     </article>
 
-    <article class="rounded-2xl border border-gray-200 p-6">
+    <article id="unique-visitors" class="rounded-2xl border border-gray-200 p-6">
       <h2 class="text-2xl font-bold text-gray-900">Unique visitor estimation</h2>
       <p class="mt-3 text-gray-600">
-        Beam approximates daily unique visitors using non-PII tuples:
-        <code class="rounded bg-gray-100 px-2 py-0.5 text-xs">date + country + browser + screen_width</code>.
+        From ${VISITOR_ID_FROM_LABEL} (UTC), Beam counts each distinct daily visitor hash as one visitor. The hash is one-way and combines
+        <code class="rounded bg-gray-100 px-2 py-0.5 text-xs">IP address + User-Agent + site ID + random daily value</code>.
+        The IP address and User-Agent are used to compute it and are not stored with your analytics.
       </p>
       <ul class="mt-4 space-y-2 text-gray-700">
-        <li><span class="font-semibold">Daily reset:</span> the visitor key includes the date, so it changes every UTC day and nobody can be followed across days.</li>
-        <li><span class="font-semibold">No identity graph:</span> the model is for trend quality, not person-level tracking.</li>
-        <li><span class="font-semibold">Tradeoff:</span> counts are intentionally approximate to preserve privacy.</li>
+        <li><span class="font-semibold">Daily reset:</span> the random value changes every UTC day, so someone who comes back tomorrow counts again, and your analytics don't link the two visits.</li>
+        <li><span class="font-semibold">Can count too few:</span> people who share a network (one public IP address) and have identical browsers count as one visitor.</li>
+        <li><span class="font-semibold">Can count too many:</span> someone whose IP address or browser changes during the day, such as a phone moving from Wi-Fi to mobile data, counts twice.</li>
+        <li><span class="font-semibold">Not counted:</span> visits where the script is blocked or Do Not Track is on.</li>
+        <li><span class="font-semibold">Earlier dates:</span> before ${VISITOR_ID_FROM_LABEL}, Beam counted distinct combinations of date, country, browser, and screen width. That merged more people together, so counts were usually lower. Those dates are not recalculated. The rare visit without a hash is still counted the older way.</li>
       </ul>
     </article>
   </section>

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { app } from '../src/index'
 import { FIRST_TOUCH_COOKIE } from '../src/lib/attribution'
+import { VISITOR_ID_FROM_LABEL } from '../src/lib/visitorKey'
 
 /**
  * Claims buyers can check against reality: there is no free trial (checkout
@@ -114,5 +115,24 @@ test('IP claims are about analytics, and Sentry is disclosed as the exception', 
     const other = await page(path)
     assert.doesNotMatch(other, /IP addresses are never stored|the IP is never stored/i, path)
     assert.doesNotMatch(other, /never shared with third parties|sends no data to third parties/i, path)
+  }
+})
+
+test('pages that explain visitor counting describe the hash, its limits, and when it starts', async () => {
+  for (const path of ['/', '/how-it-works', '/blog/cookie-free-analytics-guide']) {
+    const html = await page(path)
+    assert.ok(html.includes(`From ${VISITOR_ID_FROM_LABEL}`) || html.includes(`from ${VISITOR_ID_FROM_LABEL}`), `${path}: start date`)
+    assert.match(html, /IP address/, path)
+    assert.match(html, /User-Agent/, path)
+    assert.match(html, /same network with identical browsers|share a network[^.]*identical browsers/, `${path}: undercount`)
+    assert.match(html, /IP address or browser changes during the day[^.]*counts twice/, `${path}: overcount`)
+    assert.match(html, /[Ee]arlier dates/, `${path}: history`)
+    // Backups can hold a day's random value for 30 days, and no estimate is exact.
+    assert.doesNotMatch(html, /nobody can be followed|we plan to use|counts stay exact|non-PII/i, path)
+  }
+  for (const path of ['/docs/api', '/changelog']) {
+    const html = await page(path)
+    assert.ok(html.includes(VISITOR_ID_FROM_LABEL), path)
+    assert.match(html, /not recalculated/, path)
   }
 })

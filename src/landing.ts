@@ -1,5 +1,6 @@
 import { PRO_ANNUAL_USD, PRO_MONTHLY_USD } from './lib/pricing'
 import { DEFAULT_PUBLIC_BASE_URL, publicHost, publicUrl } from './lib/publicUrl'
+import { VISITOR_ID_FROM_LABEL } from './lib/visitorKey'
 
 const BEAM_SITE_ID_FALLBACK = 'dfa32f6b-0775-43df-a2c4-eb23787e5f03'
 
@@ -378,7 +379,7 @@ export function landingPage(
             <span class="text-gray-400 group-open:rotate-180 transition-transform">&#9660;</span>
           </summary>
           <p class="mt-4 text-gray-500 text-sm leading-relaxed">
-            We estimate unique visitors by counting distinct combinations of date, country, browser family, and screen width. We also store a one-way visitor hash that changes every day and differs for every site, which we plan to use for more accurate counts. Beam sets no cookies on your site and never stores IP addresses in your analytics. Because the hash changes daily, nobody can be followed from one day to the next.
+            From ${VISITOR_ID_FROM_LABEL}, Beam counts daily visitor hashes. Each one is made from the visitor's IP address, browser User-Agent, your site's ID, and a random value that changes every day. Only the one-way hash is kept in your analytics, not the IP address, and it changes daily, so your analytics don't link a visitor from one day to the next. It's a close estimate, not an exact count: people on the same network with identical browsers count as one, and someone whose IP address or browser changes during the day counts twice. Earlier dates use a rougher estimate based on country, browser, and screen width. <a href="/how-it-works#unique-visitors" class="text-indigo-600 hover:underline">More detail</a>.
           </p>
         </details>
 

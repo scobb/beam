@@ -4,7 +4,7 @@ import { generateSiteInsights, SMALL_BASELINE, type SiteInsights } from './lib/i
 import { getPublicBaseUrl } from './lib/publicUrl'
 import { signUnsubscribe } from './routes/digest'
 import { deleteExpiredSalts } from './lib/visitorHash'
-import { PAGEVIEW_VISITOR_KEY_SQL } from './lib/visitorKey'
+import { PAGEVIEW_VISITOR_KEY_SQL, VISITOR_COUNT_CHANGE_NOTE, visitorCountsComparable } from './lib/visitorKey'
 
 const FROM_EMAIL = 'Beam <beam@keylightdigital.dev>'
 const RESEND_URL = 'https://api.resend.com/emails'
@@ -129,6 +129,7 @@ async function sendDigestEmail(
   topPages: TopPage[],
   topReferrers: TopReferrer[],
   siteInsights: SiteInsights,
+  uvComparable: boolean,
   quiet = false
 ): Promise<void> {
   const resendKey = env.RESEND_API_KEY
@@ -142,7 +143,8 @@ async function sendDigestEmail(
 
   const pvChange = changePhrase(thisWeekPv, lastWeekPv, 'last week')
   const pvColor = pctColor(thisWeekPv, lastWeekPv)
-  const uvChange = changePhrase(thisWeekUv, lastWeekUv, 'last week')
+  // No week-over-week visitor change while the two weeks are counted differently.
+  const uvChange = uvComparable ? changePhrase(thisWeekUv, lastWeekUv, 'last week') : ''
   const uvColor = pctColor(thisWeekUv, lastWeekUv)
 
   const topPagesRows = topPages.length > 0
@@ -213,10 +215,11 @@ async function sendDigestEmail(
               <td width="50%" style="padding:16px;background:#f9fafb;border-radius:8px;text-align:center">
                 <div style="font-size:32px;font-weight:700;color:#111827">${thisWeekUv.toLocaleString()}</div>
                 <div style="font-size:12px;color:#6b7280;margin-top:2px">Unique Visitors</div>
-                <div style="font-size:13px;font-weight:600;color:${uvColor};margin-top:4px">${uvChange}</div>
+                <div style="font-size:13px;font-weight:600;color:${uvColor};margin-top:4px">${uvChange || '&nbsp;'}</div>
               </td>
             </tr>
-          </table>
+          </table>${uvComparable ? '' : `
+          <p style="margin:12px 0 0;font-size:12px;color:#6b7280;line-height:1.5">${VISITOR_COUNT_CHANGE_NOTE}</p>`}
         </td></tr>
 
         ${quiet ? '' : `<!-- Top Pages -->
@@ -273,7 +276,7 @@ ${topReferrers.map(r => `  ${r.referrer || 'Direct'}: ${r.count.toLocaleString()
 
 ${insightsText}Last 7 days:
 - Pageviews: ${thisWeekPv.toLocaleString()} (${pvChange})
-- Unique Visitors: ${thisWeekUv.toLocaleString()} (${uvChange})
+- Unique Visitors: ${thisWeekUv.toLocaleString()}${uvComparable ? ` (${uvChange})` : `\n\n${VISITOR_COUNT_CHANGE_NOTE}`}
 
 ${detailText}View your full dashboard: ${dashUrl}
 
@@ -312,7 +315,7 @@ async function deliverDigest(
   )
 }
 
-async function sendMultiSiteDigestEmail(env: Env, user: DigestUser, sites: SiteWeek[]): Promise<void> {
+async function sendMultiSiteDigestEmail(env: Env, user: DigestUser, sites: SiteWeek[], uvComparable: boolean): Promise<void> {
   const baseUrl = getPublicBaseUrl(env)
   const secret = env.BEAM_JWT_SECRET ?? 'dev-secret-changeme'
   const unsubToken = await signUnsubscribe(user.id, secret)
@@ -331,7 +334,7 @@ async function sendMultiSiteDigestEmail(env: Env, user: DigestUser, sites: SiteW
             <tr>
               <td style="${cell}"><a href="${baseUrl}/dashboard/sites/${s.id}" style="color:#4f46e5;text-decoration:none">${escapeEmailHtml(s.name)}</a></td>
               <td style="${cell};text-align:right;color:#111827">${s.thisWeekPv.toLocaleString()} <span style="color:${pctColor(s.thisWeekPv, s.lastWeekPv)}">${cellChange(s.thisWeekPv, s.lastWeekPv)}</span></td>
-              <td style="${cell};text-align:right;color:#111827">${s.thisWeekUv.toLocaleString()} <span style="color:${pctColor(s.thisWeekUv, s.lastWeekUv)}">${cellChange(s.thisWeekUv, s.lastWeekUv)}</span></td>
+              <td style="${cell};text-align:right;color:#111827">${s.thisWeekUv.toLocaleString()}${uvComparable ? ` <span style="color:${pctColor(s.thisWeekUv, s.lastWeekUv)}">${cellChange(s.thisWeekUv, s.lastWeekUv)}</span>` : ''}</td>
               <td style="${cell};padding-left:12px;color:#6b7280">${escapeEmailHtml(topSource(s))}</td>
             </tr>`).join('')
   const th = 'padding:0 0 6px;font-size:11px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:0.05em'
@@ -366,7 +369,8 @@ async function sendMultiSiteDigestEmail(env: Env, user: DigestUser, sites: SiteW
         </td></tr>
         <tr><td style="padding:16px 32px 24px;border-top:1px solid #f3f4f6;text-align:center">
           <p style="margin:0;font-size:12px;color:#9ca3af">
-            Sites with no pageviews in the last two weeks are left out.<br>
+            Sites with no pageviews in the last two weeks are left out.<br>${uvComparable ? '' : `
+            ${VISITOR_COUNT_CHANGE_NOTE}<br>`}
             <a href="${unsubUrl}" style="color:#6366f1;text-decoration:underline">Unsubscribe from weekly digests</a>
           </p>
         </td></tr>
@@ -380,9 +384,9 @@ async function sendMultiSiteDigestEmail(env: Env, user: DigestUser, sites: SiteW
 
 ${totalThis.toLocaleString()} pageviews in the last 7 days (${changePhrase(totalThis, totalLast, 'the previous 7 days', 'in the previous 7 days')})
 
-${ranked.map(s => `${s.name}: ${s.thisWeekPv.toLocaleString()} pageviews (${pctChange(s.thisWeekPv, s.lastWeekPv)}), ${s.thisWeekUv.toLocaleString()} visitors (${pctChange(s.thisWeekUv, s.lastWeekUv)}), top source ${topSource(s)}`).join('\n')}
+${ranked.map(s => `${s.name}: ${s.thisWeekPv.toLocaleString()} pageviews (${pctChange(s.thisWeekPv, s.lastWeekPv)}), ${s.thisWeekUv.toLocaleString()} visitors${uvComparable ? ` (${pctChange(s.thisWeekUv, s.lastWeekUv)})` : ''}, top source ${topSource(s)}`).join('\n')}
 
-Sites with no pageviews in the last two weeks are left out.
+Sites with no pageviews in the last two weeks are left out.${uvComparable ? '' : `\n${VISITOR_COUNT_CHANGE_NOTE}`}
 View your dashboard: ${dashUrl}
 
 ---
@@ -529,6 +533,7 @@ async function runWeeklyDigests(env: Env, now: Date): Promise<void> {
   const thisWeekStart = isoDateOffset(now, 7)
   const lastWeekStart = isoDateOffset(now, 14)
   const nowISO = now.toISOString()
+  const uvComparable = visitorCountsComparable(lastWeekStart, nowISO)
 
   // Get all users with at least one site who haven't opted out
   const usersResult = await env.DB.prepare(`
@@ -604,7 +609,7 @@ async function runWeeklyDigests(env: Env, now: Date): Promise<void> {
     // One email per user. Per-site emails would have sent the paying customer
     // 19 every Monday; several sites get one summary table instead.
     if (active.length > 1) {
-      await sendMultiSiteDigestEmail(env, user, active)
+      await sendMultiSiteDigestEmail(env, user, active, uvComparable)
       continue
     }
 
@@ -612,7 +617,7 @@ async function runWeeklyDigests(env: Env, now: Date): Promise<void> {
 
     if (site.thisWeekPv < QUIET_WEEK_PAGEVIEWS && site.lastWeekPv < QUIET_WEEK_PAGEVIEWS) {
       await sendDigestEmail(env, user, site.name, site.id, site.thisWeekPv, site.lastWeekPv,
-        site.thisWeekUv, site.lastWeekUv, [], [], { enoughData: false, historyDays: 0, rangeLabel: '', insights: [] }, true)
+        site.thisWeekUv, site.lastWeekUv, [], [], { enoughData: false, historyDays: 0, rangeLabel: '', insights: [] }, uvComparable, true)
       continue
     }
 
@@ -650,7 +655,8 @@ async function runWeeklyDigests(env: Env, now: Date): Promise<void> {
       site.lastWeekUv,
       topPagesResult.results ?? [],
       site.topReferrers,
-      siteInsights
+      siteInsights,
+      uvComparable
     )
   }
 }
