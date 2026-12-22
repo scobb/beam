@@ -1,6 +1,9 @@
 # Plan: salted-hash unique visitors
 
-Status: proposed, 2026-12-04. Implementer: Claude (agent), owner approves each phase.
+Status: hashes written since 2026-12-05; phase 4 (the read-side switch) takes effect on `VISITOR_ID_FROM`
+in `src/lib/visitorKey.ts`. That constant is the only place the date is set. It
+must be a UTC day that hasn't started when it deploys. The rest of this document
+is the original plan from 2026-12-04.
 Blocks: the saasbrowser.com reply on unique-visitor accuracy (held until phase 4 ships).
 
 ## Goal
@@ -139,8 +142,8 @@ not vitest), typecheck, and the desktop smoke tests before each merge.
    gives the real size of the jump for each customer.
 3. **Copy + customer notice (owner sends).** Draft the new wording for
    `src/routes/legal.ts`, `/how-it-works`, the landing FAQ and the blog
-   paragraph (see below). Draft the email to the paying customer
-   (endorphin.tours) with their measured ratio. The owner reviews and sends.
+   paragraph (see below). Draft the email to the customers
+   with their measured ratio. The owner reviews and sends.
 4. **Flip the read side.** Set `VISITOR_ID_FROM`, switch the keys and the
    digest, and ship the copy in the same PR. Add a changelog entry. Verify
    with the prod-safe smoke subset (see `feedback_postdeploy-checks-programmatic`
@@ -179,8 +182,8 @@ owner before phase 1 merges.
 - Visitor counts go up from `VISITOR_ID_FROM` onward, and history stays on the
   old key. That shows as a step up on charts on the cutover date. Annotate it
   in the changelog and the customer email.
-- endorphin.tours: all pageviews are on `/`, so PR #11 didn't change their
-  numbers. This change will. Phase 2 measures by how much.
+- Sites whose pageviews are all on `/` weren't affected by PR #11. This change
+  will affect them. Phase 2 measures by how much.
 - Known limits, to state honestly afterwards:
   - **Overcount:** people on mobile networks whose IP changes during the day,
     and anyone who switches devices or browsers.
