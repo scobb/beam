@@ -1,0 +1,12 @@
+# Local development secrets for `npm run dev`. Copy to .dev.vars (gitignored).
+# Never use production values or live Stripe keys here.
+
+# Signs login sessions. Any long random string, e.g. from `openssl rand -hex 32`.
+BEAM_JWT_SECRET=replace-with-a-random-string
+
+# Optional: only for testing checkout. Test-mode keys only.
+# STRIPE_SECRET_KEY=sk_test_...
+# STRIPE_WEBHOOK_SECRET=whsec_...
+
+# Optional: sends real email, so leave unset unless you are testing email.
+# RESEND_API_KEY=re_...

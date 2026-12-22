@@ -96,37 +96,27 @@ npm run deploy
 
 ### Environment Variables
 
-Create a `.dev.vars` file (for local dev) or set Worker secrets (for production):
+For local development, copy `.dev.vars.example` to `.dev.vars`. For a deployment, set each one with `npx wrangler secret put <NAME>`:
 
-```
-STRIPE_SECRET_KEY=sk_...
-RESEND_API_KEY=re_...
-SESSION_SECRET=<random 32+ char string>
-SENTRY_DSN=https://...@sentry.io/...   # optional
-```
+| Name | Required | Purpose |
+|------|----------|---------|
+| `BEAM_JWT_SECRET` | Yes | Signs login sessions. Use a long random string, such as the output of `openssl rand -hex 32`. |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | For billing | Checkout and subscription updates |
+| `RESEND_API_KEY` | For email | Password resets, alerts and digests |
+| `SENTRY_DSN` | No | Error monitoring |
+
+**Set `BEAM_JWT_SECRET` before you deploy.** Without it, Beam signs sessions with a default value that is visible in this repo, and anyone could forge a login.
 
 ## API
 
-### Track a pageview
+Pageviews are recorded by the tracking script, which posts to `/api/collect`. Pro accounts can read their stats with an API key:
 
-```
-POST /track
-Content-Type: application/json
-
-{
-  "siteId": "your-site-id",
-  "path": "/blog/post-1",
-  "referrer": "https://twitter.com",
-  "screenWidth": 1440
-}
+```bash
+curl "https://beam-privacy.com/api/v1/sites/YOUR_SITE_ID/stats?range=7d" \
+  -H "Authorization: Bearer beam_your_api_key_here"
 ```
 
-### Get analytics (authenticated)
-
-```
-GET /api/stats?siteId=your-site-id&period=7d
-Authorization: Bearer <session-token>
-```
+`GET /api/v1/sites` lists your sites, and `GET /api/v1/sites/:id/events` returns custom events. `range` is `today`, `7d` or `30d`. Full reference: [beam-privacy.com/docs/api](https://beam-privacy.com/docs/api).
 
 ## Pricing
 
@@ -153,7 +143,7 @@ Each example includes "Run in 2 minutes" instructions.
 
 ## Contributing
 
-Issues and PRs welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) if one exists, otherwise open an issue first for larger changes.
+Issues and PRs welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), and open an issue first for larger changes.
 
 ---
 
