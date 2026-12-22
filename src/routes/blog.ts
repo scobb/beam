@@ -1,6 +1,7 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import type { Env, AuthUser } from '../types'
 import { getPublicBaseUrl, publicHost } from '../lib/publicUrl'
+import { FREE_LIMITS_SENTENCE, PAGE_COUNTING_PLAIN_SITES, PAGE_COUNTING_RULE } from '../lib/trackingFacts'
 
 const app = new Hono<{ Bindings: Env; Variables: { user: AuthUser } }>()
 
@@ -23,7 +24,7 @@ function footer(): string {
   <footer class="border-t border-gray-100 py-10">
     <div class="max-w-3xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-gray-400">
       <span>&copy; ${new Date().getFullYear()} Keylight Digital LLC. All rights reserved.</span>
-      <div class="flex items-center gap-6">
+      <div class="flex flex-wrap items-center justify-center md:justify-end gap-x-6 gap-y-2">
         <a href="/about" class="hover:text-gray-600">About</a>
         <a href="/changelog" class="hover:text-gray-600">Changelog</a>
         <a href="/privacy" class="hover:text-gray-600">Privacy</a>
@@ -67,7 +68,7 @@ const POSTS = [
     slug: 'nextjs-privacy-analytics',
     title: 'Privacy Analytics for Next.js Apps: A Complete Setup Guide',
     date: '2026-04-03',
-    excerpt: 'How to add GDPR-compliant, cookie-free analytics to your Next.js app — covering both the Pages Router and App Router, CSP headers, and dynamic route tracking.',
+    excerpt: 'How to add GDPR-compliant, cookie-free analytics to your Next.js app — covering both the Pages Router and App Router, CSP headers, and which page changes are counted.',
     author: 'Keylight Digital',
   },
   {
@@ -84,7 +85,21 @@ const POSTS = [
     excerpt: 'beamanalytics.io announced it will shut down on September 1, 2026. Here\'s an honest look at your migration options — Plausible, Fathom, Umami, Simple Analytics, and Beam — with practical trade-offs to help you decide.',
     author: 'Keylight Digital',
   },
-]
+] as const
+
+type BlogPost = (typeof POSTS)[number]
+type BlogContext = Context<{ Bindings: Env; Variables: { user: AuthUser } }>
+
+/**
+ * Serves a post at /blog/<slug>. The URL, title, canonical link and structured
+ * data all come from the one POSTS entry with that slug, so reordering or adding
+ * posts can't put a page under another article's name.
+ */
+function postPage(slug: BlogPost['slug'], render: (c: BlogContext, post: BlogPost) => Response | Promise<Response>): void {
+  const post = POSTS.find((p) => p.slug === slug)
+  if (!post) throw new Error(`No blog post with slug ${slug}`)
+  app.get(`/blog/${slug}`, (c) => render(c, post))
+}
 
 // ─── Blog Index ──────────────────────────────────────────────────────────────
 
@@ -135,10 +150,9 @@ app.get('/blog', (c) => {
 
 // ─── Blog Post: Cookie-Free Analytics Guide ───────────────────────────────────
 
-app.get('/blog/cookie-free-analytics-guide', (c) => {
+postPage('cookie-free-analytics-guide', (c, post) => {
   const baseUrl = getPublicBaseUrl(c.env)
   const BEAM_SITE_ID = c.env.BEAM_SELF_SITE_ID ?? 'dfa32f6b-0775-43df-a2c4-eb23787e5f03'
-  const post = POSTS[0]!
   const jsonLd = JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'Article',
@@ -223,7 +237,7 @@ app.get('/blog/cookie-free-analytics-guide', (c) => {
         <ul class="list-disc pl-6 space-y-2">
           <li><strong>Server-side logging:</strong> Parse your web server access logs. No JavaScript required — you get data even for users with JS disabled. Downside: requires server access and log infrastructure; can't capture single-page app navigation.</li>
           <li><strong>Fingerprinting:</strong> Combine browser characteristics (user agent, screen resolution, fonts, etc.) into a fingerprint. This is technically cookie-free but still identifies individuals — regulators treat it the same as cookies under GDPR. Avoid it.</li>
-          <li><strong>Aggregated beacon tracking:</strong> A tiny JS snippet sends a small JSON payload (path, referrer, screen width, language) to an analytics endpoint on each pageview. No persistent ID is generated. The server counts traffic in aggregate. This is the approach used by <a href="/signup" class="text-indigo-600 hover:text-indigo-700">Beam</a>, Plausible, and Fathom.</li>
+          <li><strong>Aggregated beacon tracking:</strong> A tiny JS snippet sends a small JSON payload (path, referrer, screen width, language) to an analytics endpoint each time a page loads. No persistent ID is generated. The server counts traffic in aggregate. This is the approach used by <a href="/signup" class="text-indigo-600 hover:text-indigo-700">Beam</a>, Plausible, and Fathom.</li>
         </ul>
         <p>
           The aggregated beacon approach is the sweet spot: you get accurate, real-time data without touching GDPR consent requirements.
@@ -240,7 +254,7 @@ app.get('/blog/cookie-free-analytics-guide', (c) => {
           Beam is built on Cloudflare's edge network — Workers, D1, and KV — which gives us a dramatically lower cost basis. We pass those savings to users: a free tier that covers most small sites (1 site, 50,000 pageviews/month), and a Pro plan at $9/month that covers unlimited sites up to 500,000 pageviews/month.
         </p>
         <p>
-          The tracking script is under 2KB. There are no cookies, no consent banners, no data sold to advertisers, and no tracking of users across sites. It works with ad blockers (when self-hosted or proxied) and is fully GDPR compliant.
+          The tracking script is under 2KB. There are no cookies, no consent banners, no data sold to advertisers, and no tracking of users across sites. It is fully GDPR compliant.
         </p>
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">How to Switch in Under 5 Minutes</h2>
@@ -272,10 +286,9 @@ app.get('/blog/cookie-free-analytics-guide', (c) => {
 
 // ─── Blog Post: Add Analytics in 5 Minutes ───────────────────────────────────
 
-app.get('/blog/add-analytics-in-5-minutes', (c) => {
+postPage('add-analytics-in-5-minutes', (c, post) => {
   const baseUrl = getPublicBaseUrl(c.env)
   const BEAM_SITE_ID = c.env.BEAM_SELF_SITE_ID ?? 'dfa32f6b-0775-43df-a2c4-eb23787e5f03'
-  const post = POSTS[1]!
   const jsonLd = JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'Article',
@@ -380,23 +393,19 @@ app.get('/blog/add-analytics-in-5-minutes', (c) => {
 &lt;/html&gt;</code></pre>
 
         <h3 class="text-lg font-bold text-gray-900 mt-8">React</h3>
-<pre class="bg-gray-950 text-gray-100 rounded-2xl p-5 overflow-x-auto text-sm"><code>import { useEffect } from 'react'
-
-export function AppShell() {
-  useEffect(() =&gt; {
-    const script = document.createElement('script')
-    script.defer = true
-    script.src = '${baseUrl}/js/beam.js'
-    script.dataset.siteId = 'YOUR_SITE_ID'
-    document.head.appendChild(script)
-
-    return () =&gt; {
-      script.remove()
-    }
-  }, [])
-
-  return &lt;App /&gt;
-}</code></pre>
+        <p>
+          For a Vite or similar single-page app, add Beam to the <code class="bg-gray-100 px-1 rounded text-sm">index.html</code> at the root of your project, not to a component:
+        </p>
+<pre class="bg-gray-950 text-gray-100 rounded-2xl p-5 overflow-x-auto text-sm"><code>&lt;!-- index.html --&gt;
+&lt;head&gt;
+  &lt;meta charset="UTF-8" /&gt;
+  &lt;title&gt;My App&lt;/title&gt;
+  &lt;script
+    defer
+    src="${baseUrl}/js/beam.js"
+    data-site-id="YOUR_SITE_ID"&gt;
+  &lt;/script&gt;
+&lt;/head&gt;</code></pre>
 
         <h3 class="text-lg font-bold text-gray-900 mt-8">Next.js</h3>
 <pre class="bg-gray-950 text-gray-100 rounded-2xl p-5 overflow-x-auto text-sm"><code>import Script from 'next/script'
@@ -441,9 +450,14 @@ add_action('wp_head', 'beam_analytics_script');</code></pre>
   data-site-id="YOUR_SITE_ID"&gt;
 &lt;/script&gt;</code></pre>
 
+        <h2 class="text-xl font-bold text-gray-900 mt-10">What Beam Counts</h2>
+        <p>
+          ${PAGE_COUNTING_RULE} ${PAGE_COUNTING_PLAIN_SITES} React Router, <code class="bg-gray-100 px-1 rounded text-sm">next/link</code> and Astro's <code class="bg-gray-100 px-1 rounded text-sm">ClientRouter</code> change pages without a reload, so on those sites Beam counts the page a visitor lands on but not the pages they click through to. The <a href="/for" class="text-indigo-600 hover:text-indigo-700">setup guides</a> show how to count specific links.
+        </p>
+
         <h2 class="text-xl font-bold text-gray-900 mt-10">Step 4: Verify That Data Is Arriving</h2>
         <p>
-          After you install the script, open your site in a new tab and load a few pages. Then return to Beam and open your site analytics view. You should see pageviews appear quickly, along with top pages, referrers, countries, browsers, and device breakdowns.
+          After you install the script, open your site in a new tab and load a few pages by typing their addresses. Then return to Beam and open your site analytics view. You should see pageviews appear quickly, along with top pages, referrers, countries, browsers, and device breakdowns.
         </p>
         <p>
           If nothing appears, the usual causes are straightforward: the snippet is missing from the rendered page, the <code class="bg-gray-100 px-1 rounded text-sm">data-site-id</code> is wrong, or the script is only included on one template instead of the shared layout. A quick browser source check usually catches the problem in under a minute.
@@ -454,7 +468,7 @@ add_action('wp_head', 'beam_analytics_script');</code></pre>
           The immediate value is clarity. You can see whether your launch post is working, which docs page attracts attention, which referrers actually send traffic, and whether your free-to-paid funnel is improving over time. You do not need a warehouse project to get that signal. For most teams, a focused dashboard is a better operational tool than a sprawling analytics suite.
         </p>
         <p>
-          Beam's free tier covers one site and up to 50,000 pageviews per month, which is enough for many small products, blogs, and portfolios. If you outgrow that, Pro is $9 per month. That keeps the tool accessible for developers who care about privacy but do not want to self-host or justify a much higher SaaS bill.
+          Beam's free tier covers one site and up to 50,000 pageviews per month, which is enough for many small products, blogs, and portfolios. ${FREE_LIMITS_SENTENCE} If you outgrow that, Pro is $9 per month. That keeps the tool accessible for developers who care about privacy but do not want to self-host or justify a much higher SaaS bill.
         </p>
 
         <div class="bg-indigo-50 rounded-xl p-6 mt-10">
@@ -476,11 +490,10 @@ add_action('wp_head', 'beam_analytics_script');</code></pre>
 
 // ─── Blog Post: Privacy Analytics for Next.js Apps ───────────────────────────
 
-app.get('/blog/nextjs-privacy-analytics', (c) => {
+postPage('nextjs-privacy-analytics', (c, post) => {
   const baseUrl = getPublicBaseUrl(c.env)
   const baseHost = publicHost(baseUrl)
   const BEAM_SITE_ID = c.env.BEAM_SELF_SITE_ID ?? 'dfa32f6b-0775-43df-a2c4-eb23787e5f03'
-  const post = POSTS[2]!
   const jsonLd = JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'Article',
@@ -536,14 +549,14 @@ app.get('/blog/nextjs-privacy-analytics', (c) => {
           But Google Analytics has a surprisingly poor fit with the Next.js architecture, and it comes with legal and performance costs that aren't always obvious upfront. This guide covers why privacy-first analytics like <a href="/signup" class="text-indigo-600 hover:text-indigo-700">Beam</a> are a better default for Next.js apps, and exactly how to integrate them with both the Pages Router and the App Router.
         </p>
 
-        <h2 class="text-xl font-bold text-gray-900 mt-10">The Problems with Google Analytics in Next.js</h2>
+        <h2 class="text-xl font-bold text-gray-900 mt-10">Google Analytics in Next.js: What to Weigh</h2>
 
         <h3 class="text-lg font-semibold text-gray-900 mt-8">1. Hydration and the Single-Page App Problem</h3>
         <p>
-          Next.js apps are SPAs after the initial load. The browser doesn't trigger a full page reload on client-side navigation — it just swaps content. Traditional GA snippets track pageviews by listening for the browser's load event, which only fires on the first visit. Every subsequent navigation in your Next.js app is invisible to a naive GA setup.
+          Next.js apps are SPAs after the initial load. The browser doesn't trigger a full page reload on client-side navigation — it just swaps content. An analytics script that only runs when a page loads sees the first page of a visit and none of the clicks after it.
         </p>
         <p>
-          The fix involves hooking into Next.js's router events (<code class="bg-gray-100 px-1 rounded text-sm">routeChangeComplete</code> in the Pages Router, or intercepting the native History API in the App Router). This works, but it's boilerplate you need to maintain, and it breaks whenever Next.js changes its routing internals. Beam's script handles single-page app navigation automatically — no custom router integration required.
+          GA4 has a setting that counts pages from browser history changes, so it is ahead of Beam here. <a href="#what-beam-counts" class="text-indigo-600 hover:text-indigo-700">What Beam counts</a>, below, explains what Beam misses. If you need every in-app page change counted, that is a reason to choose another tool.
         </p>
 
         <h3 class="text-lg font-semibold text-gray-900 mt-8">2. Content Security Policy Conflicts</h3>
@@ -564,7 +577,7 @@ app.get('/blog/nextjs-privacy-analytics', (c) => {
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">Setting Up Beam in the Pages Router</h2>
         <p>
-          The Pages Router uses a custom <code class="bg-gray-100 px-1 rounded text-sm">_app.tsx</code> (or <code class="bg-gray-100 px-1 rounded text-sm">_app.js</code>) file as the root component that wraps every page. This is the right place to add the Beam script so it loads on every page load and client-side navigation.
+          The Pages Router uses a custom <code class="bg-gray-100 px-1 rounded text-sm">_app.tsx</code> (or <code class="bg-gray-100 px-1 rounded text-sm">_app.js</code>) file as the root component that wraps every page. This is the right place to add the Beam script so it loads whichever page a visitor opens first.
         </p>
 
         <h3 class="text-lg font-semibold text-gray-900 mt-8">Using the Next.js Script Component</h3>
@@ -589,14 +602,6 @@ export default function App({ Component, pageProps }: AppProps) {
 }</code></pre>
         <p>
           Replace <code class="bg-gray-100 px-1 rounded text-sm">YOUR_SITE_ID</code> with the site ID from your Beam dashboard. The <code class="bg-gray-100 px-1 rounded text-sm">afterInteractive</code> strategy loads the script after the page becomes interactive — ideal for analytics that shouldn't block rendering.
-        </p>
-
-        <h3 class="text-lg font-semibold text-gray-900 mt-8">Tracking Dynamic Route Changes</h3>
-        <p>
-          Beam's script automatically listens for <code class="bg-gray-100 px-1 rounded text-sm">pushState</code> and <code class="bg-gray-100 px-1 rounded text-sm">replaceState</code> calls to detect client-side navigation. This means dynamic route changes in <code class="bg-gray-100 px-1 rounded text-sm">/pages/[slug].tsx</code>, <code class="bg-gray-100 px-1 rounded text-sm">/pages/products/[id].tsx</code>, and similar patterns are tracked automatically without any extra configuration.
-        </p>
-        <p>
-          If you want to verify tracking is working, open your browser's DevTools Network tab and navigate between pages. You should see <code class="bg-gray-100 px-1 rounded text-sm">POST /api/collect</code> requests to Beam on each navigation.
         </p>
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">Setting Up Beam in the App Router</h2>
@@ -646,6 +651,26 @@ NEXT_PUBLIC_BEAM_SITE_ID=your-site-id-here</code></pre>
           Variables prefixed with <code class="bg-gray-100 px-1 rounded text-sm">NEXT_PUBLIC_</code> are inlined into the client bundle at build time, so they're available in both Server Components and Client Components.
         </p>
 
+        <h2 id="what-beam-counts" class="text-xl font-bold text-gray-900 mt-10">What Beam Counts in a Next.js App</h2>
+        <p>
+          ${PAGE_COUNTING_RULE} This is the same in both routers, and for dynamic routes such as <code class="bg-gray-100 px-1 rounded text-sm">/blog/[slug]</code>.
+        </p>
+        <ul class="list-disc pl-6 space-y-2">
+          <li><strong>Counted:</strong> the page a visitor lands on, reloads, and plain <code class="bg-gray-100 px-1 rounded text-sm">&lt;a href&gt;</code> links.</li>
+          <li><strong>Not counted:</strong> pages opened with <code class="bg-gray-100 px-1 rounded text-sm">next/link</code> or <code class="bg-gray-100 px-1 rounded text-sm">router.push()</code>.</li>
+        </ul>
+        <p>
+          So landing pages and traffic sources are reliable, but total pageviews and Top Pages will be low for pages people reach by clicking around. To count visits through a particular link, make it a plain link:
+        </p>
+<pre class="bg-gray-950 text-gray-100 rounded-2xl p-5 overflow-x-auto text-sm"><code>// Not counted
+&lt;Link href="/pricing"&gt;Pricing&lt;/Link&gt;
+
+// Counted, because the page loads in full
+&lt;a href="/pricing"&gt;Pricing&lt;/a&gt;</code></pre>
+        <p>
+          The trade-off is a slower page change, and the Next.js lint rules may flag the plain link. Use it only for the pages you most need to measure.
+        </p>
+
         <h2 class="text-xl font-bold text-gray-900 mt-10">Configuring CSP Headers in next.config.js</h2>
         <p>
           If you use Content Security Policy headers, you'll need to allow the Beam script and its collection endpoint. Add these to your <code class="bg-gray-100 px-1 rounded text-sm">next.config.js</code>:
@@ -684,9 +709,9 @@ module.exports = {
         </p>
         <ol class="list-decimal pl-6 space-y-2">
           <li>Open your Next.js app in a browser.</li>
-          <li>Navigate to a few different pages (including dynamic routes like <code class="bg-gray-100 px-1 rounded text-sm">/blog/my-post</code>).</li>
+          <li>Open a few different pages by typing their addresses or reloading (including dynamic routes like <code class="bg-gray-100 px-1 rounded text-sm">/blog/my-post</code>).</li>
           <li>Open your <a href="/signup" class="text-indigo-600 hover:text-indigo-700">Beam dashboard</a> — you should see pageviews appearing in real time, with the correct paths shown for each route.</li>
-          <li>Check the Top Pages breakdown to confirm dynamic routes (e.g., <code class="bg-gray-100 px-1 rounded text-sm">/blog/my-post</code>, <code class="bg-gray-100 px-1 rounded text-sm">/products/42</code>) are tracked individually.</li>
+          <li>Check the Top Pages breakdown to confirm dynamic routes (e.g., <code class="bg-gray-100 px-1 rounded text-sm">/blog/my-post</code>, <code class="bg-gray-100 px-1 rounded text-sm">/products/42</code>) are listed separately.</li>
         </ol>
 
         <h2 class="text-xl font-bold text-gray-900 mt-10">Comparing Your Options</h2>
@@ -719,10 +744,9 @@ module.exports = {
 
 // ─── Blog Post: Google Analytics Alternatives 2026 ───────────────────────────
 
-app.get('/blog/google-analytics-alternatives-2026', (c) => {
+postPage('google-analytics-alternatives-2026', (c, post) => {
   const baseUrl = getPublicBaseUrl(c.env)
   const BEAM_SITE_ID = c.env.BEAM_SELF_SITE_ID ?? 'dfa32f6b-0775-43df-a2c4-eb23787e5f03'
-  const post = POSTS.find(p => p.slug === 'google-analytics-alternatives-2026')!
   const jsonLd = JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'Article',
@@ -799,11 +823,11 @@ app.get('/blog/google-analytics-alternatives-2026', (c) => {
               <tr class="bg-indigo-50">
                 <td class="px-4 py-3 font-semibold text-indigo-700">Beam</td>
                 <td class="px-4 py-3">Free / $9/mo</td>
+                <td class="px-4 py-3 text-center">Yes (MIT)</td>
                 <td class="px-4 py-3 text-center">✓</td>
                 <td class="px-4 py-3 text-center">✓</td>
                 <td class="px-4 py-3 text-center">✓</td>
-                <td class="px-4 py-3 text-center">✓</td>
-                <td class="px-4 py-3 text-center">✓</td>
+                <td class="px-4 py-3 text-center text-gray-400">Not supported</td>
               </tr>
               <tr>
                 <td class="px-4 py-3 font-semibold text-gray-800">Plausible</td>
@@ -1037,10 +1061,9 @@ app.get('/blog/google-analytics-alternatives-2026', (c) => {
 
 // ─── Blog Post: beamanalytics.io Shutdown Migration Guide ────────────────────
 
-app.get('/blog/beam-analytics-shutdown-migration-guide', (c) => {
+postPage('beam-analytics-shutdown-migration-guide', (c, post) => {
   const baseUrl = getPublicBaseUrl(c.env)
   const BEAM_SITE_ID = c.env.BEAM_SELF_SITE_ID ?? 'dfa32f6b-0775-43df-a2c4-eb23787e5f03'
-  const post = POSTS.find(p => p.slug === 'beam-analytics-shutdown-migration-guide')!
   const jsonLd = JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'Article',
@@ -1204,8 +1227,8 @@ app.get('/blog/beam-analytics-shutdown-migration-guide', (c) => {
                 <td class="px-4 py-3 font-semibold text-indigo-700">Beam</td>
                 <td class="px-4 py-3">Free / $9/mo</td>
                 <td class="px-4 py-3 text-center">✓</td>
-                <td class="px-4 py-3 text-center">✓</td>
-                <td class="px-4 py-3 text-center">✓</td>
+                <td class="px-4 py-3 text-center">Yes (MIT)</td>
+                <td class="px-4 py-3 text-center text-gray-400">Not supported</td>
                 <td class="px-4 py-3 text-center">✓</td>
               </tr>
               <tr>
@@ -1288,10 +1311,9 @@ app.get('/blog/beam-analytics-shutdown-migration-guide', (c) => {
 
 // ─── Blog Post: Why We Built a Plausible Alternative ─────────────────────────
 
-app.get('/blog/plausible-alternative', (c) => {
+postPage('plausible-alternative', (c, post) => {
   const baseUrl = getPublicBaseUrl(c.env)
   const BEAM_SITE_ID = c.env.BEAM_SELF_SITE_ID ?? 'dfa32f6b-0775-43df-a2c4-eb23787e5f03'
-  const post = POSTS.find(p => p.slug === 'plausible-alternative')!
   const jsonLd = JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'Article',
@@ -1383,7 +1405,7 @@ app.get('/blog/plausible-alternative', (c) => {
         </p>
         <ul class="list-disc pl-6 space-y-2">
           <li><strong>Revenue tracking.</strong> Plausible supports ecommerce revenue attribution. Beam does not have a native revenue dimension.</li>
-          <li><strong>Funnels.</strong> Plausible's growth plan includes conversion funnels. Beam has goal/conversion tracking but not visual funnel reports.</li>
+          <li><strong>Funnels.</strong> Plausible's Business plan includes conversion funnels. Beam has goal/conversion tracking but not visual funnel reports.</li>
           <li><strong>User segments and cohorts.</strong> Plausible's higher plans allow filtering and segmentation by custom properties. Beam's filtering is simpler.</li>
           <li><strong>EU data residency guarantee.</strong> Plausible explicitly operates on EU infrastructure. Beam runs on Cloudflare Workers, which distributes compute globally — that's a trade-off some teams care about.</li>
           <li><strong>Integrations.</strong> Plausible has more documented integrations with third-party platforms. Beam's integration guides cover the most common cases but not everything.</li>
@@ -1437,7 +1459,7 @@ app.get('/blog/plausible-alternative', (c) => {
               </tr>
               <tr class="bg-gray-50">
                 <td class="border border-gray-200 px-4 py-3 text-gray-700">Open source</td>
-                <td class="border border-gray-200 px-4 py-3 text-center text-red-500">No</td>
+                <td class="border border-gray-200 px-4 py-3 text-center text-green-600">Yes (MIT)</td>
                 <td class="border border-gray-200 px-4 py-3 text-center text-green-600">✓ (AGPL-3.0)</td>
               </tr>
               <tr>
@@ -1463,21 +1485,21 @@ app.get('/blog/plausible-alternative', (c) => {
               <tr>
                 <td class="border border-gray-200 px-4 py-3 text-gray-700">Funnels</td>
                 <td class="border border-gray-200 px-4 py-3 text-center text-red-500">No</td>
-                <td class="border border-gray-200 px-4 py-3 text-center text-green-600">✓ (Growth plan)</td>
+                <td class="border border-gray-200 px-4 py-3 text-center text-green-600">✓ (Business plan)</td>
               </tr>
               <tr class="bg-gray-50">
-                <td class="border border-gray-200 px-4 py-3 text-gray-700">Anomaly alerts</td>
-                <td class="border border-gray-200 px-4 py-3 text-center text-green-600">✓</td>
-                <td class="border border-gray-200 px-4 py-3 text-center text-red-500">No</td>
+                <td class="border border-gray-200 px-4 py-3 text-gray-700">Traffic alerts</td>
+                <td class="border border-gray-200 px-4 py-3 text-center text-green-600">✓ (compared with your usual traffic)</td>
+                <td class="border border-gray-200 px-4 py-3 text-center text-green-600">✓ (thresholds you set)</td>
               </tr>
               <tr>
                 <td class="border border-gray-200 px-4 py-3 text-gray-700">Weekly digest emails</td>
                 <td class="border border-gray-200 px-4 py-3 text-center text-red-500">No</td>
-                <td class="border border-gray-200 px-4 py-3 text-center text-green-600">✓</td>
+                <td class="border border-gray-200 px-4 py-3 text-center text-green-600">✓ (weekly or monthly)</td>
               </tr>
               <tr class="bg-gray-50">
                 <td class="border border-gray-200 px-4 py-3 text-gray-700">Self-hosting</td>
-                <td class="border border-gray-200 px-4 py-3 text-center text-red-500">No</td>
+                <td class="border border-gray-200 px-4 py-3 text-center text-red-500">Not supported</td>
                 <td class="border border-gray-200 px-4 py-3 text-center text-green-600">✓ (community)</td>
               </tr>
             </tbody>
@@ -1503,7 +1525,6 @@ app.get('/blog/plausible-alternative', (c) => {
         </p>
         <ul class="list-disc pl-6 space-y-2">
           <li>You need confirmed EU data residency (GDPR with explicit EU processing location)</li>
-          <li>You need open-source software you can audit or contribute to</li>
           <li>You need revenue attribution or multi-step funnels</li>
           <li>You want the option to self-host later without a platform migration</li>
           <li>Your site has more than 500K monthly pageviews (you'll hit Beam's Pro limit)</li>
@@ -1512,8 +1533,8 @@ app.get('/blog/plausible-alternative', (c) => {
         <h2 class="text-xl font-bold text-gray-900 mt-10">Who Should Consider Beam</h2>
         <ul class="list-disc pl-6 space-y-2">
           <li>Early-stage projects that want free analytics without self-hosting overhead</li>
-          <li>Indie developers tracking multiple small sites without paying per-site fees</li>
-          <li>Founders who want proactive traffic alerts without checking a dashboard constantly</li>
+          <li>Indie developers tracking several small sites without per-site fees, on the $9/month Pro plan (Free covers one site)</li>
+          <li>Founders who want traffic alerts without choosing thresholds or paying first</li>
           <li>Teams who want the simplest possible setup: script tag, no configuration, data in 60 seconds</li>
           <li>Anyone who wants to start free while traffic is still ramping up</li>
         </ul>

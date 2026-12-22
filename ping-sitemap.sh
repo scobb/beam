@@ -84,7 +84,6 @@ URLS_JSON=$(cat <<'URLS'
   "/beam-analytics-alternative",
   "/docs/api",
   "/for",
-  "/wordpress-plugin",
   "/for/nextjs",
   "/for/wordpress",
   "/for/astro",

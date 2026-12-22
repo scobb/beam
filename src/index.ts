@@ -17,7 +17,6 @@ import { digest } from './routes/digest'
 import { demo } from './routes/demo'
 import { api } from './routes/api'
 import { forPages } from './routes/for'
-import { wordpressPlugin } from './routes/wordpressPlugin'
 import { migrate } from './routes/migrate'
 import { tools } from './routes/tools'
 import { og } from './routes/og'
@@ -185,7 +184,6 @@ app.get('/sitemap.xml', (c) => {
     '/beam-analytics-alternative',
     '/docs/api',
     '/for',
-    '/wordpress-plugin',
     '/for/nextjs',
     '/for/wordpress',
     '/for/astro',
@@ -237,7 +235,6 @@ app.get('/sitemap.xml', (c) => {
     '/beam-analytics-alternative': { changefreq: 'weekly', priority: '0.8' },
     '/docs/api': { changefreq: 'monthly', priority: '0.6' },
     '/for': { changefreq: 'weekly', priority: '0.8' },
-    '/wordpress-plugin': { changefreq: 'weekly', priority: '0.8' },
     '/for/nextjs': { changefreq: 'monthly', priority: '0.8' },
     '/for/wordpress': { changefreq: 'monthly', priority: '0.8' },
     '/for/astro': { changefreq: 'monthly', priority: '0.8' },
@@ -294,7 +291,6 @@ app.route('/', changelog)
 app.route('/', demo)
 app.route('/', api)
 app.route('/', forPages)
-app.route('/', wordpressPlugin)
 app.route('/', migrate)
 app.route('/', tools)
 app.route('/', og)

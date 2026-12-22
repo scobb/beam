@@ -25,7 +25,7 @@ function footer(): string {
   <footer class="border-t border-gray-100 py-10">
     <div class="max-w-3xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-gray-400">
       <span>&copy; ${new Date().getFullYear()} Keylight Digital LLC. All rights reserved.</span>
-      <div class="flex items-center gap-6">
+      <div class="flex flex-wrap items-center justify-center md:justify-end gap-x-6 gap-y-2">
         <a href="/about" class="hover:text-gray-600">About</a>
         <a href="/privacy" class="hover:text-gray-600">Privacy Policy</a>
         <a href="/terms" class="hover:text-gray-600">Terms</a>

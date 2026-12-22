@@ -126,8 +126,9 @@ test('nothing offers weekly digests while they are switched off', async () => {
   const sitemap = await page('/sitemap.xml')
   const paths = [...sitemap.matchAll(/<loc>https:\/\/beam-privacy\.com([^<]*)<\/loc>/g)].map(m => m[1] || '/')
   for (const path of [...paths, '/product-hunt', '/show-hn']) {
-    // The two comparisons with Plausible say that Beam does not have them.
+    // Allowed: the Plausible comparisons, which say Beam does not have them, and Cloudflare's own email.
     const html = (await page(path))
+      .replace('Weekly summary email; traffic alerts on Enterprise plans', '')
       .replace(/Weekly digest emails<\/td>\s*<td[^>]*>No<\/td>/g, '')
       .replace(/feature: 'Weekly digest emails', beam: 'No'|"feature":"Weekly digest emails","beam":"No"/g, '')
     assert.doesNotMatch(html, /digests?\b|weekly (summar(y|ies) emails?|emails?|reports?|alerts?)\b/i, path)
