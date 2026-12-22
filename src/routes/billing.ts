@@ -82,7 +82,9 @@ billing.get('/dashboard/billing', async (c) => {
     const live = pickLiveSubscription(subscriptions, dbUser?.stripe_subscription_id)
     subscriptionPrice = describeSubscriptionPrice(live?.items?.data?.[0]?.price)
     hasUnsettledSubscription = !live && subscriptions.some(sub => needsSettling(sub.status))
-    if ((live !== undefined) !== (plan === 'pro')) {
+    // Pro with no subscription on record was granted by hand, so nothing has ended.
+    const grantedPro = plan === 'pro' && !dbUser?.stripe_subscription_id
+    if (live ? plan !== 'pro' : plan === 'pro' && !grantedPro) {
       await savePlan(c.env, user.sub, live?.id ?? null)
       plan = live ? 'pro' : 'free'
     }
@@ -310,8 +312,8 @@ billing.post('/dashboard/billing/checkout', async (c) => {
     'SELECT plan, stripe_customer_id, stripe_subscription_id, first_touch_offer_code FROM users WHERE id = ?'
   ).bind(user.sub).first<{ plan: string; stripe_customer_id: string | null; stripe_subscription_id: string | null; first_touch_offer_code: string | null }>()
 
-  // Pro without a Stripe customer was granted by hand; there is nothing to buy.
-  if (dbUser?.plan === 'pro' && !dbUser.stripe_customer_id) return c.redirect('/dashboard/billing?checkout_error=already_pro', 303)
+  // Pro with no subscription on record was granted by hand; there is nothing to buy.
+  if (dbUser?.plan === 'pro' && !dbUser.stripe_subscription_id) return c.redirect('/dashboard/billing?checkout_error=already_pro', 303)
 
   const body = await c.req.parseBody()
   const interval = parseBillingInterval(body.interval)
@@ -333,6 +335,7 @@ billing.post('/dashboard/billing/checkout', async (c) => {
   // One person, one subscription. Ask Stripe, because the plan on record can lag
   // behind it, and close checkouts left open in other tabs so they can't be paid too.
   let customerId = await ensureCustomer(c.env, { id: user.sub, email: user.email }, dbUser?.stripe_customer_id ?? null)
+  if (customerId === undefined) return c.redirect('/dashboard/billing?checkout_error=stripe', 303)
   if (customerId) {
     if (!await closeOpenCheckouts(c.env, customerId)) return c.redirect('/dashboard/billing?checkout_error=stripe', 303)
     const subscriptions = await listSubscriptions(c.env, customerId)
@@ -360,7 +363,7 @@ billing.post('/dashboard/billing/checkout', async (c) => {
     'branding_settings[display_name]': 'Beam',
   })
 
-  // No customer means Stripe refused to create one (already reported). Still sell.
+  // Null means the key may not create customers (already reported). Still sell.
   const setCustomer = () => customerId ? params.set('customer', customerId) : params.set('customer_email', user.email)
   setCustomer()
 
@@ -384,6 +387,7 @@ billing.post('/dashboard/billing/checkout', async (c) => {
   let session = await createSession()
   if (session.customerMissing && customerId) {
     customerId = await ensureCustomer(c.env, { id: user.sub, email: user.email }, customerId, true)
+    if (customerId === undefined) return c.redirect('/dashboard/billing?checkout_error=stripe', 303)
     params.delete('customer')
     setCustomer()
     session = await createSession()
@@ -448,10 +452,10 @@ billing.get('/dashboard/billing/success', async (c) => {
       subscription: string | null
       client_reference_id: string | null
     }>(c.env, `checkout/sessions/${encodeURIComponent(sessionId)}`)
-    if (ok && session.payment_status === 'paid' && session.customer && session.subscription) {
+    if (ok && session.payment_status === 'paid' && session.client_reference_id && session.customer && session.subscription) {
       const result = await recordPaidCheckout(c.env, {
-        // Use client_reference_id if present (safer), otherwise fall back to JWT user
-        userId: session.client_reference_id ?? user.sub,
+        // Beam always sets this. Other products share the account and may not.
+        userId: session.client_reference_id,
         customerId: session.customer,
         subscriptionId: session.subscription,
       }, false)
@@ -509,7 +513,8 @@ billing.post('/api/webhooks/stripe', async (c) => {
     const subscriptionId = session.subscription
 
     if (userId && customerId && subscriptionId) {
-      await recordPaidCheckout(c.env, { userId, customerId, subscriptionId }, true)
+      const result = await recordPaidCheckout(c.env, { userId, customerId, subscriptionId }, true)
+      if (result === 'unknown') return new Response('Try again later', { status: 503 }) // Stripe resends it
     }
   } else if (event.type === 'customer.subscription.deleted' || event.type === 'customer.subscription.updated') {
     const sub = event.data.object as Subscription

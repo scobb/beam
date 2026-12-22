@@ -16,6 +16,8 @@ export interface StripeSubscription {
 
 interface StripeResult<T> {
   ok: boolean
+  /** 0 if Stripe couldn't be reached. */
+  status: number
   body: Partial<T>
   /** For logs only: Stripe's text can name the account and the key. */
   failure: string
@@ -38,7 +40,7 @@ export function stripeSecretKey(env: Env): string {
 export async function stripeRequest<T>(
   env: Env,
   path: string,
-  options: { params?: URLSearchParams; method?: 'GET' | 'POST'; idempotencyKey?: string } = {}
+  options: { params?: URLSearchParams; method?: 'GET' | 'POST' } = {}
 ): Promise<StripeResult<T>> {
   try {
     const res = await fetch(`https://api.stripe.com/v1/${path}`, {
@@ -46,19 +48,19 @@ export async function stripeRequest<T>(
       headers: {
         'Authorization': `Bearer ${stripeSecretKey(env)}`,
         ...(options.method === 'POST' ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
-        ...(options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {}),
       },
       ...(options.params ? { body: options.params.toString() } : {}),
     })
     const body = await res.json() as Partial<T> & { error?: { message?: string; code?: string; param?: string } }
     return {
       ok: res.ok,
+      status: res.status,
       body,
       failure: `HTTP ${res.status}: ${body.error?.message ?? 'unexpected response'}`,
       customerMissing: body.error?.code === 'resource_missing' && body.error.param === 'customer',
     }
   } catch (err) {
-    return { ok: false, body: {}, failure: err instanceof Error ? err.message : String(err), customerMissing: false }
+    return { ok: false, status: 0, body: {}, failure: err instanceof Error ? err.message : String(err), customerMissing: false }
   }
 }
 
@@ -102,27 +104,27 @@ export async function savePlan(env: Env, userId: string, subscriptionId: string 
 }
 
 /**
- * The user's Stripe customer, created if they have none. `replacing` names a
- * recorded customer that Stripe no longer has. Null if Stripe refused.
+ * The user's Stripe customer, created if they have none. `replacing` means
+ * Stripe no longer has the recorded one. Null: the key isn't allowed to create
+ * customers. Undefined: it failed, so whether they already pay is unknown.
  */
-export async function ensureCustomer(env: Env, user: { id: string; email: string }, recorded: string | null, replacing = false): Promise<string | null> {
+export async function ensureCustomer(env: Env, user: { id: string; email: string }, recorded: string | null, replacing = false): Promise<string | null | undefined> {
   if (recorded && !replacing) return recorded
   const res = await stripeRequest<{ id: string }>(env, 'customers', {
     method: 'POST',
     params: new URLSearchParams({ email: user.email, 'metadata[beam_user_id]': user.id }),
-    // Two tabs at once get the same customer back.
-    idempotencyKey: `beam-customer-${user.id}-${recorded ?? 'first'}`,
   })
   if (!res.ok || !res.body.id) {
     reportStripeFailure('customer creation', res.failure)
-    return null
+    return res.status === 403 ? null : undefined
   }
+  // Two tabs at once each create one. The first recorded wins and both use it;
+  // the other stays unused in Stripe.
   await env.DB.prepare(
     'UPDATE users SET stripe_customer_id = ?, updated_at = ? WHERE id = ? AND stripe_customer_id IS ?'
   ).bind(res.body.id, new Date().toISOString(), user.id, recorded).run()
-  // A payment may have recorded its own customer in the meantime; that one wins.
   const row = await env.DB.prepare('SELECT stripe_customer_id FROM users WHERE id = ?').bind(user.id).first<{ stripe_customer_id: string | null }>()
-  return row?.stripe_customer_id ?? res.body.id
+  return row?.stripe_customer_id ?? undefined
 }
 
 /**
@@ -153,8 +155,8 @@ export async function closeOpenCheckouts(env: Env, customerId: string): Promise<
  * Records a paid checkout. Returns 'ended' without changing anything if that
  * subscription is no longer live (an old success link, or a late webhook) or
  * the user isn't Beam's: other products share this Stripe account. 'unknown'
- * means Stripe couldn't confirm it; a signed webhook is trusted then, but a
- * link opened in the browser is not.
+ * means Stripe couldn't confirm it, and nothing was changed. A signed webhook
+ * is trusted without that, unless another customer is already on record.
  */
 export async function recordPaidCheckout(
   env: Env,
@@ -175,7 +177,12 @@ export async function recordPaidCheckout(
   // Keep the first if it is still paying, or it would vanish from Beam.
   const recorded = user.stripe_customer_id
   if (recorded && recorded !== paid.customerId) {
-    const other = pickLiveSubscription(await listSubscriptions(env, recorded) ?? [], null)
+    const recordedSubscriptions = await listSubscriptions(env, recorded)
+    if (!recordedSubscriptions) {
+      reportStripeFailure('subscription lookup', `could not check user ${paid.userId} for another subscription`)
+      return 'unknown'
+    }
+    const other = pickLiveSubscription(recordedSubscriptions, null)
     if (other) {
       reportStripeFailure('single-subscription check', `user ${paid.userId} pays for ${other.id} and ${paid.subscriptionId}`)
       await savePlan(env, paid.userId, other.id)
