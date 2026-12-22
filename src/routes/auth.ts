@@ -203,6 +203,9 @@ auth.get('/api/auth/logout', (c) => {
 auth.get('/forgot-password', (c) => c.html(forgotPasswordPage()))
 
 auth.get('/reset-password', async (c) => {
+  // The address holds the token: keep it out of Referer headers and
+  // document.referrer on whatever page is opened next.
+  c.header('Referrer-Policy', 'no-referrer')
   const token = c.req.query('token') ?? ''
   if (!token) return c.html(resetPasswordPage('', 'Missing or invalid reset token.'))
   const userId = await c.env.KV.get(`reset:${token}`)
