@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { gunzipSync } from 'node:zlib'
 import { unstable_readConfig } from 'wrangler'
 import { app } from '../src/index'
-import { BACKUP_NOW_CRON, backupIfDue, dumpDatabase, insertSql, sqlValue } from '../src/lib/backup'
+import { BACKUP_LIMIT_MINUTES, BACKUP_NOW_CRON, backupIfDue, dumpDatabase, insertSql, sqlValue } from '../src/lib/backup'
 import { DAILY_CRON } from '../src/lib/jobMonitor'
 import { handleScheduled } from '../src/scheduled'
 import { createFakeR2 } from './helpers/fakeR2'
@@ -179,6 +179,7 @@ test('it gives up after 4 minutes, before the daily run stops waiting for it', a
   await assert.rejects(run(), /took too long/)
   assert.equal(files.size, 0)
   assert.equal(aborts(), 1)
+  assert.ok(BACKUP_LIMIT_MINUTES > 4 && 4 * 2 + BACKUP_LIMIT_MINUTES < 14, 'with the four other jobs, inside one cron run')
 })
 
 test('it lets waiting requests run between pages', async (t) => {

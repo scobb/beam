@@ -19,10 +19,11 @@ First check https://www.cloudflarestatus.com. If Cloudflare is down, wait. If it
 |---|---|---|
 | Sentry: a new error | Something failed for a visitor or customer | One event, never repeated: leave it for the monthly check. Many events, or any from `/api/collect`, billing or login: act now |
 | Sentry: database overloaded | Too many heavy page views at once, usually crawlers on public dashboards | A short burst clears itself. If it lasts an hour, look for a traffic spike in Cloudflare |
-| Sentry: cron monitor `beam-daily-jobs` missed, late or timed out | The 09:00 UTC daily job didn't start or finish, so that day's traffic alerts, visit check and any backup didn't happen | Within a day or two. Check that the last deploy shipped and that Cloudflare is up. If tomorrow's run is fine, that's the end of it |
-| Sentry: `beam-daily-jobs` failed, with an error that starts with a job's name | That one job failed; the others still ran. The names are `expired-salts`, `traffic-alerts`, `collection-health` and `backup` | One failure: wait for tomorrow's run. Twice in a row: ask Claude to fix it. `expired-salts` matters most, because the privacy policy promises that deletion |
-| Sentry: an error starting `backup:` | The weekly backup wasn't saved. It tries again every day and alerts until one works. Older copies are still there | Within the week. "Old backups are not being deleted" is a privacy promise at risk: put the expiry rule back (see Backups) |
-| Sentry: "Beam is recording **far fewer visits** than normal" | Visits may be getting lost. It can name one browser. A new alert comes for each further week it lasts | **Act now.** Open the details. If `activeSitesLastWeek` also fell, a customer may simply have left. If not, look at what was deployed around the start date and roll back. A slow loss of about half can take two weeks to show. Expect up to one false alarm a year |
+| Sentry: monitor `beam-daily-jobs` **"missed"** | The daily job hadn't started by 09:30 UTC, or couldn't reach Sentry. That day's checks and any backup didn't happen | Check that the last deploy shipped and that Cloudflare is up. If tomorrow's run is fine, that's the end of it |
+| Sentry: monitor `beam-daily-jobs` **"error"**, plus an issue starting with a job's name | That job failed or got stuck; the others still ran. The names are `expired-salts`, `collection-health`, `traffic-alerts` and `backup`. You get a new email each day it fails | Once: wait for tomorrow's run. Twice in a row: ask Claude to fix it. `expired-salts` matters most, because the privacy policy promises that deletion |
+| Sentry: monitor `beam-daily-jobs` **"timed out"** | Cloudflare stopped the run part-way. Nothing says which job was running | Same as "error". On a day a backup was due, suspect the backup |
+| Sentry: an issue starting `backup:` | This week's backup wasn't saved. It tries again every day until one works. Older copies are still there | Within the week. "Old backups are not being deleted" puts a privacy promise at risk: restore the expiry rule (see Backups) |
+| Sentry: "Beam is recording **far fewer visits** than normal" | Visits may be getting lost. It can name one browser. A new alert comes for each further week | **Act now.** Open the details. If fewer sites are active too, a customer may simply have left. If not, look at what was deployed just before it began, and roll back. A full stop can take about two days to be noticed, and a loss of about half around three weeks, or not at all. In late January, a false alarm is possible if holiday traffic stays low |
 | GitHub issue: "CI is failing on main" | A merge didn't pass, so it may not be live. The issue says whether it was deployed, and closes itself once `main` passes | See "Did a deploy ship?" |
 | GitHub: security alert on a package | A part Beam uses has a known flaw | Monthly. At once if it is "critical" and in `dependencies` (not `devDependencies`) in `package.json` |
 | Stripe: webhook failing | Beam isn't hearing about payments | Act now: plans won't update. Fix the cause, then resend the missed events from the Stripe dashboard |
@@ -46,26 +47,40 @@ Every merge to `main` deploys. A green pull request doesn't prove it went live.
 This doesn't undo database changes. If the release had a migration, ask Claude to check that the old code works with the new database first.
 
 ## Restore data
-Restoring replaces data, so first write down what is wrong and when it began. If you can, try the steps on staging.
+Restoring replaces data, so first write down what is wrong and when it began.
 
-**A. Data was damaged or deleted in the last 30 days.** Use Cloudflare's own history. It can go back to any minute, but **everything recorded after that minute is lost**.
-1. `npx wrangler d1 time-travel info beam-db --timestamp=2027-01-31T09:00:00Z` (your time, in UTC)
-2. `npx wrangler d1 time-travel restore beam-db --timestamp=2027-01-31T09:00:00Z`
-3. Keep the "bookmark" it prints. It undoes the restore.
+**Before either kind,** save a list of accounts and settings. It has no email addresses. Files go outside the repo, because the repo is public.
+```
+mkdir -p ~/beam-restore
+bash scripts/account-state.sh DB --remote > ~/beam-restore/before.txt
+```
+If the database can't be read, skip this and use support email to find recent deletions.
+
+**A. Data was damaged or deleted in the last 30 days.** Use Cloudflare's own history. It can go back to any minute, but **everything recorded after that minute is lost**. Use your time, in UTC:
+1. `npx wrangler d1 time-travel info DB --timestamp=2027-01-31T09:00:00Z`
+2. `npx wrangler d1 time-travel restore DB --timestamp=2027-01-31T09:00:00Z`
+3. Keep the "previous bookmark" it prints. To undo the restore: `npx wrangler d1 time-travel restore DB --bookmark=BOOKMARK`
+4. `bash scripts/account-state.sh DB --remote > ~/beam-restore/after.txt`
 
 **B. The database is gone, or A doesn't work.** Use a weekly backup. You lose what came after it.
 1. In Cloudflare, open R2, then `beam-backups`, and note the newest file name.
-2. `npx wrangler r2 object get beam-backups/FILE.sql.gz --file restore.sql.gz`, then `gunzip restore.sql.gz`
+2. `npx wrangler r2 object get beam-backups/FILE.sql.gz --file ~/beam-restore/restore.sql.gz`, then `gunzip ~/beam-restore/restore.sql.gz`
 3. `npx wrangler d1 create beam-db-restored`, and note the new ID.
-4. `npx wrangler d1 execute beam-db-restored --remote --file restore.sql`
+4. `npx wrangler d1 execute beam-db-restored --remote --file ~/beam-restore/restore.sql` (Don't try a full backup with `--local`: the local tool crashes on large files.)
 5. Check it: `npx wrangler d1 execute beam-db-restored --remote --command "SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM sites) AS sites, (SELECT MAX(timestamp) FROM pageviews) AS newest"`
-6. Replace the old database ID everywhere `git grep -l OLD_ID` finds it, and `beam-db` with `beam-db-restored` on the `database_name` lines beside it. Merge, and check that the deploy shipped.
-7. Delete `restore.sql` from your computer. It holds personal data.
+6. `bash scripts/account-state.sh beam-db-restored --remote > ~/beam-restore/after.txt`
+7. Replace the old database ID everywhere `git grep -l OLD_ID` finds it, and `beam-db` with `beam-db-restored` on the `database_name` lines. Merge, and check that the deploy shipped.
+8. Once the site has worked for a day, delete the old database, because it still holds personal data: `npx wrangler d1 delete beam-db`
 
-**After either one:** repeat any account or site deletions made since that point, because the restore brings them back. Then compare paying customers with Stripe.
+**After either kind,** a restore has undone more than you wanted. Run `diff ~/beam-restore/before.txt ~/beam-restore/after.txt` and work through it, with Claude if you like:
+1. **Only in "after" (`>`), and not in "before" at all:** deleted since then, and now back. Delete it again.
+2. **Same account or site, different settings:** put back the "before" value. This covers plans (check with Stripe), sites made private, and people who turned emails off. If the API key differs, remove the restored one, as it was replaced or revoked, and ask the owner to make a new one.
+3. **A higher `passwords-reset` number in "before":** the old password works again. Ask that person to reset it again.
+4. **Sign everyone out,** because sessions ended by a password reset work again: `openssl rand -hex 32 | npx wrangler secret put BEAM_JWT_SECRET`. Unsubscribe links in emails already sent stop working.
+5. Delete the files: `rm -r ~/beam-restore`
 
 ## Backups
-Every Monday, as the last part of the 09:00 UTC daily job, Beam copies the database to the private Cloudflare bucket `beam-backups`. If that fails, it tries again each day. The bucket deletes copies after 28 days. **Don't raise that:** the privacy policy says deleted data leaves backups within 30 days. Don't keep copies elsewhere.
+Every Monday, as the last part of the 09:00 UTC daily job, Beam copies the database to the private Cloudflare bucket `beam-backups`. If that fails, it tries again every day until it works. The bucket deletes copies after 28 days. **Don't raise that:** the privacy policy says deleted data leaves backups within 30 days. Don't keep copies elsewhere.
 
 **Run a backup now:** in the Cloudflare dashboard, open the `beam` Worker, Settings, Triggers, and add the cron trigger `7-59/10 * * * *`, exactly. A new file should appear in the bucket within about 25 minutes. Then delete that trigger and leave `0 9 * * *` alone. (It makes at most one backup an hour, and the next deploy removes it anyway.)
 
@@ -106,11 +121,13 @@ Every Monday, as the last part of the 09:00 UTC daily job, Beam copies the datab
 1. Read open Sentry issues and GitHub issues.
 2. Answer support email. Account deletion is done by hand, and the policy allows 30 days.
 3. Apply security updates: ask Claude for one pull request, merge it, and check that it shipped.
-4. In R2, `beam-backups` should hold four or five files, the newest under 8 days old and none older than 29 days.
+4. In R2, `beam-backups` should hold four or five files, the newest from this week and none older than 29 days.
 5. Glance at Stripe (failed payments, disputes) and at Cloudflare costs.
 6. Look at "What expires" for the next 60 days.
 
-Twice a year, practise restore B up to step 5, then delete the practice database and the file.
+**Twice a year, practise restoring.** Nothing here touches the live database.
+- **Restore B:** run `mkdir -p ~/beam-restore`, then do steps 1 to 5, but call the new database `beam-db-practice`. It holds real customer data, so finish the same day: `npx wrangler d1 delete beam-db-practice`, then `rm -r ~/beam-restore`.
+- **Restore A, on staging:** add `--config wrangler.staging.toml` to **every** command, and use a time from the last few days. Without it, the command changes the live database. For example: `npx wrangler d1 time-travel restore DB --timestamp=2027-01-31T09:00:00Z --config wrangler.staging.toml`
 
 ## Shelved, and where to find it
 - **Older unfinished features** (account data export, over-limit notices, activation emails and more): branch `ralph/beam`. Don't delete it.
