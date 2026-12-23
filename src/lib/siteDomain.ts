@@ -27,7 +27,7 @@ export function normalizeSiteDomain(raw: string): string | null {
   }
 
   hostname = hostname.replace(/\.$/, '')
-  if (!hostname.includes('.')) return null
+  if (!hostname.includes('.') || hostname.length > 253) return null // 253: the longest name DNS allows
   if (/^[0-9.]+$/.test(hostname) || hostname.startsWith('[')) return null
 
   const label = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/

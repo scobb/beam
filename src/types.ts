@@ -30,6 +30,8 @@ export interface Env {
   COLLECT_BOT_FILTER?: string
   /** Analytics Engine dataset counting flagged hits. Unset: nothing is counted. */
   COLLECT_BOTS?: AnalyticsEngineDataset
+  /** Private bucket for weekly database backups (see lib/backup.ts). Production only; never bind it on staging. */
+  BACKUPS?: R2Bucket
 }
 
 export type AuthUser = {

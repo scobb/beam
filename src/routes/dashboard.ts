@@ -273,6 +273,17 @@ const DOMAIN_ERROR_BANNER = `
             <strong>That doesn't look like a website address.</strong> Enter the domain where you'll add Beam, like <code>example.com</code> or <code>blog.example.com</code>, not an email address. Subdomains of a domain are tracked automatically.
           </div>`
 
+const MAX_SITE_NAME = 100
+const NAME_ERROR_BANNER = `
+          <div class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 mb-4" data-error="name">
+            <strong>That site name is too long.</strong> Use up to ${MAX_SITE_NAME} characters.
+          </div>`
+
+/** The uploaded file's name, shown in the import history. Only a label, so a very long one is cut. */
+function importFilename(file: File | null): string | null {
+  return file?.name?.trim().slice(0, 200) || null
+}
+
 // ── Layout helper ─────────────────────────────────────────────────────────────
 
 type DashboardContext = Context<{ Bindings: Env; Variables: { user: AuthUser } }>
@@ -1381,7 +1392,7 @@ dashboard.get('/dashboard/sites/new', (c) => {
     <div class="bg-yellow-50 border border-yellow-200 rounded-xl px-4 py-3 mb-4 text-sm text-yellow-800">
       <strong>Free plan limit reached.</strong> You can only add 1 site on the free plan.
       <a href="/dashboard/billing" class="font-medium underline ml-1">Upgrade to Pro</a> for unlimited sites.
-    </div>` : error === 'domain' ? DOMAIN_ERROR_BANNER : ''
+    </div>` : error === 'domain' ? DOMAIN_ERROR_BANNER : error === 'name' ? NAME_ERROR_BANNER : ''
 
   const content = `
     <div class="p-4 sm:p-8 max-w-lg">
@@ -1394,7 +1405,7 @@ dashboard.get('/dashboard/sites/new', (c) => {
         <form method="POST" action="/dashboard/sites" class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">Site Name</label>
-            <input type="text" name="name" required placeholder="My Website"
+            <input type="text" name="name" required maxlength="${MAX_SITE_NAME}" placeholder="My Website"
               class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm" />
             <p class="text-xs text-gray-400 mt-1">A friendly name to identify this site</p>
           </div>
@@ -1426,7 +1437,10 @@ dashboard.post('/dashboard/sites', async (c) => {
   const setupOffer = normalizeSetupOffer((body['offer'] as string | undefined) ?? undefined)
   const shouldReturnToSetup = returnTo === 'setup'
   // Setup asks only for the address, which doubles as the name.
-  const name = (body['name'] as string ?? '').trim() || (shouldReturnToSetup ? domain ?? rawDomain : '')
+  const typedName = (body['name'] as string ?? '').trim()
+  const name = typedName || (shouldReturnToSetup ? domain ?? rawDomain : '')
+
+  if (typedName.length > MAX_SITE_NAME) return c.redirect('/dashboard/sites/new?error=name')
 
   if (name && rawDomain && !domain) {
     return c.redirect(shouldReturnToSetup
@@ -2583,7 +2597,7 @@ dashboard.post('/dashboard/sites/:id/imports/google-analytics', async (c) => {
   const body = await c.req.parseBody()
   const uploaded = body['ga_csv']
   const file = uploaded instanceof File ? uploaded : null
-  const filename = file?.name?.trim() || null
+  const filename = importFilename(file)
   const now = new Date().toISOString()
 
   if (!file) {
@@ -2724,7 +2738,7 @@ dashboard.post('/dashboard/sites/:id/imports/plausible', async (c) => {
   const body = await c.req.parseBody()
   const uploaded = body['plausible_csv']
   const file = uploaded instanceof File ? uploaded : null
-  const filename = file?.name?.trim() || null
+  const filename = importFilename(file)
   const now = new Date().toISOString()
 
   if (!file) {
@@ -2865,7 +2879,7 @@ dashboard.post('/dashboard/sites/:id/imports/fathom', async (c) => {
   const body = await c.req.parseBody()
   const uploaded = body['fathom_csv']
   const file = uploaded instanceof File ? uploaded : null
-  const filename = file?.name?.trim() || null
+  const filename = importFilename(file)
   const now = new Date().toISOString()
 
   if (!file) {

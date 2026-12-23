@@ -64,6 +64,10 @@ auth.post('/api/auth/signup', async (c) => {
     return c.json({ error: 'Invalid email address' }, 400)
   }
 
+  if (email.length > 254) { // the longest address mail servers accept
+    return c.json({ error: 'Email address is too long' }, 400)
+  }
+
   // Server-side password length
   if (password.length < 8) {
     return c.json({ error: 'Password must be at least 8 characters' }, 400)

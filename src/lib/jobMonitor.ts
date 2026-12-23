@@ -100,7 +100,12 @@ export async function runJobs(jobs: Job[]): Promise<void> {
       const safe = sanitizeJobError(name, err)
       failures.push(safe)
       console.error(`[scheduled] ${safe.message}`)
-      withoutBreadcrumbs(() => captureException(safe, { tags: { job: name } }))
+      withoutBreadcrumbs(() => captureException(safe, {
+        tags: { job: name },
+        // Sentry emails about new issues, not repeats. The date makes a job that
+        // keeps failing a new issue, and so a new email, each day.
+        fingerprint: ['{{ default }}', name, new Date().toISOString().slice(0, 10)],
+      }))
     }
   }
   if (failures.length > 0) throw failures[0]
