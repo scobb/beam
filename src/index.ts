@@ -303,9 +303,11 @@ app.route('/', publicDash)
 // Digest unsubscribe (public, token-authenticated)
 app.route('/', digest)
 
-// Instrument D1 with Sentry for query tracing (no-op if Sentry is disabled)
+// Instrument D1 with Sentry for query tracing (no-op if Sentry is disabled).
+// Once per binding: it is shared by every request, and each call adds a wrapper.
+const instrumentedDbs = new WeakSet<D1Database>()
 app.use('*', async (c, next) => {
-  c.env.DB = instrumentD1WithSentry(c.env.DB)
+  if (!instrumentedDbs.has(c.env.DB)) instrumentedDbs.add(instrumentD1WithSentry(c.env.DB))
   await next()
 })
 
