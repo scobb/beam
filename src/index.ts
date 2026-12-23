@@ -25,6 +25,7 @@ import { launch } from './routes/launch'
 import { authMiddleware } from './middleware/authMiddleware'
 import { firstTouchAttributionMiddleware } from './middleware/attribution'
 import { handleScheduled } from './scheduled'
+import { DAILY_CRON, monitorDailyRun } from './lib/jobMonitor'
 import { getPublicBaseUrl, publicUrl } from './lib/publicUrl'
 import type { Env, AuthUser } from './types'
 
@@ -330,7 +331,9 @@ export default withSentry(
   {
     fetch: app.fetch.bind(app),
     scheduled: async (controller: ScheduledController, env: Env) => {
-      await handleScheduled(env, controller.cron)
+      const run = () => handleScheduled(env, controller.cron)
+      // An unknown trigger throws, and must not check in for the daily run.
+      await (controller.cron === DAILY_CRON ? monitorDailyRun(env, run) : run())
     },
   } satisfies ExportedHandler<Env>
 )

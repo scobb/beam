@@ -82,8 +82,8 @@ digest.get('/api/digest/unsubscribe', async (c) => {
 <div class="text-center p-8">
   <div class="text-4xl mb-4">✓</div>
   <h1 class="text-2xl font-bold text-gray-900 mb-2">You've been unsubscribed</h1>
-  <p class="text-gray-600 mb-4">You won't receive weekly digest emails from Beam anymore.</p>
-  <a href="/login" class="text-indigo-600 hover:underline">Log in to re-enable digests in settings</a>
+  <p class="text-gray-600 mb-4">You won't receive weekly digests or traffic alerts from Beam anymore.</p>
+  <p class="text-gray-600">Changed your mind? Email <a href="mailto:support@beam-privacy.com" class="text-indigo-600 hover:underline">support@beam-privacy.com</a>.</p>
 </div></body></html>`)
 })
 

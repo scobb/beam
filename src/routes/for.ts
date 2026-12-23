@@ -529,12 +529,12 @@ export default function App() {
     verificationChecklist: [
       'Publish the change, then open your homepage plus one published post in a private browser window.',
       'In Beam dashboard, select Today and confirm both paths appear in Top Pages with source data populated.',
-      'Create a simple goal (for example `/newsletter/confirm`) and verify Goal summaries + weekly alerts reflect new conversion traffic.',
+      'Create a simple goal (for example `/newsletter/confirm`) and verify Goal summaries reflect new conversion traffic.',
     ],
     whyPoints: [
       { icon: '🍪', title: 'No cookie prompts for readers', body: 'Ghost publications stay privacy-first by default with no cookies and no stored IP addresses.' },
       { icon: '🧭', title: 'Source clarity for editorial decisions', body: 'See which channels and referrers actually drive readership so you can prioritize stories that convert.' },
-      { icon: '🎯', title: 'Goals and alerts for newsletter growth', body: 'Track key conversion paths and use Beam alerts to catch spikes and drops without monitoring dashboards all day.' },
+      { icon: '🎯', title: 'Goals and alerts for newsletter growth', body: 'Track key conversion paths and use Beam alerts to catch traffic spikes and tracking that stops, without monitoring dashboards all day.' },
       { icon: '📰', title: 'Honest scope for publishers', body: 'Beam focuses on decision-ready traffic analytics instead of GA-style reporting sprawl and ad-tech complexity.' },
     ],
     others: [

@@ -1494,7 +1494,7 @@ postPage('plausible-alternative', (c, post) => {
               </tr>
               <tr>
                 <td class="border border-gray-200 px-4 py-3 text-gray-700">Weekly digest emails</td>
-                <td class="border border-gray-200 px-4 py-3 text-center text-green-600">✓</td>
+                <td class="border border-gray-200 px-4 py-3 text-center text-red-500">No</td>
                 <td class="border border-gray-200 px-4 py-3 text-center text-green-600">✓ (weekly or monthly)</td>
               </tr>
               <tr class="bg-gray-50">
