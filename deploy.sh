@@ -32,7 +32,7 @@ echo ""
 
 # ── 2. D1 migrations apply --remote ─────────────────────────────────────────
 echo "Step 2/3: Applying D1 migrations to remote database..."
-npx wrangler d1 migrations apply beam-db --remote
+npx wrangler d1 migrations apply DB --remote
 echo "  ✓ Migrations applied"
 echo ""
 

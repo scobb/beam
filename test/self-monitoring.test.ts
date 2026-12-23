@@ -133,6 +133,7 @@ for (const [job, query] of [['expired-salts', 'DELETE FROM daily_salts'], ['traf
     assert.deepEqual(checkIns().map(c => c.status), ['in_progress', 'error'])
     assert.equal(events().length, 1, 'reported once, not again by the SDK wrapper')
     assert.equal(events()[0].tags.job, job)
+    assert.deepEqual(events()[0].fingerprint, ['{{ default }}', job, '2026-12-21'], 'a new issue, so a new email, each day it fails')
     assert.match(events()[0].exception.values[0].value, new RegExp(`^${job}: D1_ERROR`))
     for (const other of ['DELETE FROM daily_salts', 'alerts_enabled', 'CROSS JOIN', 'SELECT DISTINCT u.id', 'sqlite_master']) {
       if (other !== query) assert.ok(seen.some(sql => sql.includes(other)), `${other} ran`)

@@ -13,15 +13,20 @@ import type { Env } from '../types'
 const PAGE_ROWS = 2000
 /** R2 wants equal parts of at least 5 MiB. Only one is held in memory. */
 const PART_BYTES = 8 * 1024 * 1024
-/** Gives up, with an error, well before Cloudflare stops the cron run at 15 minutes. */
-const MAX_MS = 8 * 60_000
+/** Gives up here, tidily, a minute before runJobs would stop waiting (BACKUP_LIMIT_MINUTES). */
+const MAX_MS = 4 * 60_000
+/** With the other jobs' limits this stays under the 15 minutes Cloudflare allows a cron run. */
+export const BACKUP_LIMIT_MINUTES = 5
+/** D1 refuses statements over 100,000 bytes. */
+const MAX_STATEMENT_BYTES = 99_000
+/** UTF-16 units per piece of a long value: 6 bytes each at worst, as hex. */
+const PIECE_LENGTH = 15_000
+/** In a statement that is too long, values longer than this are saved in pieces. */
+const LONG_VALUE = 100
+/** Exists only while a backup is being restored. */
+const PIECES = '"_restore_pieces"'
 const HOUR_MS = 3600_000
 const DAY_MS = 24 * HOUR_MS
-/**
- * A Monday run that failed or never happened makes the newest backup 8 days
- * old on Tuesday, so it is tried again then, and daily until one succeeds.
- */
-const STALE_MS = 7.5 * DAY_MS
 /** The bucket deletes files after 28 days, and can take a day more. /privacy promises 30. */
 const EXPIRED_MS = 29.5 * DAY_MS
 
@@ -57,6 +62,38 @@ export function sqlValue(value: unknown): string {
   throw new Error(`cannot back up a value of type ${typeof value}`)
 }
 
+const encoder = new TextEncoder()
+const tooLong = (sql: string): boolean =>
+  sql.length * 3 > MAX_STATEMENT_BYTES && encoder.encode(sql).length > MAX_STATEMENT_BYTES
+
+/**
+ * One INSERT, or several statements when a value is too long for one. Pieces
+ * are joined in a table of their own, because a half-finished value in the real
+ * one could break a UNIQUE or CHECK rule.
+ */
+export function insertSql(table: string, row: Record<string, unknown>): string {
+  const insert = (values: string[]): string =>
+    `INSERT INTO ${quoteName(table)} (${Object.keys(row).map(quoteName).join(',')}) VALUES(${values.join(',')});\n`
+  const plain = insert(Object.values(row).map(sqlValue))
+  if (!tooLong(plain)) return plain
+
+  let pieces = ''
+  const values = Object.values(row).map((value, i) => {
+    if (typeof value !== 'string' || value.length <= LONG_VALUE) return sqlValue(value)
+    pieces += `INSERT INTO ${PIECES} VALUES(${i},'');\n`
+    for (let start = 0; start < value.length;) {
+      let end = start + PIECE_LENGTH
+      if (/[\uD800-\uDBFF]/.test(value[end - 1] ?? '')) end-- // keep both halves of a character together
+      pieces += `UPDATE ${PIECES} SET value = value || ${sqlValue(value.slice(start, end))} WHERE id = ${i};\n`
+      start = end
+    }
+    return `(SELECT value FROM ${PIECES} WHERE id = ${i})`
+  })
+  const joined = insert(values)
+  if (tooLong(joined)) throw new Error(`a row in ${table} is too long to restore`)
+  return `${pieces}${joined}DELETE FROM ${PIECES};\n`
+}
+
 /** The database as SQL, in the form `wrangler d1 execute --file` accepts. */
 export async function* dumpDatabase(db: D1Database, counts: Record<string, number> = {}): AsyncGenerator<string> {
   const { results: schema } = await db.prepare(
@@ -83,12 +120,16 @@ export async function* dumpDatabase(db: D1Database, counts: Record<string, numbe
 
   // Values of each referenced column that made it into the backup. The site is
   // live while this runs: rows whose parent was added after the parent table
-  // was read are left out, since they would make the restore fail.
+  // was read are left out, since they would make the restore fail. One race is
+  // left: in a table with a UNIQUE column and over PAGE_ROWS rows, a row deleted
+  // and added again between two pages could be saved twice.
   const saved = new Map<string, Set<unknown>>()
   const key = (table: string, column: string | null): string => `${table}.${column ?? 'id'}`
   for (const fks of foreignKeys.values()) for (const fk of fks) saved.set(key(fk.table, fk.to), new Set())
 
-  yield 'PRAGMA defer_foreign_keys=TRUE;\n'
+  // Nothing to do for these if one is too long, except not to call it a backup.
+  for (const s of schema) if (tooLong(s.sql)) throw new Error(`the definition of ${s.name} is too long to restore`)
+  yield `PRAGMA defer_foreign_keys=TRUE;\nCREATE TABLE ${PIECES} (id INTEGER PRIMARY KEY, value TEXT);\n`
   for (const name of order) {
     yield `${tables.get(name)};\n`
     counts[name] = 0
@@ -104,8 +145,7 @@ export async function* dumpDatabase(db: D1Database, counts: Record<string, numbe
         const orphan = foreignKeys.get(name)!.some(fk => row[fk.from] !== null && !saved.get(key(fk.table, fk.to))!.has(row[fk.from]))
         if (orphan) continue
         for (const column of Object.keys(row)) saved.get(key(name, column))?.add(row[column])
-        const columns = Object.keys(row).map(quoteName).join(',')
-        sql += `INSERT INTO ${quoteName(name)} (${columns}) VALUES(${Object.values(row).map(sqlValue).join(',')});\n`
+        sql += insertSql(name, row)
         counts[name]!++
       }
       if (sql) yield sql
@@ -115,6 +155,7 @@ export async function* dumpDatabase(db: D1Database, counts: Record<string, numbe
       if (results.length < PAGE_ROWS) break
     }
   }
+  yield `DROP TABLE ${PIECES};\n`
   // Indexes last: restoring is faster without them.
   for (const s of schema) if (s.type !== 'table') yield `${s.sql};\n`
 }
@@ -129,7 +170,6 @@ async function saveBackup(db: D1Database, bucket: R2Bucket, now: Date): Promise<
     const write = async (): Promise<void> => {
       const writer = gzip.writable.getWriter()
       try {
-        const encoder = new TextEncoder()
         for await (const sql of dumpDatabase(db, counts)) {
           if (Date.now() > deadline) throw new Error('backup took too long')
           await writer.write(encoder.encode(sql))
@@ -165,7 +205,10 @@ async function saveBackup(db: D1Database, bucket: R2Bucket, now: Date): Promise<
     // Do not let an empty or wrong database pass for a good backup.
     if (!counts.users || !counts.sites || !counts.pageviews) throw new Error('backup has no users, sites or pageviews')
     const saved = await upload.complete(parts)
-    if (saved.size !== size) throw new Error(`backup is ${saved.size} bytes, expected ${size}`)
+    if (saved.size !== size) {
+      await bucket.delete(name)
+      throw new Error(`backup is ${saved.size} bytes, expected ${size}`)
+    }
   } catch (err) {
     await upload.abort().catch(() => {}) // R2 drops unfinished uploads after 7 days anyway
     throw err
@@ -174,9 +217,10 @@ async function saveBackup(db: D1Database, bucket: R2Bucket, now: Date): Promise<
 }
 
 /**
- * Daily job: backs up on Mondays, and on any other day when there is no recent
- * backup. Throws if it cannot, so a missing or stale backup raises an alert
- * every day until it is fixed. `onDemand` is for BACKUP_NOW_CRON.
+ * Daily job: backs up when there is no backup from this week, which starts on
+ * Monday (UTC). So it runs on Mondays, and after a failed or missed Monday every
+ * day until it works. Throws if it cannot, so a missing backup raises an alert
+ * daily. `onDemand` is for BACKUP_NOW_CRON.
  */
 export async function backupIfDue(env: Env, now: Date, onDemand = false): Promise<void> {
   if (!env.BACKUPS) throw new Error('no BACKUPS bucket in the wrangler config, so nothing is backed up')
@@ -185,7 +229,8 @@ export async function backupIfDue(env: Env, now: Date, onDemand = false): Promis
 
   const newest = Math.min(...await ages()) // Infinity when there are none
   // The on-demand trigger repeats until it is removed.
-  const due = onDemand ? newest > HOUR_MS : now.getUTCDay() === 1 || newest > STALE_MS
+  const sinceMonday = ((now.getUTCDay() + 6) % 7) * DAY_MS + now.getTime() % DAY_MS
+  const due = newest > (onDemand ? HOUR_MS : sinceMonday)
   if (due) await saveBackup(env.DB, env.BACKUPS, now)
 
   if ((await ages()).some(age => age > EXPIRED_MS)) {

@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { gunzipSync } from 'node:zlib'
 import { unstable_readConfig } from 'wrangler'
 import { app } from '../src/index'
-import { BACKUP_NOW_CRON, backupIfDue, sqlValue } from '../src/lib/backup'
+import { BACKUP_NOW_CRON, backupIfDue, dumpDatabase, insertSql, sqlValue } from '../src/lib/backup'
 import { DAILY_CRON } from '../src/lib/jobMonitor'
 import { handleScheduled } from '../src/scheduled'
 import { createFakeR2 } from './helpers/fakeR2'
@@ -18,12 +18,12 @@ const DAY = 24 * HOUR
 
 type Hook = (sql: string) => void
 
-function setup(t: TestContext, now = MONDAY) {
+function setup(t: TestContext, now = MONDAY, r2 = createFakeR2()) {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse(now) })
   t.mock.method(console, 'log', () => {})
   t.mock.method(console, 'error', () => {})
   const { db, d1 } = createSqliteD1()
-  const { bucket, files, aborts } = createFakeR2()
+  const { bucket, files, aborts } = r2
   let hook: Hook = () => {}
   const env = {
     DB: { prepare: (sql: string) => { hook(sql); return d1.prepare(sql) } },
@@ -49,6 +49,10 @@ function addView(db: DatabaseSync, site: string, path: string): void {
 /** Runs the file with foreign keys enforced, as D1 does. */
 function restore(files: ReturnType<typeof createFakeR2>['files']): { db: DatabaseSync; sql: string } {
   const sql = gunzipSync([...files.values()][0]!.body).toString('utf8')
+  // Every statement ends its line, though a line break can also be inside a value.
+  for (const statement of sql.split(/;\n(?=PRAGMA|CREATE|INSERT|UPDATE|DELETE|DROP)/)) {
+    assert.ok(Buffer.byteLength(statement) < 100_000, `D1 refuses a statement of ${Buffer.byteLength(statement)} bytes`)
+  }
   const db = new DatabaseSync(':memory:')
   db.exec(`BEGIN; ${sql} COMMIT;`)
   return { db, sql }
@@ -81,6 +85,36 @@ test('a NUL character survives, and unexpected types are refused', () => {
   assert.equal(hex, '610027C3A9')
   assert.throws(() => sqlValue(new ArrayBuffer(1)))
   assert.throws(() => sqlValue(Infinity))
+})
+
+test('values too long for one D1 statement are saved in pieces and restore exactly', async (t) => {
+  const { db, run, files } = setup(t)
+  const names = ['x'.repeat(100_001), "it's;\n".repeat(40_000), '😀'.repeat(60_001), 'é'.repeat(300_000)]
+  names.forEach((name, i) => {
+    addSite(db, `long${i}`)
+    db.prepare('UPDATE sites SET name = ? WHERE id = ?').run(name, `long${i}`)
+  })
+  // Alike for longer than one piece, in a UNIQUE column.
+  for (const end of ['a', 'b']) {
+    db.prepare("INSERT INTO users (id, email, password_hash, created_at, updated_at) VALUES (?, ?, 'h', 'x', 'x')").run(`u-${end}`, 'm'.repeat(120_000) + end)
+  }
+  addView(db, 's1', '/')
+  await run()
+  const copy = restore(files).db
+  for (const table of ['users', 'sites']) {
+    assert.deepEqual(copy.prepare(`SELECT * FROM ${table} ORDER BY id`).all(), db.prepare(`SELECT * FROM ${table} ORDER BY id`).all())
+  }
+  assert.equal(copy.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = '_restore_pieces'").get()!.n, 0)
+})
+
+test('long values with NUL characters survive, and a row that cannot be split is an error', () => {
+  const db = new DatabaseSync(':memory:')
+  db.exec('CREATE TABLE _restore_pieces (id INTEGER PRIMARY KEY, value TEXT); CREATE TABLE t (a TEXT, b TEXT)')
+  const value = 'a\0é'.repeat(20_000)
+  db.exec(insertSql('t', { a: value, b: 'short' }))
+  assert.equal(db.prepare('SELECT hex(a) AS h FROM t').get()!.h, Buffer.from(value).toString('hex').toUpperCase())
+  const wide = Object.fromEntries(Array.from({ length: 2000 }, (_, i) => [`c${i}`, 'y'.repeat(99)]))
+  assert.throws(() => insertSql('t', wide), /a row in t is too long to restore/)
 })
 
 test('sites added or deleted while the backup runs do not make it impossible to restore', async (t) => {
@@ -124,7 +158,45 @@ test('a failed read, an empty database or a missing bucket is an error, and leav
   await assert.rejects(backupIfDue({ ...env, BACKUPS: undefined } as never, new Date()), /no BACKUPS bucket/)
 })
 
-test('it runs on Mondays, and on other days only when there is no recent backup', async (t) => {
+test('a file that is not the size sent is deleted, and is an error', async (t) => {
+  const { db, run, files } = setup(t, MONDAY, createFakeR2({ losesBytes: 1 }))
+  addView(db, 's1', '/')
+  await assert.rejects(run(), /bytes, expected/)
+  assert.equal(files.size, 0)
+})
+
+test('it gives up after 4 minutes, before the daily run stops waiting for it', async (t) => {
+  const { db, run, files, aborts, before } = setup(t)
+  addView(db, 's1', '/')
+  let minutes = 0
+  before((sql) => { if (/_backup_rowid/.test(sql)) t.mock.timers.setTime(Date.parse(MONDAY) + minutes * 60_000) })
+  minutes = 3
+  await run()
+  assert.equal(files.size, 1)
+  files.clear()
+  t.mock.timers.setTime(Date.parse(MONDAY))
+  minutes = 4.1
+  await assert.rejects(run(), /took too long/)
+  assert.equal(files.size, 0)
+  assert.equal(aborts(), 1)
+})
+
+test('it lets waiting requests run between pages', async (t) => {
+  const { db, env } = setup(t)
+  for (let i = 0; i < 4500; i++) addView(db, 's1', `/${i}`)
+  let waiting = false
+  let served = 0
+  // Nothing else here waits for anything, so only the pause lets a timer fire.
+  for await (const sql of dumpDatabase(env.DB as never)) {
+    if (!sql.startsWith('INSERT INTO "pageviews"')) continue
+    if (!waiting) served++
+    waiting = true
+    setTimeout(() => { waiting = false }, 0)
+  }
+  assert.equal(served, 3, 'a request arriving during each page was served before the next')
+})
+
+test('it runs on Mondays, and daily after a failed Monday until it works', async (t) => {
   const { db, run, at, files, before } = setup(t)
   addView(db, 's1', '/')
   let broken = false
@@ -136,12 +208,16 @@ test('it runs on Mondays, and on other days only when there is no recent backup'
 
   broken = true
   at('2027-01-04T09:00:05Z'); await assert.rejects(run(), /overloaded/)
-  at('2027-01-05T09:00:01Z'); await assert.rejects(run(), /overloaded/, 'a stale backup alerts again on Tuesday')
+  at('2027-01-05T09:00:01Z'); await assert.rejects(run(), /overloaded/, 'alerts again on Tuesday')
   broken = false
-  at('2027-01-06T09:00:01Z'); await run()
-  assert.equal(files.size, 2, 'caught up')
-  at('2027-01-07T09:00:01Z'); await run()
+  at('2027-01-08T09:00:01Z'); await run()
+  assert.equal(files.size, 2, 'caught up on Friday')
+  at('2027-01-09T09:00:01Z'); await run()
   assert.equal(files.size, 2)
+
+  broken = true // the newest backup is now only 3 days old on Monday
+  at('2027-01-11T09:00:05Z'); await assert.rejects(run(), /overloaded/)
+  at('2027-01-12T09:00:01Z'); await assert.rejects(run(), /overloaded/, 'still retried on Tuesday')
 })
 
 test('backups that outlive the 30 days in /privacy raise an error', async (t) => {

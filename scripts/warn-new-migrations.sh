@@ -22,5 +22,5 @@ done <<< "$added"
   echo
   while IFS= read -r file; do echo "- \`$file\`"; done <<< "$added"
   echo
-  echo "Make sure they work with the code already in production, try them on staging, then, with the owner's go-ahead, apply them **before merging**: \`npx wrangler d1 migrations apply beam-db --remote\`"
+  echo "Make sure they work with the code already in production, try them on staging, then, with the owner's go-ahead, apply them **before merging**: \`npx wrangler d1 migrations apply DB --remote\`"
 } >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"

@@ -31,8 +31,8 @@ SELECT (SELECT id FROM sites LIMIT 1), '/', CASE WHEN i % 3 = 0 THEN 'Safari' EL
   strftime('%Y-%m-%dT%H:%M:%S.000Z', 'now', '-1 day', '-' || (i * 720 + 60) || ' seconds')
 FROM n;
 SQL
-npx wrangler d1 migrations apply beam-db --local --persist-to "$WORK/db" > "$LOG" 2>&1 || { cat "$LOG"; exit 1; }
-npx wrangler d1 execute beam-db --local --persist-to "$WORK/db" --file "$WORK/seed.sql" > "$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+npx wrangler d1 migrations apply DB --local --persist-to "$WORK/db" > "$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+npx wrangler d1 execute DB --local --persist-to "$WORK/db" --file "$WORK/seed.sql" > "$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 
 npx wrangler dev --port "$PORT" --test-scheduled --persist-to "$WORK/db" \
   --var ENVIRONMENT:alert-test --var "SENTRY_DSN:$SENTRY_DSN" --var RESEND_API_KEY: --var NEXUS_API_KEY: \

@@ -1,6 +1,6 @@
 import type { Env } from './types'
 import { ALERT_HISTORY_DAYS, detectSpike, detectTrackingStopped, type TrackingStopped, type TrafficSpike } from './lib/alerts'
-import { BACKUP_NOW_CRON, backupIfDue } from './lib/backup'
+import { BACKUP_LIMIT_MINUTES, BACKUP_NOW_CRON, backupIfDue } from './lib/backup'
 import { checkCollectionHealth } from './lib/collectionHealth'
 import { DAILY_CRON, runJobs, type Job } from './lib/jobMonitor'
 import { generateSiteInsights, SMALL_BASELINE, type SiteInsights } from './lib/insights'
@@ -807,7 +807,7 @@ export async function handleScheduled(env: Env, cronExpression?: string): Promis
   const cron = cronExpression?.trim()
   const now = new Date()
 
-  if (cron === BACKUP_NOW_CRON) return runJobs([['backup', () => backupIfDue(env, now, true)]])
+  if (cron === BACKUP_NOW_CRON) return runJobs([['backup', () => backupIfDue(env, now, true), BACKUP_LIMIT_MINUTES]])
   // Doing nothing quietly is how the weekly digest was lost for months.
   if (cron && cron !== DAILY_CRON) throw new Error(`No jobs for cron trigger ${cron}`)
 
@@ -827,6 +827,6 @@ export async function handleScheduled(env: Env, cronExpression?: string): Promis
     jobs.push(['weekly-digest', () => nexusTrace(env, 'weekly-digest', () => runWeeklyDigests(env, now))])
   }
   // Last, so that the slowest job can't hold up the others.
-  if (env.ENVIRONMENT === 'production') jobs.push(['backup', () => backupIfDue(env, now)])
+  if (env.ENVIRONMENT === 'production') jobs.push(['backup', () => backupIfDue(env, now), BACKUP_LIMIT_MINUTES])
   await runJobs(jobs)
 }
